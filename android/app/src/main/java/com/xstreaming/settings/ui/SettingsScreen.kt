@@ -300,24 +300,34 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
         mutableStateOf(if (xboxStatus.signedIn) getSignalingCloudRegions(context) else emptyList())
     }
 
-    // authSession.ts's own refresh that populates this cache
-    // (SignalingCloudRegions.kt) is asynchronous and can still be in
-    // flight -- or not even started yet -- when this lane first composes
-    // right after sign-in, so the synchronous seed above can still come up
-    // empty. Retries, generously (up to ~45s, covering a slow/throttled
-    // network's own silent refresh) rather than giving up after a couple
-    // of seconds, in that case only; stops as soon as it finds something,
-    // or once signed out.
+    // runSilentAuthCheck's own background refresh (on launch, and again
+    // whenever the network comes back) can rewrite this cache
+    // (SignalingCloudRegions.kt) at any later, unpredictable time while
+    // this screen stays open -- unlike signing in or changing
+    // force_region_ip, which both restart the whole app (restartApp /
+    // restartAppDelayed below) and so don't need this lane to notice an
+    // update in place. So this keeps polling well past the seed's first
+    // read, not just until it first finds something: fast for the first
+    // ~45s (15 x 3s, catching a refresh still in flight right after
+    // sign-in), then slower for up to a further ~10 minutes (20 x 30s,
+    // still generous enough for a later reconnect-triggered refresh)
+    // before giving up for good -- bounded, rather than polling local
+    // storage for however much longer this screen happens to stay open.
+    // Only ever accepts a NON-EMPTY result, matching
+    // signalingCloudRegions.ts's own sticky-cache semantics (see
+    // saveSignalingCloudRegions's own guard): a later read that comes back
+    // empty (a transient hiccup, not a real "no regions" state so long as
+    // this user is still signed in) must not blank out an already-good
+    // list.
     LaunchedEffect(xboxStatus.signedIn) {
-        if (!xboxStatus.signedIn || signalingCloudRegions.isNotEmpty()) {
+        if (!xboxStatus.signedIn) {
             return@LaunchedEffect
         }
-        repeat(15) {
-            delay(3000L)
+        repeat(35) { attempt ->
+            delay(if (attempt < 15) 3000L else 30000L)
             val regions = withContext(Dispatchers.IO) { getSignalingCloudRegions(context) }
-            if (regions.isNotEmpty()) {
+            if (regions.isNotEmpty() && regions != signalingCloudRegions) {
                 signalingCloudRegions = regions
-                return@LaunchedEffect
             }
         }
     }
