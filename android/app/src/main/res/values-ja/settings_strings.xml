@@ -11,6 +11,7 @@
     <string name="AntiIdleMaxDesc">バックグラウンド中、最長この分数までセッションを維持し、超過すると切断を許可します。カメラを微小に動かして放置切断を防ぐ方式です（注意: カメラが動くためゲームに影響することがあります）。0でこの制限を無効化（バックグラウンド中も無期限に接続が維持される場合があります）。</string>
     <string name="app_language">アプリの言語</string>
     <string name="Australia">オーストラリア</string>
+    <string name="AuthFailDesc">認証に失敗しました。エラー:</string>
     <string name="Auto">自動</string>
     <string name="BasesSettings">基本</string>
     <string name="Brazil1">ブラジル 1</string>

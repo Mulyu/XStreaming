@@ -1,5 +1,7 @@
 package com.xstreaming.settings.ui
 
+import android.content.Context
+import android.webkit.CookieManager
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import com.xstreaming.R
 import com.xstreaming.settings.AccountDisplay
 import com.xstreaming.settings.GfnDeviceAuthClient
+import com.xstreaming.settings.XboxTokenStore
+import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
 import com.xstreaming.settings.getXboxAccountStatus
 
@@ -45,16 +49,18 @@ private fun signedInText(userName: String?, plan: String?): String? {
 }
 
 /**
- * Mirrors useSettingsScreen.ts's handleGfnAccountPress(): signed in -> a
- * Warning/GfnSignOutConfirm confirm dialog before signing out; signed out
- * -> starts the device-code sign-in flow (GfnSignInDialog).
+ * A Warning-titled Confirm/Cancel dialog -- the shape both
+ * handleGfnAccountPress() and handleXcloudAccountPress() use in
+ * useSettingsScreen.ts for their own sign-out confirm, differing only in
+ * the body text (GfnSignOutConfirm vs. the generic "Do you want to log
+ * out?" Xbox reuses).
  */
 @Composable
-private fun GfnConfirmSignOutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun WarningConfirmDialog(text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.Warning)) },
-        text = { Text(stringResource(R.string.GfnSignOutConfirm)) },
+        text = { Text(text) },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(stringResource(R.string.Confirm)) }
         },
@@ -111,7 +117,8 @@ fun GfnAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> U
         )
     }
     if (showGfnSignOutConfirm) {
-        GfnConfirmSignOutDialog(
+        WarningConfirmDialog(
+            text = stringResource(R.string.GfnSignOutConfirm),
             onConfirm = {
                 showGfnSignOutConfirm = false
                 GfnDeviceAuthClient.signOut()
@@ -123,26 +130,88 @@ fun GfnAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> U
 }
 
 /**
+ * Mirrors useSettingsScreen.ts's handleItemPress('logout'): drops every
+ * session cache a signed-in Xbox account built up (SessionCaches.kt) and
+ * the token store itself (XboxTokenStore.kt), plus the WebView's own login
+ * cookies (CookieManager.clearAll() in the JS version), then restarts the
+ * app -- same 1000ms delay as restartAppDelayed(), which is exactly what
+ * the JS version's own setTimeout(..., 1000) uses. A full restart (not just
+ * updating this row's own state) matches the JS behavior: actual xCloud
+ * streaming elsewhere in the app still reads these tokens through its own
+ * long-lived JS Authentication/TokenStore instance, not a fresh read on
+ * every use, so clearing storage alone would leave that instance holding
+ * now-stale tokens in memory until the process restarts anyway.
+ */
+private fun signOutOfXbox(context: Context) {
+    clearXcloudSessionData(context)
+    XboxTokenStore.clear(context)
+    CookieManager.getInstance().removeAllCookies(null)
+    restartAppDelayed(context)
+}
+
+/**
  * Xbox account status row -- see AccountStatus.kt for what this shows.
- * Xbox's own sign-in/sign-out needs XAL/MSAL and an interactive WebView, a
- * separate later phase, so tapping [onBack]s to the RN Settings screen
- * instead (same as this screen's own back button): its signed-out
- * description text is reused verbatim from the interactive JS screen and
- * literally says "tap to sign in", so tapping has to land somewhere that
- * can actually do that. Placed under the Xbox lane, matching
- * SettingsView.tsx's own layout.
+ * Xbox now signs in/out natively too (XboxAuthClient/XboxSignInDialog),
+ * same shape as GfnAccountRow above: signed in -> a confirm dialog before
+ * signing out; signed out -> the interactive XAL WebView sign-in dialog.
+ * Placed under the Xbox lane, matching SettingsView.tsx's own layout.
+ *
+ * [status]/[onStatusChanged] are lifted to the caller (XboxLane), same as
+ * GfnAccountRow's own status/onStatusChanged above -- so any future
+ * network-backed row in the Xbox lane (e.g. the still-pending Xbox
+ * playtime row) can react to a sign-in/out that happens inside this row
+ * without a second, independent "is Xbox signed in" read of its own going
+ * stale.
  */
 @Composable
-fun XboxAccountRow(onBack: () -> Unit) {
+fun XboxAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> Unit) {
     val context = LocalContext.current
-    val xbox = remember { getXboxAccountStatus(context) }
+    var showXboxSignIn by remember { mutableStateOf(false) }
+    var showXboxSignOutConfirm by remember { mutableStateOf(false) }
+
     ActionRow(
         title = stringResource(R.string.XboxAccountTitle),
-        description = if (xbox.signedIn) {
-            signedInText(xbox.userName, xbox.planTitle) ?: stringResource(R.string.XcloudAccountSignedInDesc)
+        description = if (status.signedIn) {
+            signedInText(status.userName, status.planTitle) ?: stringResource(R.string.XcloudAccountSignedInDesc)
         } else {
             stringResource(R.string.XcloudAccountSignedOutDesc)
         },
-        onClick = onBack,
+        onClick = {
+            if (status.signedIn) {
+                showXboxSignOutConfirm = true
+            } else {
+                showXboxSignIn = true
+            }
+        },
     )
+
+    if (showXboxSignIn) {
+        XboxSignInDialog(
+            onDismiss = { showXboxSignIn = false },
+            onSignedIn = {
+                showXboxSignIn = false
+                onStatusChanged(getXboxAccountStatus(context))
+            },
+        )
+    }
+    if (showXboxSignOutConfirm) {
+        // Mirrors handleXcloudAccountPress()'s own confirm text: the
+        // generic "Do you want to log out?" Alert.alert(), not a
+        // Xbox-specific string -- there isn't one in the JS source.
+        WarningConfirmDialog(
+            text = stringResource(R.string.do_you_want_to_logout),
+            onConfirm = {
+                showXboxSignOutConfirm = false
+                signOutOfXbox(context)
+                // Same immediate refresh GfnAccountRow's own sign-out does:
+                // restartAppDelayed() inside signOutOfXbox() only restarts
+                // after ~1s, and without this, this row would keep showing
+                // the just-logged-out account (and a second tap in that
+                // window would reopen the sign-out confirm instead of
+                // sign-in) until the restart actually happens.
+                onStatusChanged(getXboxAccountStatus(context))
+            },
+            onDismiss = { showXboxSignOutConfirm = false },
+        )
+    }
 }
