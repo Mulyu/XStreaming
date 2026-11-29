@@ -167,3 +167,26 @@ fun InfoRow(title: String, value: String) {
         )
     }
 }
+
+/**
+ * A title + description row the whole row triggers [onClick] on -- shared by
+ * AccountSection.kt's account rows and the GFN lane's resync-library row,
+ * which is this same shape (a tappable action with a status line as its
+ * description) rather than a navigation/account row specifically.
+ */
+@Composable
+fun ActionRow(title: String, description: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

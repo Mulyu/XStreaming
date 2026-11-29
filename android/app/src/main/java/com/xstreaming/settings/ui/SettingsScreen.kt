@@ -1,5 +1,6 @@
 package com.xstreaming.settings.ui
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.settings.GfnAccountLinkingApi
+import com.xstreaming.settings.GfnCatalogCache
 import com.xstreaming.settings.GfnCloudMatchApi
 import com.xstreaming.settings.GfnQueueStatus
 import com.xstreaming.settings.GfnQueueStatusApi
@@ -45,9 +49,15 @@ import com.xstreaming.settings.clearWebToken
 import com.xstreaming.settings.clearXcloudData
 import com.xstreaming.settings.getGfnAccountStatus
 import com.xstreaming.settings.gfnGraphqlLocale
+import com.xstreaming.settings.gfnLocaleSlug
 import com.xstreaming.settings.saveSettings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Mirrors SettingsView.tsx's Lane type/laneRow -- which tab is showing.
 private enum class SettingsLane { COMMON, XBOX, GFN }
@@ -384,12 +394,13 @@ private val PREFERRED_GAME_LANGUAGE_OPTIONS = listOf(
 )
 
 // Mirrors SettingsView.tsx's 'gfn' lane: SectionAccount (the GFN account
-// row + its playtime figure -- the queue-status/resync-library rows are a
-// separate, later follow-up), SectionVideo (gfn_resolution/gfn_fps/
-// gfn_bitrate_mode/gfn_bitrate/gfn_region/gfn_native_webrtc).
+// row + its playtime/queue figures + the resync-library row), SectionVideo
+// (gfn_resolution/gfn_fps/gfn_bitrate_mode/gfn_bitrate/gfn_region/
+// gfn_native_webrtc).
 @Composable
 private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var gfnStatus by remember { mutableStateOf(getGfnAccountStatus(context)) }
     var gfnRegions by remember { mutableStateOf<List<GfnRegionOption>>(emptyList()) }
     var gfnSubscription by remember { mutableStateOf<GfnSubscriptionInfo?>(null) }
@@ -397,6 +408,8 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
     var gfnPlaytimeFailed by remember { mutableStateOf(false) }
     var gfnQueue by remember { mutableStateOf<GfnQueueStatus?>(null) }
     var gfnQueueLoading by remember { mutableStateOf(false) }
+    var gfnResyncing by remember { mutableStateOf(false) }
+    var gfnResyncResult by remember { mutableStateOf<String?>(null) }
 
     // Mirrors useSettingsScreen.ts's loadGfnPlaytime()/gfnRegions-loading/
     // queue-status-loading effects, all keyed on gfnSignedIn: re-runs
@@ -479,6 +492,30 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
     InfoRow(
         title = stringResource(R.string.GfnQueueTitle),
         value = gfnQueueText(gfnQueue, gfnQueueLoading),
+    )
+    ActionRow(
+        title = stringResource(R.string.GfnResyncLibraryTitle),
+        description = gfnResyncDescriptionText(gfnStatus.signedIn, gfnResyncing, gfnResyncResult),
+        onClick = {
+            if (gfnStatus.signedIn && !gfnResyncing) {
+                scope.launch {
+                    gfnResyncing = true
+                    gfnResyncResult = null
+                    try {
+                        gfnResyncResult = resyncGfnLibrary(context, settings)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        gfnResyncResult = context.getString(
+                            R.string.GfnResyncLibraryFailedDetail,
+                            e.message ?: e.toString(),
+                        )
+                    } finally {
+                        gfnResyncing = false
+                    }
+                }
+            }
+        },
     )
 
     SectionLabel(stringResource(R.string.SectionVideo))
@@ -575,4 +612,78 @@ private fun gfnQueueText(queue: GfnQueueStatus?, loading: Boolean): String {
         return stringResource(R.string.GfnQueueValue, queue.waiting, queue.etaMinutes)
     }
     return if (loading) stringResource(R.string.GfnQueueLoading) else stringResource(R.string.GfnQueueUnavailable)
+}
+
+// Mirrors useSettingsScreen.ts's gfnResyncDescription().
+@Composable
+private fun gfnResyncDescriptionText(signedIn: Boolean, resyncing: Boolean, result: String?): String {
+    if (!signedIn) {
+        return stringResource(R.string.GfnResyncLibrarySignedOutDesc)
+    }
+    if (resyncing) {
+        return stringResource(R.string.GfnResyncLibraryLoading)
+    }
+    return result ?: stringResource(R.string.GfnResyncLibraryDesc)
+}
+
+// Mirrors useSettingsScreen.ts's handleGfnResync() -- the caller (this row's
+// onClick) already guards on gfnSignedIn/!gfnResyncing and owns the
+// resyncing/result state; this just does the work and returns the
+// gfnResyncResult value to set (null means "all confirmed", clearing back to
+// the normal description).
+//
+// fetchGfnLinkedStores finds which stores to ask NVIDIA to re-check (this
+// account's own Connections list); syncGfnStoreConnection is the on-demand
+// trigger for each, the same POST the "Refresh" button on
+// play.geforcenow.com/mall/#/layout/settings/connections makes per store.
+// Each returns 202 (queued, not synchronous), so this waits NVIDIA's own
+// quoted sync interval once, after firing all of them, before re-reading the
+// catalog -- otherwise the refetch races the syncs and just sees the old
+// state again. Both catalog calls write to the SAME MMKV keys the (still-JS)
+// Library screen reads, so no direct coupling to that screen is needed.
+//
+// Runs on Dispatchers.IO: this row's onClick launches it from
+// rememberCoroutineScope(), which defaults to Compose's main dispatcher, but
+// GfnCatalogClient's GraphQL calls (fetchGfnLinkedStores/fetchGfnOwnedGames/
+// fetchGfnFullCatalog) use plain blocking OkHttp execute() with no dispatcher
+// switch of their own -- on the main thread that throws
+// NetworkOnMainThreadException (silently swallowed by those calls' own
+// catch-and-fall-back-to-empty), or for the full-catalog crawl's up to 40
+// pages, risks an ANR.
+private suspend fun resyncGfnLibrary(context: Context, settings: Settings): String? = withContext(Dispatchers.IO) {
+    val tokens = GfnTokenRefresh.getValidTokens(context)
+        ?: return@withContext context.getString(R.string.GfnResyncLibraryFailed)
+    // ALS's Bearer token is the id_token (same value GFNJWT-scheme calls
+    // use), not the OAuth access_token -- see GfnAccountLinkingApi.kt's own
+    // comment on how that was confirmed.
+    val jwt = tokens.idToken ?: tokens.accessToken
+    val linkedStores = GfnCatalogCache.fetchGfnLinkedStores(jwt)
+    // No linked-store data (the query failed, or this account genuinely has
+    // none) falls back to the one store this has always confirmed works,
+    // rather than syncing nothing at all.
+    val platforms = linkedStores.mapNotNull { it["store"] as? String }.ifEmpty { listOf("STEAM") }
+    val syncResults = platforms.map { platform ->
+        async { platform to GfnAccountLinkingApi.syncGfnStoreConnection(platform, jwt) }
+    }.awaitAll()
+    if (syncResults.any { it.second.ok }) {
+        delay(GfnAccountLinkingApi.STORE_SYNC_WAIT_MS)
+    }
+    val localeSlug = gfnLocaleSlug(settings.locale)
+    val graphqlLocale = gfnGraphqlLocale(settings.locale)
+    listOf(
+        async { GfnCatalogCache.fetchGfnOwnedGames(context, jwt, localeSlug, graphqlLocale) },
+        async { GfnCatalogCache.fetchGfnFullCatalog(context, jwt, localeSlug, graphqlLocale) },
+    ).awaitAll()
+    // All stores confirmed clears back to the normal description; any
+    // unconfirmed sync keeps its platform + HTTP status visible as this
+    // row's description until the next attempt.
+    val failed = syncResults.filter { !it.second.ok }
+    if (failed.isEmpty()) {
+        null
+    } else {
+        context.getString(
+            R.string.GfnResyncLibraryUnconfirmed,
+            failed.joinToString(", ") { "${it.first} (HTTP ${it.second.status})" },
+        )
+    }
 }

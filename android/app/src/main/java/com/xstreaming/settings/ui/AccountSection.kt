@@ -1,8 +1,5 @@
 package com.xstreaming.settings.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -32,24 +29,6 @@ fun SectionLabel(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
     )
-}
-
-/** A title + description row. */
-@Composable
-private fun AccountRow(title: String, description: String, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(
-            description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 // Mirrors SettingsView.tsx's signedInText(): "Current user: <name>" with
@@ -106,7 +85,7 @@ fun GfnAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> U
     var showGfnSignIn by remember { mutableStateOf(false) }
     var showGfnSignOutConfirm by remember { mutableStateOf(false) }
 
-    AccountRow(
+    ActionRow(
         title = stringResource(R.string.GfnAccountTitle),
         description = if (status.signedIn) {
             signedInText(status.userName, status.planTitle) ?: stringResource(R.string.GfnSignedIn)
@@ -157,7 +136,7 @@ fun GfnAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> U
 fun XboxAccountRow(onBack: () -> Unit) {
     val context = LocalContext.current
     val xbox = remember { getXboxAccountStatus(context) }
-    AccountRow(
+    ActionRow(
         title = stringResource(R.string.XboxAccountTitle),
         description = if (xbox.signedIn) {
             signedInText(xbox.userName, xbox.planTitle) ?: stringResource(R.string.XcloudAccountSignedInDesc)
