@@ -52,11 +52,12 @@ import com.xstreaming.settings.gfnGraphqlLocale
 import com.xstreaming.settings.gfnLocaleSlug
 import com.xstreaming.settings.saveSettings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Mirrors SettingsView.tsx's Lane type/laneRow -- which tab is showing.
 private enum class SettingsLane { COMMON, XBOX, GFN }
@@ -640,9 +641,18 @@ private fun gfnResyncDescriptionText(signedIn: Boolean, resyncing: Boolean, resu
 // catalog -- otherwise the refetch races the syncs and just sees the old
 // state again. Both catalog calls write to the SAME MMKV keys the (still-JS)
 // Library screen reads, so no direct coupling to that screen is needed.
-private suspend fun resyncGfnLibrary(context: Context, settings: Settings): String? {
+//
+// Runs on Dispatchers.IO: this row's onClick launches it from
+// rememberCoroutineScope(), which defaults to Compose's main dispatcher, but
+// GfnCatalogClient's GraphQL calls (fetchGfnLinkedStores/fetchGfnOwnedGames/
+// fetchGfnFullCatalog) use plain blocking OkHttp execute() with no dispatcher
+// switch of their own -- on the main thread that throws
+// NetworkOnMainThreadException (silently swallowed by those calls' own
+// catch-and-fall-back-to-empty), or for the full-catalog crawl's up to 40
+// pages, risks an ANR.
+private suspend fun resyncGfnLibrary(context: Context, settings: Settings): String? = withContext(Dispatchers.IO) {
     val tokens = GfnTokenRefresh.getValidTokens(context)
-        ?: return context.getString(R.string.GfnResyncLibraryFailed)
+        ?: return@withContext context.getString(R.string.GfnResyncLibraryFailed)
     // ALS's Bearer token is the id_token (same value GFNJWT-scheme calls
     // use), not the OAuth access_token -- see GfnAccountLinkingApi.kt's own
     // comment on how that was confirmed.
@@ -652,25 +662,23 @@ private suspend fun resyncGfnLibrary(context: Context, settings: Settings): Stri
     // none) falls back to the one store this has always confirmed works,
     // rather than syncing nothing at all.
     val platforms = linkedStores.mapNotNull { it["store"] as? String }.ifEmpty { listOf("STEAM") }
-    val syncResults = coroutineScope {
-        platforms.map { platform ->
-            async { platform to GfnAccountLinkingApi.syncGfnStoreConnection(platform, jwt) }
-        }.awaitAll()
-    }
+    val syncResults = platforms.map { platform ->
+        async { platform to GfnAccountLinkingApi.syncGfnStoreConnection(platform, jwt) }
+    }.awaitAll()
     if (syncResults.any { it.second.ok }) {
         delay(GfnAccountLinkingApi.STORE_SYNC_WAIT_MS)
     }
     val localeSlug = gfnLocaleSlug(settings.locale)
     val graphqlLocale = gfnGraphqlLocale(settings.locale)
-    coroutineScope {
-        launch { GfnCatalogCache.fetchGfnOwnedGames(context, jwt, localeSlug, graphqlLocale) }
-        launch { GfnCatalogCache.fetchGfnFullCatalog(context, jwt, localeSlug, graphqlLocale) }
-    }
+    listOf(
+        async { GfnCatalogCache.fetchGfnOwnedGames(context, jwt, localeSlug, graphqlLocale) },
+        async { GfnCatalogCache.fetchGfnFullCatalog(context, jwt, localeSlug, graphqlLocale) },
+    ).awaitAll()
     // All stores confirmed clears back to the normal description; any
     // unconfirmed sync keeps its platform + HTTP status visible as this
     // row's description until the next attempt.
     val failed = syncResults.filter { !it.second.ok }
-    return if (failed.isEmpty()) {
+    if (failed.isEmpty()) {
         null
     } else {
         context.getString(
