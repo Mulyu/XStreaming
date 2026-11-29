@@ -204,11 +204,20 @@ fun XboxAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> 
                 // Mirrors CommonLane's own "Key mapping" row: a plain
                 // Android Intent back to MainActivity (no bridge call of
                 // its own) -- see XboxMsalLoginLauncherModule's own doc
-                // comment for the other half.
+                // comment for the other half. FLAG_ACTIVITY_NEW_TASK is
+                // required here: this context (LocalContext.current, see
+                // SettingsActivity.kt's localizedContext) isn't itself an
+                // Activity instance, and starting one without that flag
+                // throws AndroidRuntimeException regardless of this
+                // context's own activity token.
                 showXboxSignIn = false
                 val intent = Intent(context, MainActivity::class.java).apply {
                     action = XboxMsalLoginLauncherModule.ACTION_OPEN_XBOX_MSAL_LOGIN
-                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    )
                 }
                 context.startActivity(intent)
                 onBack()

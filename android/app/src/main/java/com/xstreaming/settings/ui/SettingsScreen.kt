@@ -212,10 +212,18 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
             // LocalContext.current here is SettingsActivity.kt's own
             // localizedContext (a createConfigurationContext() result, not
             // a ContextWrapper around the Activity), so that cast would
-            // always silently fail.
+            // always silently fail. FLAG_ACTIVITY_NEW_TASK is required for
+            // that same reason: starting an Activity from a Context that
+            // isn't itself an Activity instance throws
+            // AndroidRuntimeException without it, regardless of this
+            // context's own activity token.
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = InputMappingLauncherModule.ACTION_OPEN_INPUT_MAPPING
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             }
             context.startActivity(intent)
             onBack()
