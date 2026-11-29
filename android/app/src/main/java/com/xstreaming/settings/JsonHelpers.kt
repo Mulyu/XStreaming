@@ -1,6 +1,7 @@
 package com.xstreaming.settings
 
 import android.util.Base64
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -21,6 +22,17 @@ internal fun parseJsonObjectOrNull(raw: String?): JsonObject? {
     }
     return try {
         JsonParser.parseString(raw).takeIf { it.isJsonObject }?.asJsonObject
+    } catch (e: Exception) {
+        null
+    }
+}
+
+internal fun parseJsonArrayOrNull(raw: String?): JsonArray? {
+    if (raw.isNullOrEmpty()) {
+        return null
+    }
+    return try {
+        JsonParser.parseString(raw).takeIf { it.isJsonArray }?.asJsonArray
     } catch (e: Exception) {
         null
     }

@@ -51,6 +51,7 @@ import com.xstreaming.settings.XboxContentAccessApi
 import com.xstreaming.settings.clearXcloudData
 import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
+import com.xstreaming.settings.getSignalingCloudRegions
 import com.xstreaming.settings.getXboxAccountStatus
 import com.xstreaming.settings.gfnGraphqlLocale
 import com.xstreaming.settings.gfnLocaleSlug
@@ -271,16 +272,8 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
 
 // Mirrors SettingsView.tsx's 'xbox' lane: SectionAccount (the Xbox account
 // row + its playtime row), SectionVideo (resolution/codec),
-// SectionRegionSignaling (force_region_ip/xcloud_native_webrtc),
-// SectionSignInLanguage (preferred_game_language).
-//
-// Not here: 'signaling_cloud' -- in the JS screen, its option list comes
-// from the ACTIVE xCloud stream token's own getRegions() (see
-// useSettingsScreen.ts's xgpuRegions), which only exists during a live
-// JS-driven stream session; there is no equivalent data source reachable
-// from this native-only screen, so this row would always render with zero
-// options (effectively inert) rather than actually letting the user pick
-// anything.
+// SectionRegionSignaling (force_region_ip/signaling_cloud/
+// xcloud_native_webrtc), SectionSignInLanguage (preferred_game_language).
 @Composable
 private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     val context = LocalContext.current
@@ -367,6 +360,37 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
             restartAppDelayed(context)
         },
     )
+    // Options come from the signed-in account's xCloud streaming token's
+    // own getRegions(), cached in MMKV by the still-JS authSession.ts
+    // whenever it refreshes (see SignalingCloudRegions.kt) -- unlike every
+    // other row here, there's no fixed option list to fall back on, so
+    // this one simply doesn't render until that cache has something (same
+    // as the JS screen's own row showing nothing useful before the first
+    // sign-in/token refresh). Re-read keyed on sign-in status, not a bare
+    // remember{}: signing in natively (XboxAccountRow -> XboxSignInDialog)
+    // never itself touches this cache, so without this key the row would
+    // stay hidden for this screen's whole lifetime if it was first composed
+    // while signed out.
+    val signalingCloudRegions = remember(xboxStatus.signedIn) { getSignalingCloudRegions(context) }
+    if (signalingCloudRegions.isNotEmpty()) {
+        // Mirrors useSettingsScreen.ts's own signalingCloudValue resolution:
+        // the stored choice if it's still one of the current options, else
+        // whichever region the token itself marks as its default.
+        val signalingCloudValue = if (signalingCloudRegions.any { it.name == settings.signalingCloudName }) {
+            settings.signalingCloudName
+        } else {
+            signalingCloudRegions.firstOrNull { it.isDefault }?.name ?: ""
+        }
+        ChoiceRow(
+            title = stringResource(R.string.signal_server),
+            description = stringResource(
+                R.string.the_signaling_server_is_a_server_for_stream_negotiation_if_the_host_cannot_connect_please_try_modifying_this_option,
+            ),
+            options = signalingCloudRegions.map { SettingOption(it.name, it.name) },
+            value = signalingCloudValue,
+            onChange = { v -> update { it.copy(signalingCloudName = v) } },
+        )
+    }
     // SettingsView.tsx renders this one as a SwitchRow (not the radio list
     // its own config metadata's type: 'radio' would suggest) -- matching
     // that, and the sibling SwitchRow this screen already uses one lane
