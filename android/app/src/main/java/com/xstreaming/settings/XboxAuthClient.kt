@@ -76,6 +76,7 @@ object XboxAuthClient {
     private const val SISU_AUTHENTICATE_URL = "https://sisu.xboxlive.com/authenticate"
     private const val SISU_AUTHORIZE_URL = "https://sisu.xboxlive.com/authorize"
     private const val TOKEN_EXCHANGE_URL = "https://login.live.com/oauth20_token.srf"
+    private const val XSTS_AUTHORIZE_URL = "https://xsts.auth.xboxlive.com/xsts/authorize"
 
     // What the WebView sign-in dialog needs to show the login page and
     // later finish the flow once it captures the redirect.
@@ -266,5 +267,52 @@ object XboxAuthClient {
         val deviceToken = getDeviceToken(start.crypto)
         val rawSisuToken = doSisuAuthorize(start.crypto, rawUserToken, deviceToken, start.sessionId)
         XboxTokenStore.save(context, rawUserToken, rawSisuToken)
+    }
+
+    /** Kotlin port of XstsToken's own (Token, userHash) pair -- what xal.ts's getTokenForRelyingParty() returns the caller. */
+    data class XstsResult(val token: String, val userHash: String)
+
+    // Mirrors doXstsAuthorization(): exchanges a UserToken.Token for a fresh
+    // XSTS token scoped to [relyingParty]. Unlike device-auth/SISU, this
+    // payload carries no DeviceToken/ProofKey of its own -- [crypto] only
+    // signs the request, it doesn't need to be the SAME key that was used
+    // when [userTokenValue] was minted (the still-JS app's own getWebToken()/
+    // getStreamingToken() already rely on this: they sign with whatever key
+    // the CURRENT app process's XalManager singleton holds, even across a
+    // restart that re-keys it, against a sisuToken minted by a past process).
+    private suspend fun doXstsAuthorization(crypto: XalCrypto, userTokenValue: String, relyingParty: String): JsonObject {
+        val properties = JsonObject()
+        properties.addProperty("SandboxId", "RETAIL")
+        properties.add("UserTokens", JsonArray().apply { add(userTokenValue) })
+
+        val payload = JsonObject()
+        payload.add("Properties", properties)
+        payload.addProperty("RelyingParty", relyingParty)
+        payload.addProperty("TokenType", "JWT")
+
+        val (code, bodyText) = GfnHttp.execute(signedRequest(crypto, XSTS_AUTHORIZE_URL, payload))
+        if (code !in 200..299) {
+            throw XboxAuthFailed("XSTS authorize: HTTP $code")
+        }
+        return parseJsonObjectOrNull(bodyText) ?: throw XboxAuthFailed("XSTS authorize: malformed response")
+    }
+
+    // Mirrors getTokenForRelyingParty(): a fresh XSTS token for another
+    // service's relying party (e.g. contentAccess.ts's
+    // CONTENT_ACCESS_RELYING_PARTY for the Xbox playtime row), from the
+    // stored sisuToken's own UserToken.Token -- not cached, matching the TS
+    // version (the caller asks rarely and uses it at once). A fresh
+    // XalCrypto each call, since this isn't part of any sign-in attempt (see
+    // doXstsAuthorization()'s own comment on why that's fine). Returns null
+    // when nobody is signed in (no stored sisuToken) -- an expired/invalid
+    // one isn't checked here either, matching getTokenForRelyingParty()'s
+    // own lack of a validity check: Xbox Live's own 401 on a stale token
+    // surfaces as an ordinary XboxAuthFailed instead.
+    suspend fun getTokenForRelyingParty(context: Context, relyingParty: String): XstsResult? = xboxAuthIo {
+        val userTokenValue = XboxTokenStore.getSisuUserTokenValue(context) ?: return@xboxAuthIo null
+        val response = doXstsAuthorization(XalCrypto(), userTokenValue, relyingParty)
+        val token = stringOrNull(response, "Token") ?: throw XboxAuthFailed("XSTS authorize: missing Token")
+        val userHash = stringOrNull(firstXuiClaim(response), "uhs") ?: throw XboxAuthFailed("XSTS authorize: missing uhs")
+        XstsResult(token, userHash)
     }
 }

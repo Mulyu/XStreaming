@@ -66,13 +66,7 @@ fun getXboxAccountStatus(context: Context): AccountDisplay {
     val authorizationToken = objOrNull(objOrNull(store, "sisuToken"), "AuthorizationToken")
     if (authorizationToken != null) {
         isAuthed = true
-        fallbackName = try {
-            val xui = objOrNull(authorizationToken, "DisplayClaims")?.getAsJsonArray("xui")
-            val first = xui?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
-            stringOrNull(first, "mgt")
-        } catch (e: Exception) {
-            null
-        }
+        fallbackName = stringOrNull(firstXuiClaim(authorizationToken), "mgt")
     }
 
     if (!stringOrNull(objOrNull(store, "userToken"), "access_token").isNullOrEmpty()) {

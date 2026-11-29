@@ -51,4 +51,19 @@ object XboxTokenStore {
         ensureMmkvInitialized(context)
         NativeSettingsStore.nativeRemoveMmkvKey(XBOX_TOKEN_STORE_KEY)
     }
+
+    // The stored sisuToken's own UserToken.Token -- what
+    // XboxAuthClient.getTokenForRelyingParty() signs a fresh XSTS authorize
+    // request with, mirroring xal.ts's getTokenForRelyingParty()/getWebToken()/
+    // getStreamingToken() all reading tokenStore.getSisuToken() directly (not
+    // re-deriving or validating it first; an expired/invalid one just
+    // surfaces as an ordinary HTTP failure from Xbox Live). null when nobody
+    // is signed in.
+    fun getSisuUserTokenValue(context: Context): String? {
+        ensureMmkvInitialized(context)
+        val store = parseJsonObjectOrNull(NativeSettingsStore.nativeGetXboxTokenStoreJson())
+        val sisuToken = objOrNull(store, "sisuToken")
+        val userToken = objOrNull(sisuToken, "UserToken")
+        return stringOrNull(userToken, "Token")
+    }
 }

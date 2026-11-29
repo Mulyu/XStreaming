@@ -79,6 +79,25 @@ internal object GfnHttp {
     // reading SISU authenticate's own x-sessionid, the way Xal.ts's
     // doSisuAuthentication() reads `res.headers['x-sessionid']`).
     suspend fun executeWithHeaders(request: Request, client: OkHttpClient = this.client): Triple<Int, String, Headers> =
+        enqueueCall(request, client) { Triple(it.code, it.body?.string() ?: "", it.headers) }
+
+    // Same shape, but the raw response bytes instead of a decoded String --
+    // needed by a caller whose response isn't text (e.g. XboxContentAccessApi's
+    // protobuf body): ResponseBody.string() decodes as text using the
+    // response's charset (UTF-8 if unspecified), which is lossy/destructive
+    // for arbitrary binary data.
+    suspend fun executeForBytes(request: Request, client: OkHttpClient = this.client): Pair<Int, ByteArray> =
+        enqueueCall(request, client) { it.code to (it.body?.bytes() ?: ByteArray(0)) }
+
+    // Shared enqueue()/call.cancel() plumbing for execute()/executeWithHeaders()/
+    // executeForBytes(): a blocking execute() inside withContext(Dispatchers.IO)
+    // isn't itself cancellation-aware -- cancelling the coroutine wouldn't
+    // actually stop it, it would just keep running on its IO thread until it
+    // finishes or times out. invokeOnCancellation here cancels the real
+    // underlying OkHttp Call immediately instead. [extract] reads whatever
+    // the caller needs from the still-open Response (its body consumed at
+    // most once).
+    private suspend fun <T> enqueueCall(request: Request, client: OkHttpClient, extract: (Response) -> T): T =
         suspendCancellableCoroutine { continuation ->
             val call = client.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -87,17 +106,17 @@ internal object GfnHttp {
                     // Caught here, not left to propagate out of onResponse():
                     // OkHttp's own AsyncCall.run() already marks this call
                     // "successful" once onResponse() is invoked, so ANY
-                    // exception thrown while reading the body (e.g. the
+                    // exception thrown while reading the response (e.g. the
                     // connection resets mid-stream, IOException; or a
-                    // malformed response making response.headers/body.string()
-                    // throw some other RuntimeException) is only logged, not
-                    // turned into a callback.onFailure() -- which would leave
-                    // this coroutine suspended forever, with no timeout left
-                    // to rescue it either. Catches Exception, not Throwable:
-                    // an Error (e.g. OutOfMemoryError) is deliberately not
+                    // malformed response making [extract] throw some other
+                    // RuntimeException) is only logged, not turned into a
+                    // callback.onFailure() -- which would leave this
+                    // coroutine suspended forever, with no timeout left to
+                    // rescue it either. Catches Exception, not Throwable: an
+                    // Error (e.g. OutOfMemoryError) is deliberately not
                     // caught here.
                     val result = try {
-                        response.use { Triple(it.code, it.body?.string() ?: "", it.headers) }
+                        response.use(extract)
                     } catch (e: Exception) {
                         if (continuation.isActive) {
                             continuation.resumeWithException(e)

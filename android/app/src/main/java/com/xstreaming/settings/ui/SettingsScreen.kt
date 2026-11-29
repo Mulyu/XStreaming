@@ -44,6 +44,7 @@ import com.xstreaming.settings.GfnRegionOption
 import com.xstreaming.settings.GfnSubscriptionInfo
 import com.xstreaming.settings.GfnTokenRefresh
 import com.xstreaming.settings.Settings
+import com.xstreaming.settings.XboxContentAccessApi
 import com.xstreaming.settings.clearXcloudData
 import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
@@ -246,9 +247,9 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
 }
 
 // Mirrors SettingsView.tsx's 'xbox' lane: SectionAccount (the Xbox account
-// row -- its own playtime row is a separate, network-backed follow-up),
-// SectionVideo (resolution/codec), SectionRegionSignaling (force_region_ip/
-// xcloud_native_webrtc), SectionSignInLanguage (preferred_game_language).
+// row + its playtime row), SectionVideo (resolution/codec),
+// SectionRegionSignaling (force_region_ip/xcloud_native_webrtc),
+// SectionSignInLanguage (preferred_game_language).
 //
 // Not here: 'signaling_cloud' -- in the JS screen, its option list comes
 // from the ACTIVE xCloud stream token's own getRegions() (see
@@ -261,9 +262,28 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
 private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     val context = LocalContext.current
     var xboxStatus by remember { mutableStateOf(getXboxAccountStatus(context)) }
+    var xboxPlaytime by remember { mutableStateOf<XboxContentAccessApi.XboxStreamingTimeResult?>(null) }
+
+    // Mirrors useSettingsScreen.ts's own loadStreamingTime() effect: re-runs
+    // whenever XboxAccountRow signs in/out (xboxStatus.signedIn changing),
+    // not just once at mount.
+    LaunchedEffect(xboxStatus.signedIn) {
+        if (!xboxStatus.signedIn) {
+            xboxPlaytime = null
+            return@LaunchedEffect
+        }
+        xboxPlaytime = null
+        xboxPlaytime = XboxContentAccessApi.loadXboxStreamingTime(context, resolveXboxMarket(settings.preferredGameLanguage))
+    }
 
     SectionLabel(stringResource(R.string.SectionAccount))
     XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it })
+    if (xboxStatus.signedIn) {
+        InfoRow(
+            title = stringResource(R.string.XboxPlaytimeTitle),
+            value = xboxPlaytimeText(xboxPlaytime),
+        )
+    }
 
     SectionLabel(stringResource(R.string.SectionVideo))
     ChoiceRow(
@@ -350,6 +370,91 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
             update { it.copy(preferredGameLanguage = v) }
         },
     )
+}
+
+// Region-subtag shapes a BCP-47 tag's region can take: an ISO 3166 alpha-2
+// country, or a 3-digit UN M49 area code. Shared (not recompiled per call)
+// by resolveXboxMarket()/regionFromLocaleTag() below.
+private val ALPHA2_REGION = Regex("^[A-Za-z]{2}$")
+private val NUMERIC_REGION = Regex("^\\d{3}$")
+
+// Mirrors storePrice.ts's deriveMarketLanguage(): the device's own region
+// when it has one (an ISO 3166 alpha-2 country, from Locale -- the native
+// equivalent of locale.ts's getSystemRegion(), without needing to re-parse
+// a raw locale tag string the way that TS helper does), else whatever
+// region tag the preferred_game_language setting itself carries, else "US".
+private fun resolveXboxMarket(preferredGameLanguage: String): String {
+    val deviceRegion = java.util.Locale.getDefault().country
+    if (ALPHA2_REGION.matches(deviceRegion)) {
+        return deviceRegion.uppercase()
+    }
+    return regionFromLocaleTag(preferredGameLanguage).ifEmpty { "US" }
+}
+
+// Mirrors locale.ts's parseRegion(): the BCP-47 region subtag (2 letters or
+// 3 digits) from a locale tag, tolerant of a script subtag, e.g.
+// "zh-Hant-TW" -> "TW", "en-US" -> "US", "ja" -> "".
+private fun regionFromLocaleTag(tag: String): String {
+    if (tag.isEmpty()) {
+        return ""
+    }
+    val base = tag.split("@")[0].replace("_", "-")
+    val parts = base.split("-")
+    // Keep only the core language[-script-region] subtags: a
+    // single-character subtag after the language starts a BCP-47
+    // extension/private-use section, and everything after it is not region.
+    val core = mutableListOf<String>()
+    for ((i, part) in parts.withIndex()) {
+        if (i >= 1 && part.length == 1) {
+            break
+        }
+        core.add(part)
+    }
+    // Region follows language (and optional script) in BCP-47 order; scan
+    // from the end so a 4-letter script subtag (e.g. "Hant") is never
+    // mistaken for it.
+    for (i in core.size - 1 downTo 1) {
+        val part = core[i]
+        if (ALPHA2_REGION.matches(part) || NUMERIC_REGION.matches(part)) {
+            return part.uppercase()
+        }
+    }
+    return ""
+}
+
+// Mirrors useSettingsScreen.ts's xboxPlaytimeDescription().
+@Composable
+private fun xboxPlaytimeText(result: XboxContentAccessApi.XboxStreamingTimeResult?): String {
+    if (result == null) {
+        return stringResource(R.string.XboxPlaytimeLoading)
+    }
+    if (result is XboxContentAccessApi.XboxStreamingTimeResult.Failed) {
+        val unavailable = stringResource(R.string.XboxPlaytimeUnavailable)
+        return if (result.reason != null) "$unavailable (${result.reason})" else unavailable
+    }
+    val summary = (result as XboxContentAccessApi.XboxStreamingTimeResult.Ok).summary
+        ?: return stringResource(R.string.XboxPlaytimeNone)
+
+    @Composable
+    fun left(time: XboxContentAccessApi.TimeLeft, key: Int, unlimitedKey: Int): String {
+        if (time is XboxContentAccessApi.TimeLeft.Unlimited) {
+            return stringResource(unlimitedKey)
+        }
+        val totalMinutes = (time as XboxContentAccessApi.TimeLeft.Limited).seconds / 60
+        return stringResource(key, totalMinutes / 60, totalMinutes % 60)
+    }
+
+    // Ad-free time, when there is any (or no limit on it); with ads, when
+    // the account has that kind. An account with neither shows 0.
+    val parts = mutableListOf<String>()
+    val adFreeSeconds = (summary.adFree as? XboxContentAccessApi.TimeLeft.Limited)?.seconds ?: 0
+    if (summary.adFree is XboxContentAccessApi.TimeLeft.Unlimited || adFreeSeconds > 0) {
+        parts.add(left(summary.adFree, R.string.XboxPlaytimeAdFree, R.string.XboxPlaytimeAdFreeUnlimited))
+    }
+    summary.adSupported?.let {
+        parts.add(left(it, R.string.XboxPlaytimeAdSupported, R.string.XboxPlaytimeAdSupportedUnlimited))
+    }
+    return if (parts.isNotEmpty()) parts.joinToString(" · ") else stringResource(R.string.XboxPlaytimeAdFree, 0, 0)
 }
 
 // bases.ts's preferred_game_language option labels are literal English
