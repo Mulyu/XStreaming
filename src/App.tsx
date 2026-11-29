@@ -174,7 +174,33 @@ function MainTabs() {
       tabBar={props => <HubTabBar {...props} />}>
       <MainTab.Screen name="Library" component={LibraryTabScreen} />
       <MainTab.Screen name="Chart" component={ChartTabScreen} />
-      <MainTab.Screen name="Settings" component={SettingsTabScreen} />
+      <MainTab.Screen
+        name="Settings"
+        component={SettingsTabScreen}
+        listeners={{
+          // The native (Jetpack Compose) Settings screen now fully replaces
+          // this JS one (every row it had has a native equivalent, GFN/Xbox
+          // sign-in included -- see SettingsScreen.kt and this task's own
+          // notes). Intercepting tabPress and launching the native Activity
+          // directly, instead of ever letting this tab actually become
+          // active, means this screen (and the WebView XAL login flow only
+          // it triggered) never renders at all. Kept registered rather than
+          // deleted yet -- removing the now-dead pages/settings, pages/login
+          // files is a separate, later cleanup once this cutover itself is
+          // confirmed working. If the native module is ever missing (a
+          // broken build/variant), this intentionally does NOT
+          // preventDefault(): falling through to the normal tab navigation
+          // (rendering this JS screen) beats a silent dead end with no way
+          // into Settings at all.
+          tabPress: (e: any) => {
+            if (!NativeModules.SettingsLauncherModule?.openNativeSettings) {
+              return;
+            }
+            e.preventDefault();
+            NativeModules.SettingsLauncherModule.openNativeSettings();
+          },
+        }}
+      />
     </MainTab.Navigator>
   );
 }

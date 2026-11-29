@@ -112,9 +112,16 @@
            avoids pulling in react-native-edge-to-edge's AppTheme (styles.xml),
            whose window-inset behavior is tuned for the RN-hosted MainActivity,
            not this plain native screen. -->
+      <!-- singleTop: now the only way into Settings (the Settings tab's own
+           tabPress handler launches this directly, every tap), a rapid
+           double-tap would otherwise stack two instances. This keeps a
+           second launch from creating a new one while this Activity is
+           already on top (its redundant Intent lands on the no-op default
+           onNewIntent(), since there's no new data to act on either way). -->
       <activity
         android:name=".settings.SettingsActivity"
         android:label="@string/app_name"
+        android:launchMode="singleTop"
         android:exported="false" />
     </application>
 </manifest>
