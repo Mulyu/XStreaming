@@ -292,6 +292,36 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
         xboxPlaytime = XboxContentAccessApi.loadXboxStreamingTime(context, resolveXboxMarket(settings.preferredGameLanguage))
     }
 
+    // Seeded synchronously (not emptyList()) so an already-warm cache (the
+    // common case: a previous session's silent refresh already wrote it)
+    // shows the row in the very first frame, instead of a one-frame flicker
+    // while a LaunchedEffect that always started empty caught up.
+    var signalingCloudRegions by remember(xboxStatus.signedIn) {
+        mutableStateOf(if (xboxStatus.signedIn) getSignalingCloudRegions(context) else emptyList())
+    }
+
+    // authSession.ts's own refresh that populates this cache
+    // (SignalingCloudRegions.kt) is asynchronous and can still be in
+    // flight -- or not even started yet -- when this lane first composes
+    // right after sign-in, so the synchronous seed above can still come up
+    // empty. Retries, generously (up to ~45s, covering a slow/throttled
+    // network's own silent refresh) rather than giving up after a couple
+    // of seconds, in that case only; stops as soon as it finds something,
+    // or once signed out.
+    LaunchedEffect(xboxStatus.signedIn) {
+        if (!xboxStatus.signedIn || signalingCloudRegions.isNotEmpty()) {
+            return@LaunchedEffect
+        }
+        repeat(15) {
+            delay(3000L)
+            val regions = withContext(Dispatchers.IO) { getSignalingCloudRegions(context) }
+            if (regions.isNotEmpty()) {
+                signalingCloudRegions = regions
+                return@LaunchedEffect
+            }
+        }
+    }
+
     SectionLabel(stringResource(R.string.SectionAccount))
     XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it })
     if (xboxStatus.signedIn) {
@@ -366,12 +396,8 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
     // other row here, there's no fixed option list to fall back on, so
     // this one simply doesn't render until that cache has something (same
     // as the JS screen's own row showing nothing useful before the first
-    // sign-in/token refresh). Re-read keyed on sign-in status, not a bare
-    // remember{}: signing in natively (XboxAccountRow -> XboxSignInDialog)
-    // never itself touches this cache, so without this key the row would
-    // stay hidden for this screen's whole lifetime if it was first composed
-    // while signed out.
-    val signalingCloudRegions = remember(xboxStatus.signedIn) { getSignalingCloudRegions(context) }
+    // sign-in/token refresh) -- see the LaunchedEffect above that loads
+    // [signalingCloudRegions].
     if (signalingCloudRegions.isNotEmpty()) {
         // Mirrors useSettingsScreen.ts's own signalingCloudValue resolution:
         // the stored choice if it's still one of the current options, else
