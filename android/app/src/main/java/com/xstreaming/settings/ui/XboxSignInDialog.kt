@@ -139,6 +139,14 @@ fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
             try {
                 XboxAuthClient.finishSignIn(context, start, redirectUrl)
                 onSignedInState.value()
+                // If the RN/JS process is still alive (the native Settings
+                // Activity doesn't kill it), its own long-lived
+                // Authentication/TokenStore instance -- loaded once at app
+                // start -- has no way to notice the tokens this just wrote
+                // to MMKV; actual xCloud streaming would keep seeing the
+                // old, unauthenticated state. Same fix signOutOfXbox()
+                // already uses for the opposite direction (sign-out).
+                restartApp(context)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
