@@ -6,6 +6,7 @@ import {
   isSignedIn as isGfnSignedIn,
   getValidTokens as getValidGfnTokens,
 } from '../../../entities/gfn-account';
+import {saveSignalingCloudRegions} from '../../../entities/xbox-token';
 
 const log = debugFactory('xboxAuthSession');
 
@@ -34,6 +35,18 @@ const authenticationCompleted = (streamingTokens: any, webToken: any) => {
   store.dispatch({type: 'SET_STREAMING_TOKEN', payload: streamingTokens});
   store.dispatch({type: 'SET_WEB_TOKEN', payload: webToken});
   store.dispatch({type: 'SET_LOGIN', payload: true});
+  // Mirrored into MMKV for the native Settings screen's own "Signal server"
+  // row (SignalingCloudRegions.kt) -- see signalingCloudRegions.ts's own
+  // comment for why that needs a copy of its own. Only overwrites the cache
+  // when this particular result actually has a region list: matches
+  // useSettingsScreen.ts's own xgpuRegions ref, which likewise only
+  // reassigns when streamingTokens.xCloudToken is present, keeping
+  // whatever it last saw rather than going blank on a refresh that
+  // happened not to carry one (e.g. an xHomeToken-only cache hit).
+  const signalingCloudRegions = streamingTokens?.xCloudToken?.getRegions?.();
+  if (signalingCloudRegions && signalingCloudRegions.length > 0) {
+    saveSignalingCloudRegions(signalingCloudRegions);
+  }
 };
 
 const authenticationFailed = (message: string, rollback = false) => {

@@ -51,6 +51,7 @@ import com.xstreaming.settings.XboxContentAccessApi
 import com.xstreaming.settings.clearXcloudData
 import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
+import com.xstreaming.settings.getSignalingCloudRegions
 import com.xstreaming.settings.getXboxAccountStatus
 import com.xstreaming.settings.gfnGraphqlLocale
 import com.xstreaming.settings.gfnLocaleSlug
@@ -127,7 +128,7 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 when (lane) {
                     SettingsLane.COMMON -> CommonLane(settings, ::update, onBack)
-                    SettingsLane.XBOX -> XboxLane(settings, ::update)
+                    SettingsLane.XBOX -> XboxLane(settings, ::update, onBack)
                     SettingsLane.GFN -> GfnLane(settings, ::update)
                 }
             }
@@ -211,10 +212,18 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
             // LocalContext.current here is SettingsActivity.kt's own
             // localizedContext (a createConfigurationContext() result, not
             // a ContextWrapper around the Activity), so that cast would
-            // always silently fail.
+            // always silently fail. FLAG_ACTIVITY_NEW_TASK is required for
+            // that same reason: starting an Activity from a Context that
+            // isn't itself an Activity instance throws
+            // AndroidRuntimeException without it, regardless of this
+            // context's own activity token.
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = InputMappingLauncherModule.ACTION_OPEN_INPUT_MAPPING
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
             }
             context.startActivity(intent)
             onBack()
@@ -271,18 +280,10 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
 
 // Mirrors SettingsView.tsx's 'xbox' lane: SectionAccount (the Xbox account
 // row + its playtime row), SectionVideo (resolution/codec),
-// SectionRegionSignaling (force_region_ip/xcloud_native_webrtc),
-// SectionSignInLanguage (preferred_game_language).
-//
-// Not here: 'signaling_cloud' -- in the JS screen, its option list comes
-// from the ACTIVE xCloud stream token's own getRegions() (see
-// useSettingsScreen.ts's xgpuRegions), which only exists during a live
-// JS-driven stream session; there is no equivalent data source reachable
-// from this native-only screen, so this row would always render with zero
-// options (effectively inert) rather than actually letting the user pick
-// anything.
+// SectionRegionSignaling (force_region_ip/signaling_cloud/
+// xcloud_native_webrtc), SectionSignInLanguage (preferred_game_language).
 @Composable
-private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var xboxStatus by remember { mutableStateOf(getXboxAccountStatus(context)) }
     var xboxPlaytime by remember { mutableStateOf<XboxContentAccessApi.XboxStreamingTimeResult?>(null) }
@@ -299,8 +300,48 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
         xboxPlaytime = XboxContentAccessApi.loadXboxStreamingTime(context, resolveXboxMarket(settings.preferredGameLanguage))
     }
 
+    // Seeded synchronously (not emptyList()) so an already-warm cache (the
+    // common case: a previous session's silent refresh already wrote it)
+    // shows the row in the very first frame, instead of a one-frame flicker
+    // while a LaunchedEffect that always started empty caught up.
+    var signalingCloudRegions by remember(xboxStatus.signedIn) {
+        mutableStateOf(if (xboxStatus.signedIn) getSignalingCloudRegions(context) else emptyList())
+    }
+
+    // runSilentAuthCheck's own background refresh (on launch, and again
+    // whenever the network comes back) can rewrite this cache
+    // (SignalingCloudRegions.kt) at any later, unpredictable time while
+    // this screen stays open -- unlike signing in or changing
+    // force_region_ip, which both restart the whole app (restartApp /
+    // restartAppDelayed below) and so don't need this lane to notice an
+    // update in place. So this keeps polling well past the seed's first
+    // read, not just until it first finds something: fast for the first
+    // ~45s (15 x 3s, catching a refresh still in flight right after
+    // sign-in), then slower for up to a further ~10 minutes (20 x 30s,
+    // still generous enough for a later reconnect-triggered refresh)
+    // before giving up for good -- bounded, rather than polling local
+    // storage for however much longer this screen happens to stay open.
+    // Only ever accepts a NON-EMPTY result, matching
+    // signalingCloudRegions.ts's own sticky-cache semantics (see
+    // saveSignalingCloudRegions's own guard): a later read that comes back
+    // empty (a transient hiccup, not a real "no regions" state so long as
+    // this user is still signed in) must not blank out an already-good
+    // list.
+    LaunchedEffect(xboxStatus.signedIn) {
+        if (!xboxStatus.signedIn) {
+            return@LaunchedEffect
+        }
+        repeat(35) { attempt ->
+            delay(if (attempt < 15) 3000L else 30000L)
+            val regions = withContext(Dispatchers.IO) { getSignalingCloudRegions(context) }
+            if (regions.isNotEmpty() && regions != signalingCloudRegions) {
+                signalingCloudRegions = regions
+            }
+        }
+    }
+
     SectionLabel(stringResource(R.string.SectionAccount))
-    XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it })
+    XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it }, onBack = onBack)
     if (xboxStatus.signedIn) {
         InfoRow(
             title = stringResource(R.string.XboxPlaytimeTitle),
@@ -367,6 +408,33 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
             restartAppDelayed(context)
         },
     )
+    // Options come from the signed-in account's xCloud streaming token's
+    // own getRegions(), cached in MMKV by the still-JS authSession.ts
+    // whenever it refreshes (see SignalingCloudRegions.kt) -- unlike every
+    // other row here, there's no fixed option list to fall back on, so
+    // this one simply doesn't render until that cache has something (same
+    // as the JS screen's own row showing nothing useful before the first
+    // sign-in/token refresh) -- see the LaunchedEffect above that loads
+    // [signalingCloudRegions].
+    if (signalingCloudRegions.isNotEmpty()) {
+        // Mirrors useSettingsScreen.ts's own signalingCloudValue resolution:
+        // the stored choice if it's still one of the current options, else
+        // whichever region the token itself marks as its default.
+        val signalingCloudValue = if (signalingCloudRegions.any { it.name == settings.signalingCloudName }) {
+            settings.signalingCloudName
+        } else {
+            signalingCloudRegions.firstOrNull { it.isDefault }?.name ?: ""
+        }
+        ChoiceRow(
+            title = stringResource(R.string.signal_server),
+            description = stringResource(
+                R.string.the_signaling_server_is_a_server_for_stream_negotiation_if_the_host_cannot_connect_please_try_modifying_this_option,
+            ),
+            options = signalingCloudRegions.map { SettingOption(it.name, it.name) },
+            value = signalingCloudValue,
+            onChange = { v -> update { it.copy(signalingCloudName = v) } },
+        )
+    }
     // SettingsView.tsx renders this one as a SwitchRow (not the radio list
     // its own config metadata's type: 'radio' would suggest) -- matching
     // that, and the sibling SwitchRow this screen already uses one lane

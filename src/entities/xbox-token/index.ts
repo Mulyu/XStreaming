@@ -13,6 +13,8 @@ export type {SisuTokenData} from './model/sisutoken';
 export {default as StreamingToken} from './model/streamingtoken';
 export type {StreamingTokenData, StreamingRegion} from './model/streamingtoken';
 
+export {saveSignalingCloudRegions} from './model/signalingCloudRegions';
+
 export {default as UserToken} from './model/usertoken';
 export type {UserTokenData} from './model/usertoken';
 

@@ -102,11 +102,14 @@ private fun XboxLoginWebView(authUrl: String, onRedirect: (String) -> Unit) {
  * onNavigationStateChange() does, then finish the flow
  * (XboxAuthClient.finishSignIn()). useXcloudLogin.ts's own MSAL device-code
  * fallback (triggered when the XAL network calls themselves fail) isn't
- * ported -- a failure here just shows the underlying error with a Retry
- * button, same shape as GfnSignInDialog's own Failed state.
+ * ported to Kotlin -- the common XAL path never needs it. Instead, the
+ * Failed state's [onUseAlternateSignIn] hands off to the still-intact JS
+ * Settings screen's own working MSAL flow (see XboxMsalLoginLauncherModule's
+ * own doc comment for the other half of that hand-off), alongside the
+ * Retry button, same shape as GfnSignInDialog's own Failed state.
  */
 @Composable
-fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
+fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit, onUseAlternateSignIn: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var uiState by remember { mutableStateOf<XboxSignInUiState>(XboxSignInUiState.Starting) }
@@ -172,6 +175,10 @@ fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(onClick = { retryKey += 1 }) {
                         Text(stringResource(R.string.Retry))
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = onUseAlternateSignIn) {
+                        Text(stringResource(R.string.try_another_sign_in_method))
                     }
                 }
             }

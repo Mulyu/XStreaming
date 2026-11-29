@@ -1,6 +1,7 @@
 package com.xstreaming.settings.ui
 
 import android.content.Context
+import android.content.Intent
 import android.webkit.CookieManager
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -16,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xstreaming.MainActivity
 import com.xstreaming.R
 import com.xstreaming.settings.AccountDisplay
 import com.xstreaming.settings.GfnDeviceAuthClient
+import com.xstreaming.settings.XboxMsalLoginLauncherModule
 import com.xstreaming.settings.XboxTokenStore
 import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
@@ -162,9 +165,14 @@ private fun signOutOfXbox(context: Context) {
  * playtime row) can react to a sign-in/out that happens inside this row
  * without a second, independent "is Xbox signed in" read of its own going
  * stale.
+ *
+ * [onBack] (threaded down from SettingsScreen, same as CommonLane's own
+ * "Key mapping" row) finishes this Activity when the sign-in dialog's
+ * Failed state hands off to the JS Settings screen's MSAL fallback --
+ * see XboxSignInDialog's own doc comment.
  */
 @Composable
-fun XboxAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> Unit) {
+fun XboxAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var showXboxSignIn by remember { mutableStateOf(false) }
     var showXboxSignOutConfirm by remember { mutableStateOf(false) }
@@ -191,6 +199,28 @@ fun XboxAccountRow(status: AccountDisplay, onStatusChanged: (AccountDisplay) -> 
             onSignedIn = {
                 showXboxSignIn = false
                 onStatusChanged(getXboxAccountStatus(context))
+            },
+            onUseAlternateSignIn = {
+                // Mirrors CommonLane's own "Key mapping" row: a plain
+                // Android Intent back to MainActivity (no bridge call of
+                // its own) -- see XboxMsalLoginLauncherModule's own doc
+                // comment for the other half. FLAG_ACTIVITY_NEW_TASK is
+                // required here: this context (LocalContext.current, see
+                // SettingsActivity.kt's localizedContext) isn't itself an
+                // Activity instance, and starting one without that flag
+                // throws AndroidRuntimeException regardless of this
+                // context's own activity token.
+                showXboxSignIn = false
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    action = XboxMsalLoginLauncherModule.ACTION_OPEN_XBOX_MSAL_LOGIN
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    )
+                }
+                context.startActivity(intent)
+                onBack()
             },
         )
     }
