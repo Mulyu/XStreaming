@@ -47,6 +47,19 @@ internal fun objOrNull(obj: JsonObject?, key: String): JsonObject? =
         null
     }
 
+// The first entry of an Xbox Live claim's DisplayClaims.xui array -- every
+// per-user detail (gamertag, membership tier, user hash) these tokens carry
+// lives there. Shared by AccountStatus.kt (reads "mgt"/"gtg") and
+// XboxAuthClient.kt (reads "uhs"): same defensive shape, one implementation.
+internal fun firstXuiClaim(claim: JsonObject?): JsonObject? {
+    val xui = try {
+        objOrNull(claim, "DisplayClaims")?.getAsJsonArray("xui")
+    } catch (e: Exception) {
+        null
+    }
+    return xui?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+}
+
 // Decodes a JWT's payload segment (base64url, manually padded since JWTs
 // omit the trailing '='s Android's own decoder requires) into its claims
 // object. Shared by AccountStatus.kt's nameFromJwt() and GfnTokenRefresh.kt's
