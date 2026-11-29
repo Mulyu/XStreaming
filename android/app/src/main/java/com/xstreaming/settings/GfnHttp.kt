@@ -4,6 +4,7 @@ import com.xstreaming.catalog.CatalogHttpClient
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -68,13 +69,41 @@ internal object GfnHttp {
     // caller whose own reference source uses a different timeout (e.g.
     // GfnCloudMatchApi's 30s, matching session.ts's CLOUDMATCH_TIMEOUT_MS)
     // passes its own derived client instead.
-    suspend fun execute(request: Request, client: OkHttpClient = this.client): Pair<Int, String> =
+    suspend fun execute(request: Request, client: OkHttpClient = this.client): Pair<Int, String> {
+        val (code, body, _) = executeWithHeaders(request, client)
+        return code to body
+    }
+
+    // Same as execute(), but also returns the response headers -- needed by
+    // callers that read a header the body doesn't carry (e.g. XboxAuthClient
+    // reading SISU authenticate's own x-sessionid, the way Xal.ts's
+    // doSisuAuthentication() reads `res.headers['x-sessionid']`).
+    suspend fun executeWithHeaders(request: Request, client: OkHttpClient = this.client): Triple<Int, String, Headers> =
         suspendCancellableCoroutine { continuation ->
             val call = client.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onResponse(call: Call, response: Response) {
-                    val result = response.use { it.code to (it.body?.string() ?: "") }
+                    // Caught here, not left to propagate out of onResponse():
+                    // OkHttp's own AsyncCall.run() already marks this call
+                    // "successful" once onResponse() is invoked, so ANY
+                    // exception thrown while reading the body (e.g. the
+                    // connection resets mid-stream, IOException; or a
+                    // malformed response making response.headers/body.string()
+                    // throw some other RuntimeException) is only logged, not
+                    // turned into a callback.onFailure() -- which would leave
+                    // this coroutine suspended forever, with no timeout left
+                    // to rescue it either. Catches Exception, not Throwable:
+                    // an Error (e.g. OutOfMemoryError) is deliberately not
+                    // caught here.
+                    val result = try {
+                        response.use { Triple(it.code, it.body?.string() ?: "", it.headers) }
+                    } catch (e: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(e)
+                        }
+                        return
+                    }
                     continuation.resume(result)
                 }
 
