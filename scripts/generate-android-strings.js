@@ -47,12 +47,18 @@ const RES_DIR = path.join(REPO_ROOT, 'android/app/src/main/res');
 //   src/pages/settings/model/useSettingsScreen.ts, src/pages/settings/index.tsx
 // The 6 GfnLogin* (+Retry) keys were added by hand afterward, from
 // src/entities/gfn-account/ui/GfnSignInModal.tsx -- the JS sign-in dialog
-// GfnSignInDialog.kt's Compose port reuses this exact wording for.
+// GfnSignInDialog.kt's Compose port reuses this exact wording for. AuthFailDesc
+// was added by hand the same way, from useXcloudLogin.ts's own
+// `t('AuthFailDesc') + message` -- XboxSignInDialog.kt's Compose port of the
+// XAL WebView sign-in flow reuses it (plain concatenation, same as there) for
+// its own failure state, rather than XalAuthFailDesc, which specifically
+// promises a MSAL device-code fallback this port doesn't have.
 const SETTINGS_KEYS = [
   'Anti-idle max duration (minutes)',
   'AntiIdleMaxDesc',
   'App language',
   'Australia',
+  'AuthFailDesc',
   'Auto',
   'BasesSettings',
   'Brazil1',

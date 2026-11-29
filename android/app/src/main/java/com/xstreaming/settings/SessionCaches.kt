@@ -65,3 +65,15 @@ fun clearXcloudData(context: Context) {
     next.add("starTitles", starTitles)
     NativeSettingsStore.nativeSetXcloudDataJson(next.toString())
 }
+
+// The clearStreamToken()+clearWebToken()+clearXcloudData() sequence both
+// handleForceRegionChange() (SettingsScreen.kt's force_region_ip row) and
+// handleItemPress('logout') (AccountSection.kt's Xbox sign-out) use: the
+// stream/web token and xCloud catalog can go stale either way (a different
+// region, or simply no longer this account's own data), and both already
+// restart the app right after.
+fun clearXcloudSessionData(context: Context) {
+    clearStreamToken(context)
+    clearWebToken(context)
+    clearXcloudData(context)
+}

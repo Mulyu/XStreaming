@@ -44,10 +44,10 @@ import com.xstreaming.settings.GfnRegionOption
 import com.xstreaming.settings.GfnSubscriptionInfo
 import com.xstreaming.settings.GfnTokenRefresh
 import com.xstreaming.settings.Settings
-import com.xstreaming.settings.clearStreamToken
-import com.xstreaming.settings.clearWebToken
 import com.xstreaming.settings.clearXcloudData
+import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
+import com.xstreaming.settings.getXboxAccountStatus
 import com.xstreaming.settings.gfnGraphqlLocale
 import com.xstreaming.settings.gfnLocaleSlug
 import com.xstreaming.settings.saveSettings
@@ -123,7 +123,7 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 when (lane) {
                     SettingsLane.COMMON -> CommonLane(settings, ::update)
-                    SettingsLane.XBOX -> XboxLane(settings, ::update, onBack)
+                    SettingsLane.XBOX -> XboxLane(settings, ::update)
                     SettingsLane.GFN -> GfnLane(settings, ::update)
                 }
             }
@@ -258,11 +258,12 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
 // options (effectively inert) rather than actually letting the user pick
 // anything.
 @Composable
-private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     val context = LocalContext.current
+    var xboxStatus by remember { mutableStateOf(getXboxAccountStatus(context)) }
 
     SectionLabel(stringResource(R.string.SectionAccount))
-    XboxAccountRow(onBack = onBack)
+    XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it })
 
     SectionLabel(stringResource(R.string.SectionVideo))
     ChoiceRow(
@@ -318,9 +319,7 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
             // Mirrors handleForceRegionChange(): the region change can make
             // the cached stream/web token and xCloud catalog stale (wrong
             // region's data), so drop them before restarting.
-            clearStreamToken(context)
-            clearWebToken(context)
-            clearXcloudData(context)
+            clearXcloudSessionData(context)
             update { it.copy(forceRegionIp = v) }
             restartAppDelayed(context)
         },

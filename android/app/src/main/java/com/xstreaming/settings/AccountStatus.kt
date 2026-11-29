@@ -10,11 +10,10 @@ import com.xstreaming.R
  * rows -- whether each is signed in, and what name/plan to show. No JS/RN
  * bridge: reads the same MMKV keys those JS modules already write
  * ("gfn.tokens", "user.tokenstore", "xbox.profile.cache") via
- * NativeSettingsStore. GFN's own sign-in/sign-out IS ported natively now
- * (see GfnDeviceAuthClient.kt/GfnSignInDialog.kt, wired up from
+ * NativeSettingsStore. Both GFN's and Xbox's own sign-in/sign-out are ported
+ * natively now (GfnDeviceAuthClient.kt/GfnSignInDialog.kt and
+ * XboxAuthClient.kt/XboxSignInDialog.kt respectively, both wired up from
  * AccountSection.kt) -- this file just displays the result either way.
- * Xbox's sign-in/sign-out (XAL/MSAL, an interactive WebView) is not yet;
- * that's a separate, later phase.
  */
 data class AccountDisplay(val signedIn: Boolean, val userName: String?, val planTitle: String?)
 

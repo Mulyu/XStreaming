@@ -11,6 +11,7 @@
     <string name="AntiIdleMaxDesc">While backgrounded, keep the session connected for at most this many minutes, then let it disconnect. This works by sending a tiny camera nudge so the session isn\'t kicked for inactivity (note: this moves the camera, so it can affect the game). Set to 0 to turn this off (the session may then stay connected indefinitely while backgrounded).</string>
     <string name="app_language">App language</string>
     <string name="Australia">Australia</string>
+    <string name="AuthFailDesc">Authentication failed. Please log in again. Error:</string>
     <string name="Auto">Auto</string>
     <string name="BasesSettings">Basic</string>
     <string name="Brazil1">Brazil 1</string>
