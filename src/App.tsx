@@ -71,11 +71,16 @@ const RootStack = createStackNavigator();
 const MainTab = createBottomTabNavigator();
 const navigationRef = createNavigationContainerRef<any>();
 
-const {UpdateManager, ShortcutManager, InputMappingLauncherModule} =
-  NativeModules;
+const {
+  UpdateManager,
+  ShortcutManager,
+  InputMappingLauncherModule,
+  XboxMsalLoginLauncherModule,
+} = NativeModules;
 const UPDATE_PROGRESS_EVENT = 'UpdateManagerProgress';
 const TITLE_SHORTCUT_EVENT = 'onTitleShortcutOpen';
 const OPEN_INPUT_MAPPING_EVENT = 'onOpenInputMapping';
+const OPEN_XBOX_MSAL_LOGIN_EVENT = 'onOpenXboxMsalLogin';
 
 const formatUpdateBytes = (bytes?: number) => {
   if (!bytes || bytes <= 0) {
@@ -214,6 +219,7 @@ function App() {
   const updateCheckedRef = React.useRef(false);
   const pendingTitleShortcutRef = React.useRef<any>(null);
   const pendingOpenInputMappingRef = React.useRef(false);
+  const pendingOpenXboxMsalLoginRef = React.useRef(false);
   const [updateProgressVisible, setUpdateProgressVisible] =
     React.useState(false);
   const [updateProgress, setUpdateProgress] = React.useState({
@@ -371,6 +377,46 @@ function App() {
     };
   }, [openInputMapping]);
 
+  // XboxSignInDialog.kt's Failed-state "try another sign-in method" button
+  // -- same hand-off shape as openInputMapping above (a plain Intent back
+  // to MainActivity, this effect's job is only to navigate once it's back
+  // on screen), landing on the Settings tab itself (not a dedicated route)
+  // with a param useXcloudLogin.ts picks up to start its own MSAL flow --
+  // see XboxMsalLoginLauncherModule's own doc comment.
+  const openXboxMsalLogin = React.useCallback(() => {
+    if (!navigationRef.isReady()) {
+      pendingOpenXboxMsalLoginRef.current = true;
+      return;
+    }
+    navigationRef.navigate('Main', {
+      screen: 'Settings',
+      params: {startMsal: true},
+    });
+  }, []);
+
+  React.useEffect(() => {
+    if (!XboxMsalLoginLauncherModule?.getInitialOpenXboxMsalLogin) {
+      return;
+    }
+
+    XboxMsalLoginLauncherModule.getInitialOpenXboxMsalLogin()
+      .then((shouldOpen: boolean) => {
+        if (shouldOpen) {
+          openXboxMsalLogin();
+        }
+      })
+      .catch(() => {});
+
+    const subscription = DeviceEventEmitter.addListener(
+      OPEN_XBOX_MSAL_LOGIN_EVENT,
+      openXboxMsalLogin,
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [openXboxMsalLogin]);
+
   React.useEffect(() => {
     if (updateCheckedRef.current) {
       return;
@@ -509,6 +555,10 @@ function App() {
               if (pendingOpenInputMappingRef.current) {
                 pendingOpenInputMappingRef.current = false;
                 openInputMapping();
+              }
+              if (pendingOpenXboxMsalLoginRef.current) {
+                pendingOpenXboxMsalLoginRef.current = false;
+                openXboxMsalLogin();
               }
             }}>
             <RootStack.Navigator>

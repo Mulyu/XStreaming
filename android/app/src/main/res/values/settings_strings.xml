@@ -100,6 +100,7 @@
     <string name="Success">Success</string>
     <string name="the_signaling_server_is_a_server_for_stream_negotiation_if_the_host_cannot_connect_please_try_modifying_this_option">The signaling server is used during stream negotiation. If the console or cloud game cannot connect, try changing this option.</string>
     <string name="TokenCopyFailed">Could not copy the token.</string>
+    <string name="try_another_sign_in_method">Try another sign-in method</string>
     <string name="ultra_low_latency_decoding">Ultra low latency decoding</string>
     <string name="UltraLowLatencyDecoderDesc">Enable ultra low latency decoding. Note that this feature does not work on all Android devices. Disable this option if black screen or other issues occur.</string>
     <string name="united_states1">United States 1</string>
