@@ -37,6 +37,7 @@ import android.os.SystemClock;
 
 import com.xstreaming.input.UsbDriverService;
 import com.xstreaming.input.ControllerHandler;
+import com.xstreaming.settings.InputMappingLauncherModule;
 import com.xstreaming.utils.Vector2d;
 
 import java.util.ArrayList;
@@ -847,6 +848,10 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
     WritableMap shortcutParams = TitleShortcutManagerModule.createShortcutParams(intent);
     if (shortcutParams != null) {
       sendEvent(TitleShortcutManagerModule.EVENT_OPEN_TITLE_SHORTCUT, shortcutParams);
+    }
+
+    if (InputMappingLauncherModule.shouldOpenInputMapping(intent)) {
+      sendEvent(InputMappingLauncherModule.EVENT_OPEN_INPUT_MAPPING, null);
     }
   }
 

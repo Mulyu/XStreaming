@@ -71,9 +71,11 @@ const RootStack = createStackNavigator();
 const MainTab = createBottomTabNavigator();
 const navigationRef = createNavigationContainerRef<any>();
 
-const {UpdateManager, ShortcutManager} = NativeModules;
+const {UpdateManager, ShortcutManager, InputMappingLauncherModule} =
+  NativeModules;
 const UPDATE_PROGRESS_EVENT = 'UpdateManagerProgress';
 const TITLE_SHORTCUT_EVENT = 'onTitleShortcutOpen';
+const OPEN_INPUT_MAPPING_EVENT = 'onOpenInputMapping';
 
 const formatUpdateBytes = (bytes?: number) => {
   if (!bytes || bytes <= 0) {
@@ -185,6 +187,7 @@ function App() {
   const updateHideFocus = useTVFocus();
   const updateCheckedRef = React.useRef(false);
   const pendingTitleShortcutRef = React.useRef<any>(null);
+  const pendingOpenInputMappingRef = React.useRef(false);
   const [updateProgressVisible, setUpdateProgressVisible] =
     React.useState(false);
   const [updateProgress, setUpdateProgress] = React.useState({
@@ -299,6 +302,48 @@ function App() {
       subscription.remove();
     };
   }, [openTitleShortcut]);
+
+  // The native Settings screen's "Key mapping" row (CommonLane in
+  // SettingsScreen.kt) starts a plain Android Intent back to MainActivity
+  // with a custom action, no bridge call of its own -- MainActivity's own
+  // android:launchMode="singleTask" plus FLAG_ACTIVITY_CLEAR_TOP/SINGLE_TOP
+  // (the same flags TitleShortcutManagerModule's buildOpenTitleIntent() uses)
+  // brings this already-running Activity back to the front and finishes
+  // SettingsActivity. This only covers the other half: actually navigating
+  // once MainActivity is back on screen. Same two-path shape as the title
+  // shortcut handling above: the live event for the normal (warm) case,
+  // getInitialOpenInputMapping() for a cold start (Android killed
+  // MainActivity's process while Settings was in the foreground).
+  const openInputMapping = React.useCallback(() => {
+    if (!navigationRef.isReady()) {
+      pendingOpenInputMappingRef.current = true;
+      return;
+    }
+    navigationRef.navigate('InputMapping');
+  }, []);
+
+  React.useEffect(() => {
+    if (!InputMappingLauncherModule?.getInitialOpenInputMapping) {
+      return;
+    }
+
+    InputMappingLauncherModule.getInitialOpenInputMapping()
+      .then((shouldOpen: boolean) => {
+        if (shouldOpen) {
+          openInputMapping();
+        }
+      })
+      .catch(() => {});
+
+    const subscription = DeviceEventEmitter.addListener(
+      OPEN_INPUT_MAPPING_EVENT,
+      openInputMapping,
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [openInputMapping]);
 
   React.useEffect(() => {
     if (updateCheckedRef.current) {
@@ -434,6 +479,10 @@ function App() {
                 const shortcut = pendingTitleShortcutRef.current;
                 pendingTitleShortcutRef.current = null;
                 openTitleShortcut(shortcut);
+              }
+              if (pendingOpenInputMappingRef.current) {
+                pendingOpenInputMappingRef.current = false;
+                openInputMapping();
               }
             }}>
             <RootStack.Navigator>

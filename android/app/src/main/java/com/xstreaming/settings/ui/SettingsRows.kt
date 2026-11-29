@@ -169,13 +169,14 @@ fun InfoRow(title: String, value: String) {
 }
 
 /**
- * A title + description row the whole row triggers [onClick] on -- shared by
- * AccountSection.kt's account rows and the GFN lane's resync-library row,
- * which is this same shape (a tappable action with a status line as its
- * description) rather than a navigation/account row specifically.
+ * A title (+ optional description) row the whole row triggers [onClick] on
+ * -- shared by AccountSection.kt's account rows and the GFN lane's
+ * resync-library row (a tappable action with a status line as its
+ * description), and by the Common lane's "Key mapping" row, which -- like
+ * SettingItem's own [description] prop in the JS source -- has none.
  */
 @Composable
-fun ActionRow(title: String, description: String, onClick: () -> Unit) {
+fun ActionRow(title: String, description: String? = null, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,10 +184,12 @@ fun ActionRow(title: String, description: String, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(
-            description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (!description.isNullOrEmpty()) {
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
