@@ -8,7 +8,10 @@ import com.facebook.react.uimanager.ViewManager
 class SettingsLauncherPackage : ReactPackage {
     override fun createNativeModules(
         reactContext: ReactApplicationContext,
-    ): List<NativeModule> = listOf(SettingsLauncherModule(reactContext))
+    ): List<NativeModule> = listOf(
+        SettingsLauncherModule(reactContext),
+        InputMappingLauncherModule(reactContext),
+    )
 
     override fun createViewManagers(
         reactContext: ReactApplicationContext,

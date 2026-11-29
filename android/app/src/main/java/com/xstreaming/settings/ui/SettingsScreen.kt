@@ -1,6 +1,7 @@
 package com.xstreaming.settings.ui
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.xstreaming.MainActivity
 import com.xstreaming.R
 import com.xstreaming.settings.GfnAccountLinkingApi
 import com.xstreaming.settings.GfnCatalogCache
@@ -43,6 +45,7 @@ import com.xstreaming.settings.GfnQueueStatusApi
 import com.xstreaming.settings.GfnRegionOption
 import com.xstreaming.settings.GfnSubscriptionInfo
 import com.xstreaming.settings.GfnTokenRefresh
+import com.xstreaming.settings.InputMappingLauncherModule
 import com.xstreaming.settings.Settings
 import com.xstreaming.settings.XboxContentAccessApi
 import com.xstreaming.settings.clearXcloudData
@@ -123,7 +126,7 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 when (lane) {
-                    SettingsLane.COMMON -> CommonLane(settings, ::update)
+                    SettingsLane.COMMON -> CommonLane(settings, ::update, onBack)
                     SettingsLane.XBOX -> XboxLane(settings, ::update)
                     SettingsLane.GFN -> GfnLane(settings, ::update)
                 }
@@ -152,12 +155,10 @@ private fun LaneTab(label: String, selected: Boolean, onClick: () -> Unit, modif
 }
 
 // Mirrors SettingsView.tsx's 'common' lane: BasesSettings (locale),
-// DisplaySettings (native_low_latency_decoder), GamepadSettings
-// (polling_rate/dead_zone), Others (anti_idle_max_minutes). The "Key
-// mapping"/InputMapping row isn't here yet -- navigating to it means
-// launching back into the RN-hosted screen, a separate follow-up.
+// DisplaySettings (native_low_latency_decoder), GamepadSettings (the "Key
+// mapping" row + polling_rate/dead_zone), Others (anti_idle_max_minutes).
 @Composable
-private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
 
     SectionLabel(stringResource(R.string.BasesSettings))
@@ -197,6 +198,28 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
     )
 
     SectionLabel(stringResource(R.string.GamepadSettings))
+    ActionRow(
+        title = stringResource(R.string.key_mapping),
+        onClick = {
+            // Mirrors onNavigateInputMapping(): a plain Android Intent back
+            // to MainActivity (android:launchMode="singleTask" there brings
+            // the already-running instance to the front via CLEAR_TOP), not
+            // a bridge call -- see InputMappingLauncherModule's own doc
+            // comment for the other half (how MainActivity tells JS to
+            // actually navigate once it's back on screen). Uses onBack()
+            // to finish this Activity, not a context-to-Activity cast:
+            // LocalContext.current here is SettingsActivity.kt's own
+            // localizedContext (a createConfigurationContext() result, not
+            // a ContextWrapper around the Activity), so that cast would
+            // always silently fail.
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = InputMappingLauncherModule.ACTION_OPEN_INPUT_MAPPING
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            context.startActivity(intent)
+            onBack()
+        },
+    )
     ChoiceRow(
         title = stringResource(R.string.polling_rate),
         description = stringResource(R.string.modify_controller_response_rate),
