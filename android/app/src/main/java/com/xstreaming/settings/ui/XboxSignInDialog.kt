@@ -7,13 +7,14 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,11 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.xstreaming.R
 import com.xstreaming.settings.XboxAuthClient
 import kotlinx.coroutines.CancellationException
@@ -91,7 +95,7 @@ private fun XboxLoginWebView(authUrl: String, onRedirect: (String) -> Unit) {
     DisposableEffect(webView) {
         onDispose { webView.destroy() }
     }
-    AndroidView(modifier = Modifier.fillMaxWidth().height(400.dp), factory = { webView })
+    AndroidView(modifier = Modifier.fillMaxSize(), factory = { webView })
 }
 
 /**
@@ -106,7 +110,19 @@ private fun XboxLoginWebView(authUrl: String, onRedirect: (String) -> Unit) {
  * XboxMsalSignInDialog/XboxMsalAuthClient's native Kotlin port of it, not a
  * hand-off to JS -- alongside the Retry button, same shape as
  * GfnSignInDialog's own Failed state.
+ *
+ * LoginView.tsx is its own full-screen stack route (a WebView filling the
+ * screen under a "Login" title bar), not a boxed dialog -- a real Microsoft
+ * sign-in flow (its own redirects, 2FA, "stay signed in" prompts) is hard
+ * to use cramped into a small AlertDialog. Compose has no separate
+ * full-screen navigation route this Activity's own ad hoc lane-switching
+ * state uses, so this instead renders as a Dialog with
+ * usePlatformDefaultWidth = false (letting its content size to the whole
+ * window) whose content is its own full-screen Scaffold -- same visual
+ * result as a dedicated route, without restructuring this screen's
+ * navigation.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit, onUseAlternateSignIn: () -> Unit) {
     val context = LocalContext.current
@@ -157,36 +173,36 @@ fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit, onUseAlterna
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.XboxAccountTitle)) },
-        text = {
-            when (val state = uiState) {
-                is XboxSignInUiState.Starting, is XboxSignInUiState.Finishing -> CircularProgressIndicator()
-                is XboxSignInUiState.LoggingIn -> Box {
-                    XboxLoginWebView(
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Scaffold(
+            topBar = { BackTopBar(title = stringResource(R.string.Login), onBack = onDismiss) },
+        ) { contentPadding ->
+            Box(
+                modifier = Modifier.fillMaxSize().padding(contentPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (val state = uiState) {
+                    is XboxSignInUiState.Starting, is XboxSignInUiState.Finishing -> CircularProgressIndicator()
+                    is XboxSignInUiState.LoggingIn -> XboxLoginWebView(
                         authUrl = state.start.authUrl,
                         onRedirect = { url -> onRedirect(state.start, url) },
                     )
-                }
-                is XboxSignInUiState.Failed -> Column {
-                    Text(stringResource(R.string.AuthFailDesc) + state.message)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(onClick = { retryKey += 1 }) {
-                        Text(stringResource(R.string.Retry))
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = onUseAlternateSignIn) {
-                        Text(stringResource(R.string.try_another_sign_in_method))
+                    is XboxSignInUiState.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            stringResource(R.string.AuthFailDesc) + state.message,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(onClick = { retryKey += 1 }) {
+                            Text(stringResource(R.string.Retry))
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(onClick = onUseAlternateSignIn) {
+                            Text(stringResource(R.string.try_another_sign_in_method))
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.Cancel))
-            }
-        },
-    )
+        }
+    }
 }
