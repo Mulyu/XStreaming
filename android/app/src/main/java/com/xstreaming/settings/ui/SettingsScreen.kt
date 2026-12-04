@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -95,18 +96,21 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
                 LaneTab(
                     label = stringResource(R.string.CommonSettings),
                     selected = lane == SettingsLane.COMMON,
+                    color = SettingsAccent,
                     onClick = { lane = SettingsLane.COMMON },
                     modifier = Modifier.weight(1f),
                 )
                 LaneTab(
                     label = stringResource(R.string.XboxSettings),
                     selected = lane == SettingsLane.XBOX,
+                    color = XboxAccent,
                     onClick = { lane = SettingsLane.XBOX },
                     modifier = Modifier.weight(1f),
                 )
                 LaneTab(
                     label = stringResource(R.string.GfnSettings),
                     selected = lane == SettingsLane.GFN,
+                    color = GfnAccent,
                     onClick = { lane = SettingsLane.GFN },
                     modifier = Modifier.weight(1f),
                 )
@@ -123,12 +127,18 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
 }
 
 // The provider-switch pill, matching SettingsView.tsx's own LaneButton look
-// (a constant-width rounded pill, filled when selected) minus the RN
-// TV-focus handling that has no meaning here.
+// (a constant-width rounded pill, filled in the lane's own [color] when
+// selected) minus the RN TV-focus handling that has no meaning here.
+// [color] is SettingsAccent/XboxAccent/GfnAccent per call site below, same
+// as LaneButton's own color prop (palette.accent/provider.xbox/provider.gfn).
 @Composable
-private fun LaneTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+private fun LaneTab(label: String, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val containerColor = if (selected) color else MaterialTheme.colorScheme.surfaceVariant
+    // SettingsOnAccent, not MaterialTheme.colorScheme.onPrimary: [color] is
+    // one of three fixed brand colors, not this screen's own Material
+    // primary, so the text color needs to be legible against any of them
+    // the same fixed way LaneButtonTextOn's own palette.onAccent is.
+    val contentColor = if (selected) SettingsOnAccent else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(999.dp),
@@ -332,6 +342,7 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
         InfoRow(
             title = stringResource(R.string.XboxPlaytimeTitle),
             value = xboxPlaytimeText(xboxPlaytime),
+            accent = XboxAccent,
         )
     }
 
@@ -669,10 +680,12 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
     InfoRow(
         title = stringResource(R.string.GfnPlaytimeTitle),
         value = gfnPlaytimeText(gfnStatus.signedIn, gfnPlaytimeLoading, gfnSubscription, gfnPlaytimeFailed),
+        accent = GfnAccent,
     )
     InfoRow(
         title = stringResource(R.string.GfnQueueTitle),
         value = gfnQueueText(gfnQueue, gfnQueueLoading),
+        accent = GfnAccent,
     )
     ActionRow(
         title = stringResource(R.string.GfnResyncLibraryTitle),
@@ -710,6 +723,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         ),
         value = settings.gfnResolution,
         onChange = { v -> update { it.copy(gfnResolution = v) } },
+        accent = GfnAccent,
     )
     ChoiceRow(
         title = stringResource(R.string.GfnFpsTitle),
@@ -720,6 +734,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         ),
         value = settings.gfnFps,
         onChange = { v -> update { it.copy(gfnFps = v) } },
+        accent = GfnAccent,
     )
     ChoiceRow(
         title = stringResource(R.string.GfnBitrateTitle),
@@ -730,6 +745,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         ),
         value = settings.gfnBitrateMode,
         onChange = { v -> update { it.copy(gfnBitrateMode = v) } },
+        accent = GfnAccent,
     )
     if (settings.gfnBitrateMode == "custom") {
         SliderRow(
@@ -741,6 +757,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
             value = settings.gfnBitrate.toFloat(),
             onChange = { v -> update { it.copy(gfnBitrate = v.toDouble()) } },
             formatValue = { v -> "${v.toInt()} Mbps" },
+            accent = GfnAccent,
         )
     }
     ChoiceRow(
@@ -750,12 +767,14 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
             gfnRegions.map { SettingOption(it.url, it.name) },
         value = settings.gfnRegion,
         onChange = { v -> update { it.copy(gfnRegion = v) } },
+        accent = GfnAccent,
     )
     SwitchRow(
         title = stringResource(R.string.GfnNativeWebRtcTitle),
         description = stringResource(R.string.GfnNativeWebRtcDesc),
         value = settings.gfnNativeWebrtc,
         onChange = { v -> update { it.copy(gfnNativeWebrtc = v) } },
+        accent = GfnAccent,
     )
 }
 

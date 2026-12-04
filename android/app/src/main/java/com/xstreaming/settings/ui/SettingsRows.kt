@@ -38,6 +38,21 @@ import com.xstreaming.R
 import kotlin.math.round
 import kotlin.math.roundToInt
 
+// Mirrors shared/config/palette.ts's accent/onAccent and provider.xbox/gfn
+// exactly -- fixed brand/service-identity colors, independent of this
+// screen's own Material theme (SettingsTheme.kt uses this app's existing
+// native color scheme, not the JS Tokyo Night palette, for everything
+// else). Every row below defaults to the same literal value every
+// "default" (non-provider) row in SettingRows.tsx resolves to
+// (accent = palette.accent); XboxLane/GfnLane/LaneTab in SettingsScreen.kt
+// pass [XboxAccent]/[GfnAccent] explicitly for the exact same rows
+// SettingsView.tsx itself colors that way -- not every row in those
+// lanes, matching that file's own (asymmetric) accent usage.
+val SettingsAccent = Color(0xFF7AA2F7)
+val SettingsOnAccent = Color(0xFF12172B)
+val XboxAccent = Color(0xFF3FBF3F)
+val GfnAccent = Color(0xFF76B900)
+
 /** One labeled value this settings row can be set to. */
 data class SettingOption<T>(val value: T, val label: String)
 
@@ -199,7 +214,7 @@ fun <T> ChoiceRow(
     options: List<SettingOption<T>>,
     value: T,
     onChange: (T) -> Unit,
-    accent: Color = MaterialTheme.colorScheme.primary,
+    accent: Color = SettingsAccent,
 ) {
     var open by remember { mutableStateOf(false) }
     val currentLabel = options.firstOrNull { it.value == value }?.label ?: value.toString()
@@ -229,7 +244,7 @@ fun SwitchRow(
     description: String?,
     value: Boolean,
     onChange: (Boolean) -> Unit,
-    accent: Color = MaterialTheme.colorScheme.primary,
+    accent: Color = SettingsAccent,
 ) {
     ChoiceRow(
         title = title,
@@ -263,7 +278,7 @@ fun SliderRow(
     value: Float,
     onChange: (Float) -> Unit,
     formatValue: (Float) -> String,
-    accent: Color = MaterialTheme.colorScheme.primary,
+    accent: Color = SettingsAccent,
 ) {
     var open by remember { mutableStateOf(false) }
     var draft by remember(value) { mutableStateOf(value) }
@@ -349,7 +364,7 @@ fun SliderRow(
  * not ported here.
  */
 @Composable
-fun InfoRow(title: String, value: String, accent: Color = MaterialTheme.colorScheme.primary) {
+fun InfoRow(title: String, value: String, accent: Color = SettingsAccent) {
     ValueRow(title = title, valueText = value, accent = accent, onClick = null)
 }
 

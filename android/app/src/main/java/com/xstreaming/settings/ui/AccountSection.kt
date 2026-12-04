@@ -15,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.xstreaming.R
 import com.xstreaming.settings.AccountDisplay
 import com.xstreaming.settings.GfnDeviceAuthClient
@@ -24,14 +26,20 @@ import com.xstreaming.settings.clearXcloudSessionData
 import com.xstreaming.settings.getGfnAccountStatus
 import com.xstreaming.settings.getXboxAccountStatus
 
-/** A section header, matching shared/ui/SettingRows' SectionLabel look. */
+// A section header -- mirrors SettingsView.tsx's own SectionLabel exactly:
+// uppercase, bold, letter-spaced, muted (not accent-colored: this is a
+// quiet group heading, not something to draw the eye away from the rows
+// underneath it).
 @Composable
 fun SectionLabel(title: String) {
     Text(
-        title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+        title.uppercase(),
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.4.sp,
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 2.dp),
     )
 }
 
