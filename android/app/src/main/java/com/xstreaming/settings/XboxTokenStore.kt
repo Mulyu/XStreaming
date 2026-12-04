@@ -44,6 +44,25 @@ object XboxTokenStore {
         NativeSettingsStore.nativeSetMmkvString(XBOX_TOKEN_STORE_KEY, payload.toString())
     }
 
+    // Mirrors tokenstore.ts's own MSAL write path (doPollForDeviceCodeAuth():
+    // clear() then setUserToken()+save(), never setSisuToken()): no
+    // "sisuToken" key at all, not even null -- tokenstore.ts's save() always
+    // JSON.stringifies `sisuToken: this._sisuToken?.data`, and
+    // JSON.stringify drops an undefined-valued key entirely, so a plain
+    // userToken-only payload here matches that exactly, including
+    // discarding any sisuToken a PRIOR XAL sign-in may have left behind
+    // (tokenstore.ts's own clear() before setUserToken() does the same).
+    // getXboxAccountStatus()/getAuthenticationMethod() both already treat a
+    // stored userToken with no sisuToken as "signed in" / 'msal', so this
+    // alone is enough for AccountStatus.kt to show the right thing.
+    fun saveMsalUserToken(context: Context, rawUserToken: JsonObject) {
+        ensureMmkvInitialized(context)
+        val payload = JsonObject()
+        payload.add("userToken", normalizeUserToken(rawUserToken))
+        payload.addProperty("tokenUpdateTime", System.currentTimeMillis())
+        NativeSettingsStore.nativeSetMmkvString(XBOX_TOKEN_STORE_KEY, payload.toString())
+    }
+
     // Mirrors tokenstore.ts's clear(). Called on sign-out, alongside
     // SessionCaches.kt's clearStreamToken/clearWebToken/clearXcloudData --
     // same as useSettingsScreen.ts's handleItemPress('logout').

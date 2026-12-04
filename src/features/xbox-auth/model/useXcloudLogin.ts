@@ -150,29 +150,6 @@ export function useXcloudLogin(navigation: any, route: any) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [xalUrl]);
 
-  // The native XAL sign-in dialog (XboxSignInDialog.kt) has no MSAL
-  // device-code fallback of its own (that flow was never ported to
-  // Kotlin). When XAL itself fails there, its Failed state's "try another
-  // method" button starts this JS process's MainActivity with a custom
-  // Intent action, which App.tsx turns into
-  // navigate('Main', {screen: 'Settings', params: {startMsal: true}}) --
-  // this picks that up and starts the very same MSAL flow this hook
-  // already offers its own (JS-only) callers. Same consume-once-then-clear
-  // shape as the xalUrl effect above.
-  const startMsalParam: boolean | undefined = route?.params?.startMsal;
-  React.useEffect(() => {
-    if (!startMsalParam) {
-      return;
-    }
-    navigation.setParams({startMsal: undefined});
-    if (isLogined) {
-      return;
-    }
-    activeRef.current = true;
-    startMsal(switchToMsalAuthentication());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startMsalParam]);
-
   return {
     xcloudLoginLoading: loading,
     xcloudLoginText: loadingText,

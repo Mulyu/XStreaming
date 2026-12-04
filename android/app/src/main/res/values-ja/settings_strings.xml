@@ -43,6 +43,11 @@
     <string name="GfnLoginOpen">サインインページを開く</string>
     <string name="GfnLoginTitle">GeForce NOW にサインイン</string>
     <string name="GfnLoginWaiting">承認を待っています…</string>
+    <string name="msal_login_instruction">下のリンクを開き、期限が切れる前に認証コードを入力して、完了したら「完了」をタップしてください。</string>
+    <string name="Copied">コピーしました</string>
+    <string name="Completed">完了</string>
+    <string name="Refresh">更新</string>
+    <string name="MsalAuthTimeout">認証コードの期限が切れました。更新してください。</string>
     <string name="GfnNativeWebRtcDesc">GeForce NOWの配信にKotlinネイティブのWebRTC実装を使用します。接続できない・黒画面などの問題が発生した場合は、このオプションを無効にして以前のJS実装に戻してください。</string>
     <string name="GfnNativeWebRtcTitle">ネイティブWebRTC (GFN)</string>
     <string name="GfnPlaytimeLoading">残りプレイ時間を確認中…</string>

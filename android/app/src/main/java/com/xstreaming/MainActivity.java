@@ -38,7 +38,6 @@ import android.os.SystemClock;
 import com.xstreaming.input.UsbDriverService;
 import com.xstreaming.input.ControllerHandler;
 import com.xstreaming.settings.InputMappingLauncherModule;
-import com.xstreaming.settings.XboxMsalLoginLauncherModule;
 import com.xstreaming.utils.Vector2d;
 
 import java.util.ArrayList;
@@ -853,10 +852,6 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
 
     if (InputMappingLauncherModule.shouldOpenInputMapping(intent)) {
       sendEvent(InputMappingLauncherModule.EVENT_OPEN_INPUT_MAPPING, null);
-    }
-
-    if (XboxMsalLoginLauncherModule.shouldOpenXboxMsalLogin(intent)) {
-      sendEvent(XboxMsalLoginLauncherModule.EVENT_OPEN_XBOX_MSAL_LOGIN, null);
     }
   }
 

@@ -100,13 +100,12 @@ private fun XboxLoginWebView(authUrl: String, onRedirect: (String) -> Unit) {
  * URL (XboxAuthClient.startSignIn()), show it in a WebView, intercept the
  * ms-xal-...://auth redirect the same way useLoginScreen.ts's
  * onNavigationStateChange() does, then finish the flow
- * (XboxAuthClient.finishSignIn()). useXcloudLogin.ts's own MSAL device-code
- * fallback (triggered when the XAL network calls themselves fail) isn't
- * ported to Kotlin -- the common XAL path never needs it. Instead, the
- * Failed state's [onUseAlternateSignIn] hands off to the still-intact JS
- * Settings screen's own working MSAL flow (see XboxMsalLoginLauncherModule's
- * own doc comment for the other half of that hand-off), alongside the
- * Retry button, same shape as GfnSignInDialog's own Failed state.
+ * (XboxAuthClient.finishSignIn()). The Failed state's
+ * [onUseAlternateSignIn] shows useXcloudLogin.ts's own MSAL device-code
+ * fallback (triggered when the XAL network calls themselves fail) --
+ * XboxMsalSignInDialog/XboxMsalAuthClient's native Kotlin port of it, not a
+ * hand-off to JS -- alongside the Retry button, same shape as
+ * GfnSignInDialog's own Failed state.
  */
 @Composable
 fun XboxSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit, onUseAlternateSignIn: () -> Unit) {

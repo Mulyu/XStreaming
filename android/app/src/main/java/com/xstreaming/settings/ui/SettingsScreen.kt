@@ -128,7 +128,7 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 when (lane) {
                     SettingsLane.COMMON -> CommonLane(settings, ::update, onBack)
-                    SettingsLane.XBOX -> XboxLane(settings, ::update, onBack)
+                    SettingsLane.XBOX -> XboxLane(settings, ::update)
                     SettingsLane.GFN -> GfnLane(settings, ::update)
                 }
             }
@@ -283,7 +283,7 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
 // SectionRegionSignaling (force_region_ip/signaling_cloud/
 // xcloud_native_webrtc), SectionSignInLanguage (preferred_game_language).
 @Composable
-private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     val context = LocalContext.current
     var xboxStatus by remember { mutableStateOf(getXboxAccountStatus(context)) }
     var xboxPlaytime by remember { mutableStateOf<XboxContentAccessApi.XboxStreamingTimeResult?>(null) }
@@ -341,7 +341,7 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
     }
 
     SectionLabel(stringResource(R.string.SectionAccount))
-    XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it }, onBack = onBack)
+    XboxAccountRow(status = xboxStatus, onStatusChanged = { xboxStatus = it })
     if (xboxStatus.signedIn) {
         InfoRow(
             title = stringResource(R.string.XboxPlaytimeTitle),

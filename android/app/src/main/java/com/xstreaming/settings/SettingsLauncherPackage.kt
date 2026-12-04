@@ -11,7 +11,6 @@ class SettingsLauncherPackage : ReactPackage {
     ): List<NativeModule> = listOf(
         SettingsLauncherModule(reactContext),
         InputMappingLauncherModule(reactContext),
-        XboxMsalLoginLauncherModule(reactContext),
     )
 
     override fun createViewManagers(
