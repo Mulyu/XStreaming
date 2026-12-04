@@ -9,13 +9,21 @@ import okhttp3.Request
 class XboxMsalAuthFailed(message: String) : Exception(message)
 class XboxMsalAuthCancelled : Exception("cancelled")
 
-/** Kotlin port of msal.ts's DeviceCodeResponse -- just the fields XboxMsalSignInDialog needs to show/poll. */
+/**
+ * Kotlin port of msal.ts's DeviceCodeResponse -- just the fields
+ * XboxMsalSignInDialog needs to show/poll. [forceIp] is resolved once here
+ * (not re-read from settings on every poll tick): the device-code request
+ * and every poll of it are one continuous attempt against Microsoft's own
+ * device_code value, so they need the SAME forwarded IP throughout, even
+ * if the user somehow changes force_region_ip mid-poll.
+ */
 data class XboxMsalDeviceChallenge(
     val deviceCode: String,
     val userCode: String,
     val verificationUri: String,
     val expiresAt: Long,
     val intervalSeconds: Int,
+    val forceIp: String,
 )
 
 /**
@@ -25,9 +33,13 @@ data class XboxMsalDeviceChallenge(
  * startMsal(). Unlike XAL, Microsoft's OAuth device-code grant needs no
  * request signing (XalCrypto) at all -- every call here is plain
  * form-urlencoded over HTTPS, matching msal.ts's doDeviceCodeAuth()/
- * doPollForDeviceCodeAuth() exactly (no X-Forwarded-For/force_region_ip
- * support either, matching XboxAuthClient.kt's own XAL port, which doesn't
- * carry that over from xal.ts).
+ * doPollForDeviceCodeAuth() exactly, X-Forwarded-For/force_region_ip
+ * included: unlike xal.ts (whose own force_region_ip use is confined to
+ * its post-auth streaming-token exchange, not ported here either -- see
+ * this object's own doc comment below for why), msal.ts sends that header
+ * on every call it makes, this device-code request/poll included, so a
+ * user who set force_region_ip specifically to get past a region check on
+ * sign-in itself needs it here too.
  *
  * Only the device-code request/poll/token-write is ported here -- not
  * msal.ts's own getStreamingTokens()/getWebToken() (the separate, unsigned
@@ -60,18 +72,26 @@ object XboxMsalAuthClient {
     // msal.ts's cruder version.
     private const val POLL_TIMEOUT_MS = 900_000L
 
-    private fun formRequest(url: String, body: FormBody): Request = Request.Builder()
-        .url(url)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .post(body)
-        .build()
+    // Mirrors msal.ts's getForceIp() + its own inline `if (forceIp.length >
+    // 0) headers['X-Forwarded-For'] = forceIp` on every request it builds.
+    private fun formRequest(forceIp: String, url: String, body: FormBody): Request {
+        val builder = Request.Builder()
+            .url(url)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .post(body)
+        if (forceIp.isNotEmpty()) {
+            builder.header("X-Forwarded-For", forceIp)
+        }
+        return builder.build()
+    }
 
-    suspend fun requestDeviceCode(): XboxMsalDeviceChallenge {
+    suspend fun requestDeviceCode(context: Context): XboxMsalDeviceChallenge {
+        val forceIp = getSettings(context).forceRegionIp.trim()
         val body = FormBody.Builder()
             .add("client_id", CLIENT_ID)
             .add("scope", SCOPE)
             .build()
-        val (code, bodyText) = GfnHttp.execute(formRequest(DEVICE_CODE_URL, body))
+        val (code, bodyText) = GfnHttp.execute(formRequest(forceIp, DEVICE_CODE_URL, body))
         val json = parseJsonObjectOrNull(bodyText)
         if (code !in 200..299 || json == null) {
             throw XboxMsalAuthFailed(stringOrNull(json, "error_description") ?: "device code: HTTP $code")
@@ -90,6 +110,7 @@ object XboxMsalAuthClient {
             verificationUri = verificationUri,
             expiresAt = System.currentTimeMillis() + expiresIn * 1000,
             intervalSeconds = maxOf(1, interval),
+            forceIp = forceIp,
         )
     }
 
@@ -115,7 +136,7 @@ object XboxMsalAuthClient {
                 .add("client_id", CLIENT_ID)
                 .add("device_code", challenge.deviceCode)
                 .build()
-            val (code, bodyText) = GfnHttp.execute(formRequest(TOKEN_URL, body))
+            val (code, bodyText) = GfnHttp.execute(formRequest(challenge.forceIp, TOKEN_URL, body))
             val json = parseJsonObjectOrNull(bodyText)
             if (code in 200..299 && json != null) {
                 XboxTokenStore.saveMsalUserToken(context, json)

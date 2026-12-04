@@ -86,7 +86,7 @@ fun XboxMsalSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
     LaunchedEffect(retryKey) {
         uiState = XboxMsalSignInUiState.Starting
         try {
-            val challenge = XboxMsalAuthClient.requestDeviceCode()
+            val challenge = XboxMsalAuthClient.requestDeviceCode(context)
             uiState = XboxMsalSignInUiState.Waiting(challenge)
             XboxMsalAuthClient.pollForToken(context, challenge) { cancelled }
             onSignedInState.value()
