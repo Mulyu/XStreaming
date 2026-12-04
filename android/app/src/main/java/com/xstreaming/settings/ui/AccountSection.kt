@@ -35,6 +35,7 @@ fun SectionLabel(title: String) {
     Text(
         title.uppercase(),
         style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.4.sp,
         ),
