@@ -43,6 +43,11 @@
     <string name="GfnLoginOpen">Open sign-in page</string>
     <string name="GfnLoginTitle">Sign in to GeForce NOW</string>
     <string name="GfnLoginWaiting">Waiting for approval…</string>
+    <string name="msal_login_instruction">Open the link below, enter the authorization code below before it expires, then tap Done after authorization is complete.</string>
+    <string name="Copied">Copied</string>
+    <string name="Completed">Completed</string>
+    <string name="Refresh">Refresh</string>
+    <string name="MsalAuthTimeout">The authorization code has expired. Please refresh.</string>
     <string name="GfnNativeWebRtcDesc">Use the Kotlin-native WebRTC client for GeForce NOW streaming. Disable this to fall back to the previous JS implementation if you run into connection failures, a black screen, or other issues.</string>
     <string name="GfnNativeWebRtcTitle">Native WebRTC (GFN)</string>
     <string name="GfnPlaytimeLoading">Checking remaining playtime…</string>

@@ -100,7 +100,15 @@ fun GfnSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
                     Text(state.challenge.userCode, style = MaterialTheme.typography.headlineMedium)
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(state.challenge.verificationUriComplete))
+                        // FLAG_ACTIVITY_NEW_TASK: this context (LocalContext.
+                        // current, see SettingsActivity.kt's localizedContext)
+                        // isn't itself an Activity instance, and starting one
+                        // from it without that flag throws
+                        // AndroidRuntimeException regardless of its own
+                        // activity token.
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(state.challenge.verificationUriComplete)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
                         try {
                             context.startActivity(intent)
                         } catch (e: ActivityNotFoundException) {
