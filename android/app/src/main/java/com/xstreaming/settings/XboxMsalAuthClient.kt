@@ -2,6 +2,7 @@ package com.xstreaming.settings
 
 import android.content.Context
 import com.google.gson.JsonObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import okhttp3.FormBody
 import okhttp3.Request
@@ -136,7 +137,23 @@ object XboxMsalAuthClient {
                 .add("client_id", CLIENT_ID)
                 .add("device_code", challenge.deviceCode)
                 .build()
-            val (code, bodyText) = GfnHttp.execute(formRequest(challenge.forceIp, TOKEN_URL, body))
+            // A transient transport failure (connection reset, timeout,
+            // DNS hiccup) here is not Microsoft saying anything about this
+            // device_code -- keep polling it with the SAME device code
+            // until its deadline instead of abandoning an otherwise still
+            // live challenge over one dropped request. Catches the same
+            // broad Exception (not just IOException) GfnCloudMatchApi's own
+            // getWithRetry() already does for this codebase's other
+            // retry-wrapped network calls -- a genuine OAuth error response
+            // below still ends the poll as appropriate; only CancellationException
+            // (structured concurrency) must keep propagating.
+            val (code, bodyText) = try {
+                GfnHttp.execute(formRequest(challenge.forceIp, TOKEN_URL, body))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
             val json = parseJsonObjectOrNull(bodyText)
             if (code in 200..299 && json != null) {
                 XboxTokenStore.saveMsalUserToken(context, json)
