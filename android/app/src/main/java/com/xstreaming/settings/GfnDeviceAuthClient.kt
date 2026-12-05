@@ -1,6 +1,7 @@
 package com.xstreaming.settings
 
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import okhttp3.FormBody
 import java.security.SecureRandom
@@ -195,7 +196,24 @@ object GfnDeviceAuthClient {
             if (shouldCancel()) {
                 throw GfnDeviceAuthCancelled()
             }
-            val result = exchangeDeviceCode(challenge.deviceCode)
+            // A transient transport failure (connection reset, timeout, DNS
+            // hiccup) here is not NVIDIA saying anything about this
+            // device_code -- keep polling it with the SAME device code
+            // until its deadline instead of abandoning an otherwise still
+            // live challenge over one dropped request. Catches the same
+            // broad Exception (not just IOException) GfnCloudMatchApi's own
+            // getWithRetry() already does for this codebase's other
+            // retry-wrapped network calls, and the same fix
+            // XboxMsalAuthClient.pollForToken() already applies to its own
+            // device-code poll; only CancellationException (structured
+            // concurrency) must keep propagating.
+            val result = try {
+                exchangeDeviceCode(challenge.deviceCode)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
             if (result.tokens != null) {
                 NativeSettingsStore.nativeSetGfnTokensJson(gson.toJson(result.tokens))
                 return result.tokens
