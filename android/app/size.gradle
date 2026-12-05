@@ -42,16 +42,22 @@ if (xsFlag("xstreaming.minify")) {
 // 2. One APK per ABI
 //
 // Produces app-<flavor>-<abi>-release.apk for each ABI in
-// reactNativeArchitectures, plus app-<flavor>-universal-release.apk. The
-// universal APK holds the same ABIs as before (the ones in
-// reactNativeArchitectures), so the in-app updater, which downloads the
-// universal xstreaming-latest.apk, sees no change. Moving the updater to the
-// per-ABI APKs is S10's job.
+// reactNativeArchitectures. When that list is all four ABIs (the main-branch
+// CI build that real users download), it also produces
+// app-<flavor>-universal-release.apk with every ABI, exactly like the single
+// APK before, so the in-app updater, which downloads the universal
+// xstreaming-latest.apk, sees no change. Moving the updater to the per-ABI
+// APKs is S10's job.
 //
-// AGP refuses ndk.abiFilters together with splits.abi, so the filter set in
-// app/build.gradle is moved here: the split list selects the per-ABI APKs,
-// and packaging excludes keep ABIs outside reactNativeArchitectures out of
-// the universal APK (prebuilt AARs such as libwebrtc ship all four).
+// No universal APK for a partial ABI list: AGP packs every ABI that any AAR
+// ships into it (react-android ships all four), and packaging excludes can't
+// remove them because RN's Gradle plugin marks libhermes/libfbjni/libc++ as
+// pickFirst, which wins over excludes. A universal APK with x86 Hermes but no
+// x86 MMKV would install on an x86 TV box and crash on launch.
+//
+// AGP refuses ndk.abiFilters together with splits.abi; the split list takes
+// over its job of choosing ABIs. CI checks every APK's ABIs
+// (build-android.yml, "Check APK ABIs").
 // ---------------------------------------------------------------------------
 if (xsFlag("xstreaming.splitAbi")) {
     android.defaultConfig.ndk.abiFilters.clear()
@@ -59,15 +65,8 @@ if (xsFlag("xstreaming.splitAbi")) {
         enable true
         reset()
         include(*xsTargetAbis)
-        universalApk true
     }
-    (xsAllAbis - xsTargetAbis).each { abi ->
-        // AGP matches these against the library's path inside the merged
-        // native-libs folder ("x86/libfoo.so", not "lib/x86/libfoo.so"), so
-        // match the ABI folder at any depth. "x86" does not match "x86_64".
-        // CI checks the result (build-android.yml, "Check APK ABIs").
-        android.packagingOptions.jniLibs.excludes.add("**/${abi}/**".toString())
-    }
+    android.splits.abi.setUniversalApk(xsTargetAbis.containsAll(xsAllAbis))
 }
 
 // ---------------------------------------------------------------------------
