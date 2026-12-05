@@ -174,6 +174,17 @@ fun UpdatePrompt(updater: AppUpdater) {
                     TextButton(onClick = updater::dismiss, modifier = Modifier.tvFocusRing()) {
                         Text(stringResource(R.string.platform_update_confirm))
                     }
+                    // Back from the system page with the permission granted
+                    // (or after a failed attempt): try again without
+                    // restarting the app, since the check runs once per process.
+                    if (!info.apkUrl.isNullOrEmpty()) {
+                        TextButton(
+                            onClick = { progressHidden = false; updater.downloadAndInstall(scope, info) },
+                            modifier = Modifier.tvFocusRing(),
+                        ) {
+                            Text(stringResource(R.string.platform_update_auto))
+                        }
+                    }
                 },
             )
         }

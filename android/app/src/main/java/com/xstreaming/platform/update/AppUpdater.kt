@@ -75,7 +75,7 @@ class AppUpdater(
     // was in the background (Android 10+ silently refuses an activity start
     // from there). Opened again by [onResume].
     @Volatile
-    private var pendingApk: File? = null
+    private var pendingApk: Pair<File, UpdateInfo>? = null
 
     /** Checks once per process, like the RN app's mount-time check. */
     suspend fun checkOnce() {
@@ -134,24 +134,25 @@ class AppUpdater(
             }
             mutableState.value = State.Installing(info)
             if (isInForeground()) {
-                openInstaller(apk)
+                openInstaller(apk, info)
             } else {
                 log("app was not in front; will open the installer when it returns")
-                pendingApk = apk
+                pendingApk = apk to info
             }
         }
     }
 
     /** Call when the hosting Activity resumes. */
     fun onResume() {
-        val apk = pendingApk ?: return
+        val (apk, info) = pendingApk ?: return
         pendingApk = null
         if (!apk.exists()) {
             log("app is back, but the downloaded APK is gone")
+            mutableState.value = State.Failed(info, "Downloaded APK is gone")
             return
         }
         log("app is back; opening the installer for the finished download")
-        openInstaller(apk)
+        openInstaller(apk, info)
     }
 
     private fun downloadTo(url: String, info: UpdateInfo): File {
@@ -202,7 +203,8 @@ class AppUpdater(
         return file
     }
 
-    private fun openInstaller(apk: File) {
+    /** On failure the state turns to [State.Failed], whose dialog offers the manual download. */
+    private fun openInstaller(apk: File, info: UpdateInfo) {
         try {
             val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.provider", apk)
             val intent = Intent(Intent.ACTION_VIEW)
@@ -217,6 +219,7 @@ class AppUpdater(
             scheduleDelete(apk)
         } catch (e: Exception) {
             log("opening the installer failed: $e")
+            mutableState.value = State.Failed(info, e.message)
         }
     }
 
