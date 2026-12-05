@@ -1,0 +1,495 @@
+package com.xstreaming.stream.gfn
+
+import android.app.ActivityManager
+import android.content.Context
+import com.xstreaming.R
+import com.xstreaming.StreamKeepAliveService
+import com.xstreaming.auth.AuthRepository
+import com.xstreaming.core.data.SettingsRepository
+import com.xstreaming.gfn.GfnConnectionState
+import com.xstreaming.gfn.GfnWebRtcClient
+import com.xstreaming.gfn.GfnWebRtcFactory
+import com.xstreaming.input.GamepadFrame
+import com.xstreaming.input.KeyInput
+import com.xstreaming.input.PointerInput
+import com.xstreaming.stream.ConnectPhase
+import com.xstreaming.stream.StreamRequest
+import com.xstreaming.stream.StreamSession
+import com.xstreaming.stream.StreamState
+import com.xstreaming.stream.StreamStats
+import com.xstreaming.stream.TouchPointerEvent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.webrtc.AudioTrack
+import org.webrtc.RTCStatsReport
+import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
+import org.webrtc.VideoTrack
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
+
+/**
+ * A GeForce NOW stream: CloudMatch session (queue included) ->
+ * [GfnWebRtcClient] (nvst signaling + WebRTC) -> input. Kotlin port of
+ * features/gfn-session/api/streamAdapter.ts, behind the [StreamSession]
+ * contract S7's stream screen drives.
+ *
+ * [start] returns as soon as the work is launched; progress arrives on
+ * [state]. While queued (backgrounded or not) the existing keep-alive
+ * foreground service shows the live queue position; once the stream is
+ * connected the stream screen owns the in-stream keep-alive.
+ */
+class GfnStreamSession(
+    override val request: StreamRequest.Gfn,
+    private val appContext: Context,
+    private val auth: AuthRepository,
+    private val settingsRepository: SettingsRepository,
+    private val cloudMatch: GfnCloudMatchApi,
+) : StreamSession {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val stateFlow = MutableStateFlow<StreamState>(StreamState.Idle)
+    private val statsFlow = MutableStateFlow<StreamStats?>(null)
+    private val micFlow = MutableStateFlow(false)
+    override val state: StateFlow<StreamState> = stateFlow.asStateFlow()
+    override val stats: StateFlow<StreamStats?> = statsFlow.asStateFlow()
+    override val micAvailable: StateFlow<Boolean> = micFlow.asStateFlow()
+
+    // GFN sends no rumble over the WebRTC path (nor did the RN adapter).
+    override val rumble: StateFlow<Map<Int, Pair<Float, Float>>> = MutableStateFlow(emptyMap())
+
+    private val started = AtomicBoolean(false)
+    private val stopped = AtomicBoolean(false)
+
+    @Volatile private var client: GfnWebRtcClient? = null
+    @Volatile private var cloudSession: GfnCloudMatchSession? = null
+    @Volatile private var token: String? = null
+    @Volatile private var regionLabel: String = ""
+
+    private val videoLock = Any()
+    private var videoTrack: VideoTrack? = null
+    private val sinks = LinkedHashSet<VideoSink>()
+    @Volatile private var firstFrameSeen = false
+    @Volatile private var peerConnected = false
+    private val firstFrameSink = VideoSink { _: VideoFrame -> onFirstFrame() }
+
+    @Volatile private var remoteAudio: AudioTrack? = null
+
+    @Volatile private var lastFrame: GamepadFrame? = null
+    private var inputJob: Job? = null
+    private var statsJob: Job? = null
+    private var disconnectGraceJob: Job? = null
+    private val statsCollector = GfnStatsCollector()
+
+    private val modifiers = GfnModifierTracker()
+    private var pointerButtons = 0
+    private val touchLock = Any()
+    private val touch = GfnTouchGestureTracker(
+        object : GfnTouchGestureCallbacks {
+            override fun moveCursor(x: Float, y: Float, warp: Boolean) {
+                client?.sendMouseAbsolute(x, y, warp)
+            }
+
+            override fun buttonDown(button: Int) {
+                client?.sendMouseButtonDown(button)
+            }
+
+            override fun buttonUp(button: Int) {
+                client?.sendMouseButtonUp(button)
+            }
+
+            override fun wheel(delta: Int) {
+                client?.sendMouseWheel(delta)
+            }
+        },
+        GfnTimer { delayMs, action ->
+            val job = scope.launch {
+                delay(delayMs)
+                synchronized(touchLock) { action() }
+            }
+            return@GfnTimer { job.cancel() }
+        },
+    )
+
+    private var keepAliveShown = false
+    private var keepAliveText = ""
+
+    override suspend fun start() {
+        if (!started.compareAndSet(false, true) || stopped.get()) {
+            return
+        }
+        scope.launch { launch() }
+    }
+
+    private fun setState(next: StreamState) {
+        if (stopped.get()) return
+        stateFlow.value = next
+    }
+
+    private suspend fun launch() {
+        try {
+            setState(StreamState.Connecting(ConnectPhase.AUTHENTICATING))
+            val jwt = auth.gfnJwt()
+            if (jwt.isNullOrEmpty()) {
+                setState(StreamState.Failed(appContext.getString(R.string.gfn_sign_in_required), retryable = false))
+                return
+            }
+            token = jwt
+            settingsRepository.reload()
+            val settings = settingsRepository.settings.value
+            setState(StreamState.Connecting(ConnectPhase.PROVISIONING))
+            val ready = cloudMatch.launch(
+                appId = request.appId,
+                token = jwt,
+                settings = GfnSettingsMapping.streamSettings(settings),
+                regionOverrideUrl = settings.gfnRegion.takeIf { it.isNotBlank() },
+                onCreated = { cloudSession = it },
+                onProgress = { onQueueProgress(it) },
+            )
+            if (stopped.get()) return
+            cloudSession = ready
+            regionLabel = GfnCloudMatchCodec.regionLabel(ready.streamingBaseUrl)
+
+            // Seat is ready. If the user left the app during the queue, tell them.
+            if (!isAppInForeground()) {
+                StreamKeepAliveService.notifyReady(
+                    appContext,
+                    request.title,
+                    appContext.getString(R.string.gfn_ready_notify_body),
+                )
+            }
+            setState(StreamState.Connecting(ConnectPhase.SIGNALING))
+            connect(ready)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            stopKeepAlive()
+            cancelReadyNotification()
+            setState(StreamState.Failed(e.message ?: e.toString()))
+        }
+    }
+
+    private fun onQueueProgress(p: GfnLaunchProgress) {
+        if (stopped.get() || p.status != 1) return
+        val n = p.queuePosition ?: 0
+        val queued = n > 1
+        val eta = GfnQueue.estimateEtaMinutes(n)
+        showKeepAlive(
+            if (queued) {
+                appContext.getString(R.string.gfn_queue_notify_position, n, eta)
+            } else {
+                appContext.getString(R.string.gfn_queue_keepalive)
+            },
+        )
+        setState(
+            if (queued) {
+                StreamState.Queued(position = n, etaSeconds = eta * 60)
+            } else {
+                StreamState.Connecting(ConnectPhase.PROVISIONING)
+            },
+        )
+    }
+
+    private fun connect(session: GfnCloudMatchSession) {
+        val factory = GfnWebRtcFactory.get(appContext)
+        val newClient = GfnWebRtcClient(
+            session = session.toWebRtcSession(),
+            factory = factory,
+            onTrack = { video, audio ->
+                if (!stopped.get()) {
+                    video?.let { onVideoTrack(it) }
+                    audio?.let { remoteAudio = it }
+                }
+            },
+            onState = { s, detail -> onConnectionState(s, detail) },
+            onMicAvailable = { micFlow.value = true },
+        )
+        client = newClient
+        if (stopped.get()) {
+            newClient.dispose()
+            client = null
+            return
+        }
+        newClient.connect()
+    }
+
+    private fun onConnectionState(s: GfnConnectionState, detail: String?) {
+        if (stopped.get()) return
+        when (s) {
+            GfnConnectionState.CONNECTED -> {
+                // A real recovery (or the first connect).
+                clearDisconnectGrace()
+                peerConnected = true
+                stopKeepAlive()
+                startInputLoop()
+                startStatsLoop()
+                setState(
+                    if (firstFrameSeen) StreamState.Streaming else StreamState.Connecting(ConnectPhase.WAITING_FOR_VIDEO),
+                )
+            }
+            GfnConnectionState.FAILED -> {
+                // Terminal ICE/peer state: no grace period.
+                clearDisconnectGrace()
+                stopKeepAlive()
+                cancelReadyNotification()
+                setState(StreamState.Failed(detail ?: "failed"))
+            }
+            GfnConnectionState.DISCONNECTED -> {
+                // WebRTC's 'disconnected' is transient by spec and often heals
+                // within seconds (a path change, a radio idling right after the
+                // queue finished in the background). Wait before calling it a
+                // close; CONNECTED cancels this. The latest reason wins.
+                peerConnected = false
+                disconnectDetail = detail ?: "disconnected"
+                if (disconnectGraceJob == null) {
+                    disconnectGraceJob = scope.launch {
+                        delay(DISCONNECT_GRACE_MS)
+                        disconnectGraceJob = null
+                        stopKeepAlive()
+                        cancelReadyNotification()
+                        setState(StreamState.Ended(disconnectDetail))
+                    }
+                }
+            }
+            GfnConnectionState.SIGNALING -> {
+                clearDisconnectGrace()
+                setState(StreamState.Connecting(ConnectPhase.SIGNALING))
+            }
+            GfnConnectionState.NEGOTIATING, GfnConnectionState.CONNECTING -> {
+                clearDisconnectGrace()
+                setState(StreamState.Connecting(ConnectPhase.ICE))
+            }
+        }
+    }
+
+    @Volatile private var disconnectDetail: String? = null
+
+    private fun clearDisconnectGrace() {
+        disconnectGraceJob?.cancel()
+        disconnectGraceJob = null
+    }
+
+    // ---- video ----
+
+    private fun onVideoTrack(track: VideoTrack) {
+        synchronized(videoLock) {
+            videoTrack?.let { old -> sinks.forEach { safe { old.removeSink(it) } } }
+            videoTrack = track
+            firstFrameSeen = false
+            safe { track.addSink(firstFrameSink) }
+            sinks.forEach { safe { track.addSink(it) } }
+        }
+    }
+
+    private fun onFirstFrame() {
+        if (firstFrameSeen) return
+        firstFrameSeen = true
+        // Removing a sink from inside its own onFrame can deadlock the
+        // broadcaster; do it off the frame thread.
+        scope.launch {
+            synchronized(videoLock) { videoTrack?.let { safe { it.removeSink(firstFrameSink) } } }
+            if (peerConnected) setState(StreamState.Streaming)
+        }
+    }
+
+    override fun attachVideo(sink: VideoSink) {
+        synchronized(videoLock) {
+            if (sinks.add(sink)) videoTrack?.let { safe { it.addSink(sink) } }
+        }
+    }
+
+    override fun detachVideo(sink: VideoSink) {
+        synchronized(videoLock) {
+            if (sinks.remove(sink)) videoTrack?.let { safe { it.removeSink(sink) } }
+        }
+    }
+
+    // ---- input ----
+
+    private fun startInputLoop() {
+        if (inputJob != null) return
+        inputJob = scope.launch {
+            while (isActive) {
+                val rate = settingsRepository.settings.value.pollingRate.takeIf { it > 0 } ?: 60.0
+                delay(maxOf(4L, (1000.0 / rate).roundToInt().toLong()))
+                lastFrame?.let { frame -> client?.sendGamepad(GfnInputMapping.toGfn(frame)) }
+            }
+        }
+    }
+
+    override fun sendGamepad(frame: GamepadFrame) {
+        // GFN's WebRTC input is a single XInput pad (controller 0), as in the RN app.
+        if (frame.index != 0) return
+        lastFrame = frame
+        // Send now for latency; the loop resends periodically.
+        client?.sendGamepad(GfnInputMapping.toGfn(frame))
+    }
+
+    override fun sendKey(input: KeyInput) {
+        val vk = GfnKeyMap.toVk(input.keyCode) ?: return
+        val mask = modifiers.onKey(vk, input.down)
+        val c = client ?: return
+        if (input.down) c.sendKeyDown(vk, mask) else c.sendKeyUp(vk, mask)
+    }
+
+    override fun sendPointer(input: PointerInput) {
+        val c = client ?: return
+        val dx = input.dx.roundToInt()
+        val dy = input.dy.roundToInt()
+        if (dx != 0 || dy != 0) c.sendMouseMove(dx, dy)
+        val (down, up) = synchronized(this) {
+            val changes = GfnInputMapping.buttonChanges(pointerButtons, input.buttons)
+            pointerButtons = input.buttons
+            changes
+        }
+        down.forEach { c.sendMouseButtonDown(it) }
+        up.forEach { c.sendMouseButtonUp(it) }
+        val wheel = input.wheel.roundToInt()
+        if (wheel != 0) c.sendMouseWheel(wheel)
+    }
+
+    override fun sendTouch(events: List<TouchPointerEvent>) {
+        synchronized(touchLock) { touch.handleEvents(events) }
+    }
+
+    // ---- audio ----
+
+    override suspend fun setMicEnabled(enabled: Boolean): Boolean {
+        val c = client ?: return false
+        return withContext(Dispatchers.Default) {
+            if (enabled) {
+                c.startMic()
+            } else {
+                c.stopMic()
+                false
+            }
+        }
+    }
+
+    override fun setRemoteAudioVolume(volume: Float) {
+        safe { remoteAudio?.setVolume(volume.toDouble()) }
+    }
+
+    // ---- stats ----
+
+    private fun startStatsLoop() {
+        if (statsJob != null) return
+        statsJob = scope.launch {
+            while (isActive) {
+                val report = readStats()
+                if (report != null) {
+                    val entries = report.statsMap.values.map {
+                        GfnStatEntry(it.type, it.id, it.timestampUs, it.members)
+                    }
+                    statsFlow.value = statsCollector.collect(entries, regionLabel)
+                }
+                delay(STATS_INTERVAL_MS)
+            }
+        }
+    }
+
+    private suspend fun readStats(): RTCStatsReport? {
+        val c = client ?: return null
+        return suspendCancellableCoroutine { cont ->
+            c.getStats { report -> if (cont.isActive) cont.resume(report) }
+        }
+    }
+
+    // ---- keep-alive notification (queue phase) ----
+
+    private fun showKeepAlive(text: String) {
+        if (keepAliveShown && keepAliveText == text) return
+        keepAliveText = text
+        val disconnect = appContext.getString(R.string.gfn_disconnect)
+        safe {
+            if (!keepAliveShown) {
+                // Android forbids starting a foreground service from the
+                // background, so this first runs while the queue starts in the
+                // foreground; later text updates are background-safe.
+                keepAliveShown = true
+                StreamKeepAliveService.start(appContext, request.title, text, disconnect, 0L)
+            } else {
+                StreamKeepAliveService.updateNotification(appContext, request.title, text, disconnect)
+            }
+        }
+    }
+
+    // Deliberately leaves the "seat ready" notification alone: it should
+    // survive until the user comes back (see cancelReadyNotification).
+    private fun stopKeepAlive() {
+        keepAliveText = ""
+        if (keepAliveShown) {
+            keepAliveShown = false
+            safe { StreamKeepAliveService.stop(appContext) }
+        }
+    }
+
+    private fun cancelReadyNotification() {
+        safe { StreamKeepAliveService.cancelReady(appContext) }
+    }
+
+    private fun isAppInForeground(): Boolean {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    // ---- teardown ----
+
+    override fun stop() {
+        if (!stopped.compareAndSet(false, true)) return
+        val current = stateFlow.value
+        if (current !is StreamState.Failed && current !is StreamState.Ended) {
+            stateFlow.value = StreamState.Ended()
+        }
+        clearDisconnectGrace()
+        stopKeepAlive()
+        cancelReadyNotification()
+        synchronized(touchLock) { touch.dispose() }
+        modifiers.clear()
+        synchronized(videoLock) {
+            videoTrack?.let { track ->
+                safe { track.removeSink(firstFrameSink) }
+                sinks.forEach { safe { track.removeSink(it) } }
+            }
+            videoTrack = null
+            sinks.clear()
+        }
+        remoteAudio = null
+        val c = client
+        client = null
+        scope.cancel()
+        safe { c?.dispose() }
+        // Free the seat on NVIDIA's side, also when cancelled mid-queue.
+        val session = cloudSession
+        val jwt = token
+        if (session != null && jwt != null) {
+            CoroutineScope(Dispatchers.IO + NonCancellable).launch { cloudMatch.stop(session, jwt) }
+        }
+    }
+
+    private inline fun safe(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+        }
+    }
+
+    companion object {
+        private const val DISCONNECT_GRACE_MS = 8000L
+        private const val STATS_INTERVAL_MS = 1000L
+    }
+}

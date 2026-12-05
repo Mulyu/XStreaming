@@ -4,6 +4,7 @@ import android.net.Uri
 import com.xstreaming.input.GamepadFrame
 import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.webrtc.VideoSink
 
@@ -89,7 +90,22 @@ data class StreamStats(
     val rttMs: Double = 0.0,
     val packetLossPercent: Double = 0.0,
     val decodeMs: Double = 0.0,
+    /** Short server-region label for the overlay (e.g. GFN "jp-01"), or null. */
+    val regionLabel: String? = null,
 )
+
+/** What a finger did over the video. Added by S6 (gfn); defaults keep S5/S7 unaffected. */
+enum class TouchAction { DOWN, MOVE, UP }
+
+/** One finger's event; [x]/[y] are normalized 0..1 of the video viewport. */
+data class TouchPointerEvent(
+    val action: TouchAction,
+    val pointerId: Int,
+    val x: Float,
+    val y: Float,
+)
+
+private val NO_MIC: StateFlow<Boolean> = MutableStateFlow(false)
 
 interface StreamSession {
     val request: StreamRequest
@@ -108,6 +124,21 @@ interface StreamSession {
     fun sendGamepad(frame: GamepadFrame)
     fun sendKey(input: KeyInput) = Unit
     fun sendPointer(input: PointerInput) = Unit
+
+    /** Raw finger events over the video (absolute touch). Default: ignored. */
+    fun sendTouch(events: List<TouchPointerEvent>) = Unit
+
+    /** True once the service offered a microphone line (the menu shows the mic button only then). */
+    val micAvailable: StateFlow<Boolean> get() = NO_MIC
+
+    /**
+     * Starts or stops sending the microphone. RECORD_AUDIO must already be
+     * granted. Returns whether the mic is now sending.
+     */
+    suspend fun setMicEnabled(enabled: Boolean): Boolean = false
+
+    /** Remote audio gain 0..1 (background mute / foreground restore). */
+    fun setRemoteAudioVolume(volume: Float) = Unit
 
     /** Rumble from the service, as (strongMotor, weakMotor) 0..1 per pad index. */
     val rumble: StateFlow<Map<Int, Pair<Float, Float>>>

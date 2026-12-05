@@ -1,14 +1,35 @@
 package com.xstreaming.stream.gfn
 
 import com.xstreaming.app.AppContainer
+import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSessionFactory
 import com.xstreaming.stream.UnavailableStreamSession
 
 /**
- * Owned by S6. Replace the stub with a factory for GeForce NOW sessions built
- * on the existing gfn/GfnWebRtcClient.kt and GfnSignalingClient.kt.
+ * Owned by S6. GeForce NOW sessions: CloudMatch (stream/gfn/GfnCloudMatch.kt)
+ * plus the existing gfn/GfnWebRtcClient.kt and GfnSignalingClient.kt.
  */
 object GfnStreamModule {
-    fun create(@Suppress("UNUSED_PARAMETER") container: AppContainer): StreamSessionFactory =
-        StreamSessionFactory { request -> UnavailableStreamSession(request) }
+    fun create(container: AppContainer): StreamSessionFactory {
+        val cloudMatch = GfnCloudMatchApi(
+            store = container.keyValueStore,
+            locale = {
+                val appLocale = container.settings.settings.value.locale
+                GfnSettingsMapping.localeSlug(appLocale) to GfnSettingsMapping.languageCode(appLocale)
+            },
+            http = container.http,
+        )
+        return StreamSessionFactory { request ->
+            when (request) {
+                is StreamRequest.Gfn -> GfnStreamSession(
+                    request = request,
+                    appContext = container.appContext,
+                    auth = container.auth,
+                    settingsRepository = container.settings,
+                    cloudMatch = cloudMatch,
+                )
+                else -> UnavailableStreamSession(request)
+            }
+        }
+    }
 }
