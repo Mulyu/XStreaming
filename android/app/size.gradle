@@ -62,10 +62,11 @@ if (xsFlag("xstreaming.splitAbi")) {
         universalApk true
     }
     (xsAllAbis - xsTargetAbis).each { abi ->
-        // Both forms: whether AGP matches "lib/x86/libfoo.so" or
-        // "/lib/x86/libfoo.so", one of them applies. Neither matches x86_64.
-        android.packagingOptions.jniLibs.excludes.add("lib/${abi}/**".toString())
-        android.packagingOptions.jniLibs.excludes.add("**/lib/${abi}/**".toString())
+        // AGP matches these against the library's path inside the merged
+        // native-libs folder ("x86/libfoo.so", not "lib/x86/libfoo.so"), so
+        // match the ABI folder at any depth. "x86" does not match "x86_64".
+        // CI checks the result (build-android.yml, "Check APK ABIs").
+        android.packagingOptions.jniLibs.excludes.add("**/${abi}/**".toString())
     }
 }
 
