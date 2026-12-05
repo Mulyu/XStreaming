@@ -270,10 +270,13 @@ jobs:
               [ "$abi" = "universal" ] && continue
               cp "$apk" "dist/xstreaming-latest-${abi}.apk"
             done
-          else
+          elif [ -f "$out/app-prod-release.apk" ]; then
             # ABI splitting turned off (-Pxstreaming.splitAbi=false): single APK.
-            apk="$(ls "$out"/*.apk | head -n1)"
-            cp "$apk" dist/xstreaming-latest.apk
+            cp "$out/app-prod-release.apk" dist/xstreaming-latest.apk
+          else
+            # Never publish a per-ABI APK as xstreaming-latest.apk: devices of
+            # other ABIs would download an APK they can't install.
+            echo "::error::no universal APK in $out"; ls -l "$out"; exit 1
           fi
           ls -l dist
 
