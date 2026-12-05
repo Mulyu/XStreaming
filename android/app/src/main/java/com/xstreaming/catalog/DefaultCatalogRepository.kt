@@ -89,7 +89,8 @@ class DefaultCatalogRepository(
                 val slug = CatalogLocale.gfnSlug(appLocale())
                 val graphqlLocale = CatalogLocale.gfnGraphqlLocale(appLocale())
                 val outcomes = coroutineScope {
-                    val gfnToken = async { runCatching { auth.gfnAccessToken() }.getOrNull() }
+                    // CloudMatch/GraphQL take the GFN JWT (getValidGfnJwt() in the RN app).
+                    val gfnToken = async { runCatching { auth.gfnJwt() }.getOrNull() }
                     val xcloud = async { refreshXcloud(force) }
                     val owned = async { refreshOwned(force, slug, graphqlLocale) { gfnToken.await() } }
                     val full = async { refreshFullCatalog(force, slug, graphqlLocale) { gfnToken.await() } }

@@ -29,6 +29,36 @@ interface AuthRepository {
 
     suspend fun signOutXbox()
     suspend fun signOutGfn()
+
+    /**
+     * The token GFN's CloudMatch API sends as `Authorization: GFNJWT <jwt>`:
+     * the OpenID id_token, or the access token when there is none
+     * (session.ts's getValidGfnJwt()). Refreshed if needed; null when signed out.
+     */
+    suspend fun gfnJwt(): String? = gfnAccessToken()
+
+    /**
+     * XSTS token for the "http://xboxlive.com" relying party (the RN app's
+     * "web token"): what profile, presence and other *.xboxlive.com REST
+     * calls authorize with, as `XBL3.0 x=<userHash>;<token>`. Null when
+     * signed out.
+     */
+    suspend fun xboxWebToken(): XboxWebToken? = null
+
+    /**
+     * Forget the in-memory freshness of the xCloud/xHome tokens so the next
+     * [xcloudStreamToken]/[xhomeStreamToken] fetches new ones. Call it when
+     * a session API answers 401 with a token this repository just handed
+     * out (xcloudSessionClient.ts's requestWithAuthRetry()).
+     */
+    suspend fun invalidateStreamTokens() {}
+
+    /**
+     * Re-read the signed-in state from storage. Call after an interactive
+     * sign-in that wrote the tokens itself (the Settings screen's
+     * XboxSignInDialog / XboxMsalSignInDialog / GfnSignInDialog).
+     */
+    fun reload() {}
 }
 
 sealed class XboxAccountState {
@@ -48,4 +78,20 @@ sealed class GfnAccountState {
 }
 
 /** A streaming service token and the regional base URI it is valid for. */
-data class StreamToken(val token: String, val baseUri: String)
+data class StreamToken(
+    val token: String,
+    val baseUri: String,
+    /** The account's market (e.g. "JP"), from the token response. Catalog and title calls take it. */
+    val market: String? = null,
+    /** Every region this token can stream from; [baseUri] is the one the user picked or the default. */
+    val regions: List<StreamRegion> = emptyList(),
+)
+
+/** One entry of a streaming token's offeringSettings.regions. */
+data class StreamRegion(val name: String, val baseUri: String, val isDefault: Boolean)
+
+/** An Xbox Live XSTS token and the user hash (uhs) that goes with it. */
+data class XboxWebToken(val token: String, val userHash: String) {
+    /** The Authorization header value *.xboxlive.com REST APIs expect. */
+    val authorizationHeader: String get() = "XBL3.0 x=$userHash;$token"
+}
