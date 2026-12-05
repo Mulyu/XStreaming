@@ -28,6 +28,13 @@ data class XcloudEntry(
     val hasEntitlement: Boolean,
     /** Playable without Game Pass, with ads (xCloud program "FERDINAND"). */
     val playableWithAds: Boolean = false,
+    /**
+     * The hydrated catalog item as xCloud returned it (Gson's untyped parse:
+     * Map/List/String/Double/Boolean), the same object the RN app passes to
+     * its TitleDetail screen as `xcloud.raw`. Read-only; for fields this
+     * contract doesn't type yet (description, images, XboxTitleId, ...).
+     */
+    val raw: Map<String, Any?> = emptyMap(),
 )
 
 data class GfnEntry(
@@ -36,10 +43,19 @@ data class GfnEntry(
 )
 
 data class GfnVariant(
+    /** Per-store CloudMatch launch id (GfnGame.id in the RN app). */
     val appId: String,
     val store: String,
     val title: String,
     val owned: Boolean = false,
+    /** Steam app id for a Steam listing (store prices, charts). */
+    val steamAppId: String? = null,
+    /** Set when listed only through a subscription, e.g. "XBOX_GAME_PASS". */
+    val subscription: String? = null,
+    /** GFN's app-level uuid (GfnGame.appId), needed for its details query. */
+    val gfnAppId: String? = null,
+    val imageUrl: String? = null,
+    val publisher: String? = null,
 )
 
 sealed class CatalogState {
@@ -47,6 +63,14 @@ sealed class CatalogState {
     data class Ready(val titles: List<CatalogTitle>, val refreshing: Boolean = false) : CatalogState()
     data class Failed(val message: String, val stale: List<CatalogTitle> = emptyList()) : CatalogState()
 }
+
+/**
+ * Playable right now on at least one service: Game Pass/bought entitlement on
+ * xCloud or an owned store listing on GFN (unifiedCatalog.ts's
+ * isCatalogTitleOwned), as opposed to merely listed in a catalog.
+ */
+val CatalogTitle.isOwned: Boolean
+    get() = xcloud?.hasEntitlement == true || gfn?.variants?.any { it.owned } == true
 
 interface CatalogRepository {
     val state: StateFlow<CatalogState>
