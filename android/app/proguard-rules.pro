@@ -49,3 +49,56 @@
 # reads back from the same "gfn.tokens" MMKV key -- same reasoning as
 # Settings/DisplayOptions above.
 -keep class com.xstreaming.settings.GfnTokens { *; }
+
+# ---------------------------------------------------------------------------
+# R8 shrinking (S11 build-size, see size.gradle). Added 2026-12.
+#
+# While React Native is still in the app this is deliberately conservative:
+# shrink unused library code, but rename nothing and keep all of our own code,
+# because a lot of it is reached by name at run time (Gson, JNI, RN bridge
+# modules looked up by string, the JS side reading the same MMKV JSON). A
+# missed rule here fails on a user's device, not at build time. Tighten at
+# cutover (S12), once RN and the reflective Gson paths are gone.
+# ---------------------------------------------------------------------------
+
+# Keep names: readable stack traces without a mapping file, and nothing that
+# is looked up by name can break from renaming.
+-dontobfuscate
+
+# Generic type information for Gson TypeToken, annotations for
+# @SerializedName / @ReactMethod / @DoNotStrip, and line numbers for traces.
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable,Exceptions
+
+# All of our own code, including the per-stream packages other sessions are
+# adding. This makes the Gson rules above redundant for now; they stay as
+# documentation for when this blanket rule is removed.
+-keep class com.xstreaming.** { *; }
+
+# libwebrtc calls back into these Java classes from native code by name
+# (react-native-webrtc's own docs ask for this rule), and our copy of
+# RTCFsrVideoView lives in the same package.
+-keep class org.webrtc.** { *; }
+-keep class com.oney.WebRTCModule.** { *; }
+
+# SDL's Java side (HID / controller glue) is called from native code.
+-keep class org.libsdl.** { *; }
+
+# MMKV is opened through JNI by react-native-mmkv and by our KeyValueStore.
+-keep class com.mrousavy.mmkv.** { *; }
+-keep class com.tencent.mmkv.** { *; }
+
+# Gson's TypeToken subclasses must keep their generic signature.
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+
+# Compile-only annotations and optional dependencies referenced by Guava,
+# OkHttp and friends; they are never loaded at run time.
+-dontwarn javax.annotation.**
+-dontwarn javax.lang.model.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn org.checkerframework.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

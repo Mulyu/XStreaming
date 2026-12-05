@@ -54,6 +54,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Reuse downloaded Gradle dependencies between runs (keyed on the
+          # *.gradle files), which also shortens the parallel migration PRs.
+          cache: gradle
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -125,6 +128,55 @@ jobs:
           done
           exit 1
 
+      # android/app/size.gradle splits the build into one APK per ABI plus a
+      # universal one. Write each APK's size, broken down by what takes the
+      # space, to the run's summary page so every PR shows its effect on size.
+      - name: Report APK size
+        run: |
+          python3 - android/app/build/outputs/apk/prod/release >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import os, sys, zipfile
+
+          def mb(n):
+              return f"{n / 1_000_000:.1f}"
+
+          def bucket(name):
+              if name.startswith("lib/"):
+                  return name.split("/")[1] + " (.so)"
+              if name.endswith(".dex"):
+                  return "dex"
+              if name.startswith("assets/fonts/"):
+                  return "assets/fonts"
+              if name == "assets/index.android.bundle":
+                  return "JS bundle"
+              if name.startswith("assets/"):
+                  return "assets (other)"
+              if name == "resources.arsc":
+                  return "resources.arsc"
+              if name.startswith("res/"):
+                  return "res"
+              return "other"
+
+          out = sys.argv[1]
+          apks = sorted(f for f in os.listdir(out) if f.endswith(".apk"))
+          print("## APK size\n")
+          print("| APK | Size (MB) |")
+          print("|---|---:|")
+          for apk in apks:
+              print(f"| {apk} | {mb(os.path.getsize(os.path.join(out, apk)))} |")
+          for apk in apks:
+              sizes = {}
+              with zipfile.ZipFile(os.path.join(out, apk)) as z:
+                  for info in z.infolist():
+                      key = bucket(info.filename)
+                      sizes[key] = sizes.get(key, 0) + info.compress_size
+              print(f"\n<details><summary>{apk}</summary>\n")
+              print("| Part | Compressed (MB) |")
+              print("|---|---:|")
+              for key, size in sorted(sizes.items(), key=lambda kv: -kv[1]):
+                  print(f"| {key} | {mb(size)} |")
+              print("\n</details>")
+          PY
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -143,12 +195,31 @@ jobs:
       # trigger above for pre-merge CI validation) must still build and
       # upload the artifact above, but must never overwrite the release
       # real users auto-update from with unreviewed/unmerged code.
+      #
+      # xstreaming-latest.apk stays the universal APK, which is what the
+      # current in-app updater downloads. The per-ABI APKs are published next
+      # to it as xstreaming-latest-<abi>.apk (about a third of the size for an
+      # arm64 phone) for the updater to switch to (S10).
       - name: Stage APK for release
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p dist
-          apk="$(ls android/app/build/outputs/apk/prod/release/*.apk | head -n1)"
-          cp "$apk" "dist/xstreaming-latest.apk"
+          out=android/app/build/outputs/apk/prod/release
+          if [ -f "$out/app-prod-universal-release.apk" ]; then
+            cp "$out/app-prod-universal-release.apk" dist/xstreaming-latest.apk
+            for apk in "$out"/app-prod-*-release.apk; do
+              abi="$(basename "$apk")"
+              abi="${abi#app-prod-}"
+              abi="${abi%-release.apk}"
+              [ "$abi" = "universal" ] && continue
+              cp "$apk" "dist/xstreaming-latest-${abi}.apk"
+            done
+          else
+            # ABI splitting turned off (-Pxstreaming.splitAbi=false): single APK.
+            apk="$(ls "$out"/*.apk | head -n1)"
+            cp "$apk" dist/xstreaming-latest.apk
+          fi
+          ls -l dist
 
       - name: Publish APK to GitHub Release
         if: github.ref == 'refs/heads/main'
@@ -163,7 +234,9 @@ jobs:
             - Built from: ${{ github.ref_name }}
 
             Download **xstreaming-latest.apk** below and install it directly on
-            your device (no unzip needed).
+            your device (no unzip needed). It runs on every supported device.
+            The smaller **xstreaming-latest-<abi>.apk** files each run only on
+            that CPU type (arm64-v8a covers almost all current phones).
           prerelease: true
           make_latest: false
-          files: dist/xstreaming-latest.apk
+          files: dist/*.apk
