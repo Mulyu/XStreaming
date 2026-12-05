@@ -10,6 +10,12 @@ name: Build Android APK
 on:
   push:
     branches: [main]
+  # Pre-merge compile check for every PR (the Kotlin migration runs several
+  # sessions in parallel, see docs/kotlin-migration-plan.md). PR builds take
+  # the arm64-v8a-only path below and never publish: the release steps are
+  # gated on refs/heads/main, and a PR's ref is refs/pull/<n>/merge.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       abi:
