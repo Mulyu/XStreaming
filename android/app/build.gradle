@@ -191,6 +191,10 @@ dependencies {
     implementation "androidx.compose.material3:material3"
     implementation "androidx.compose.material:material-icons-core"
     implementation "androidx.activity:activity-compose:1.7.2"
+    // Native app shell (S0, docs/kotlin-migration-plan.md). 2.5.3 is the
+    // newest Navigation Compose that still builds with Kotlin 1.8.10 and the
+    // Compose 2023.03 BOM above; it moves with the toolchain at cutover.
+    implementation "androidx.navigation:navigation-compose:2.5.3"
     debugImplementation "androidx.compose.ui:ui-tooling"
 
     // The now-deleted JS Settings screen's "apply the low-latency-decoder
