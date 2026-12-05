@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S10 (platform). See values/strings_platform.xml. -->
+<resources>
+    <string name="platform_update_title">新版本提示</string>
+    <string name="platform_update_message">發現新版本 %1$s，目前版本為 %2$s。</string>
+    <string name="platform_update_cancel">取消</string>
+    <string name="platform_update_manual">手動下載</string>
+    <string name="platform_update_auto">自動安裝</string>
+    <string name="platform_update_permission_required">需要允許 AnyStreaming 安裝未知應用。請在系統設置中授權後重新點擊自動安裝。</string>
+    <string name="platform_update_failed">自動下載安裝失敗，請嘗試手動下載。</string>
+    <string name="platform_update_notice">提示</string>
+    <string name="platform_update_confirm">確定</string>
+    <string name="platform_update_downloading">下載更新</string>
+    <string name="platform_update_downloaded">已下載</string>
+    <string name="platform_update_preparing">下載完成，正在打開安裝器...</string>
+    <string name="platform_update_hide">隱藏</string>
+</resources>

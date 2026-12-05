@@ -207,6 +207,9 @@ dependencies {
     // settings/ui/SettingsRestart.kt) calls ProcessPhoenix.triggerRebirth()
     // without any RN bridge involved.
     implementation "com.jakewharton:process-phoenix:2.1.2"
+
+    // JVM unit tests (src/test), first added by S10 (platform).
+    testImplementation "junit:junit:4.13.2"
 }
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)

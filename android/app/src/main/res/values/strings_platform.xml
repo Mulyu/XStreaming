@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S10 (platform). Translations come from the RN app's
+     src/shared/config/languages/*.ts (same wording as the RN updater);
+     platform_update_message is new. Nine languages, like the RN app. -->
+<resources>
+    <!-- CI build number of this APK, compared with the release name by the
+         updater (AppUpdater.currentBuildNumber). 0 = local build. CI must stamp
+         it like src/shared/lib/buildInfo.ts before the Kotlin app ships. -->
+    <integer name="platform_build_number">0</integer>
+    <string name="platform_update_title">Update available</string>
+    <string name="platform_update_message">%1$s is available. You have %2$s.</string>
+    <string name="platform_update_cancel">Cancel</string>
+    <string name="platform_update_manual">Manual download</string>
+    <string name="platform_update_auto">Auto install</string>
+    <string name="platform_update_permission_required">AnyStreaming needs permission to install unknown apps. Grant it in system settings, then tap auto install again.</string>
+    <string name="platform_update_failed">Automatic download and installation failed. Try manual download.</string>
+    <string name="platform_update_notice">Notice</string>
+    <string name="platform_update_confirm">Confirm</string>
+    <string name="platform_update_downloading">Downloading update</string>
+    <string name="platform_update_downloaded">Downloaded</string>
+    <string name="platform_update_preparing">Download complete. Opening installer...</string>
+    <string name="platform_update_hide">Hide</string>
+</resources>

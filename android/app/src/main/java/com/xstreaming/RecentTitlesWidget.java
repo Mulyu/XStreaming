@@ -40,7 +40,8 @@ import java.util.Set;
  * twelve); unused slots stay empty, and a tap on a tile relaunches that game
  * straight into its stream through the same intent a pinned shortcut uses.
  *
- * The list is pushed from JS (HomeWidgetModule) whenever a game is launched and
+ * The list is pushed from JS (HomeWidgetModule), or from the Kotlin app
+ * (platform/launch/RecentLaunches.kt), whenever a game is launched and
  * kept in SharedPreferences, so the widget keeps working with the app process
  * dead. Artwork is downloaded by the app at that moment and cached as small
  * files, because a widget cannot load URLs itself.
@@ -51,12 +52,12 @@ import java.util.Set;
  * 0.033 s margin around the block), independent of the launcher's cell size.
  * The block is centred in whatever size the widget has been resized to.
  */
-final class RecentTitlesWidget {
+public final class RecentTitlesWidget {
     // The largest grid the widget can be resized to (see the provider info's
     // maxResize*), and so how many recent games are worth keeping.
     static final int MAX_COLS = 5;
     static final int MAX_ROWS = 6;
-    static final int MAX_ITEMS = MAX_COLS * MAX_ROWS;
+    public static final int MAX_ITEMS = MAX_COLS * MAX_ROWS;
 
     private static final String PREFS = "anystreaming_recent_widget";
     private static final String KEY_ITEMS = "items";
@@ -108,7 +109,7 @@ final class RecentTitlesWidget {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    static void save(Context context, JSONArray items, int placeholderColor) {
+    public static void save(Context context, JSONArray items, int placeholderColor) {
         JSONArray capped = new JSONArray();
         for (int i = 0; i < items.length() && i < MAX_ITEMS; i++) {
             capped.put(items.opt(i));
@@ -142,7 +143,7 @@ final class RecentTitlesWidget {
     }
 
     /** Downloads artwork for every item that has none cached; true if any was fetched. */
-    static boolean ensureIcons(Context context, JSONArray items) {
+    public static boolean ensureIcons(Context context, JSONArray items) {
         boolean fetched = false;
         for (int i = 0; i < items.length() && i < MAX_ITEMS; i++) {
             JSONObject item = items.optJSONObject(i);
@@ -171,7 +172,7 @@ final class RecentTitlesWidget {
     }
 
     /** Deletes cached artwork no item refers to any more. */
-    static void pruneIcons(Context context, JSONArray items) {
+    public static void pruneIcons(Context context, JSONArray items) {
         Set<String> keep = new HashSet<>();
         for (int i = 0; i < items.length(); i++) {
             JSONObject item = items.optJSONObject(i);
@@ -231,7 +232,7 @@ final class RecentTitlesWidget {
 
     // ---- Updating the widget --------------------------------------------
 
-    static void updateAll(Context context) {
+    public static void updateAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, RecentTitlesWidgetProvider.class));
         for (int id : ids) {

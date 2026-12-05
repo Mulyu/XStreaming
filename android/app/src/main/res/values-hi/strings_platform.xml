@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S10 (platform). See values/strings_platform.xml. -->
+<resources>
+    <string name="platform_update_title">अपडेट चेतावनी</string>
+    <string name="platform_update_message">नया संस्करण %1$s उपलब्ध है। आपका वर्तमान संस्करण %2$s है।</string>
+    <string name="platform_update_cancel">रद्द करें</string>
+    <string name="platform_update_manual">मैनुअल डाउनलोड</string>
+    <string name="platform_update_auto">ऑटो इंस्टॉल</string>
+    <string name="platform_update_permission_required">ऐप इंस्टॉल करने की अनुमति दें।</string>
+    <string name="platform_update_failed">ऑटो इंस्टॉल विफल रहा। कृपया मैन्युअल रूप से करें।</string>
+    <string name="platform_update_notice">चेतावनी</string>
+    <string name="platform_update_confirm">पुष्टि करें</string>
+    <string name="platform_update_downloading">अपडेट डाउनलोड करें</string>
+    <string name="platform_update_downloaded">डाउनलोड हो गया</string>
+    <string name="platform_update_preparing">स्थापना की तैयारी...</string>
+    <string name="platform_update_hide">छिपाएं</string>
+</resources>
