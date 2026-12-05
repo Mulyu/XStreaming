@@ -181,6 +181,7 @@ dependencies {
     // Foldable cover-display (dual-screen present) PoC
     implementation "androidx.window:window:1.3.0"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+    testImplementation "junit:junit:4.13.2" // JVM unit tests (S8 input: app/src/test)
 
     // Jetpack Compose -- the native (no RN bridge) Settings screen. BOM
     // version matches Compose Compiler 1.4.3 above (Kotlin 1.8.10 era) --
