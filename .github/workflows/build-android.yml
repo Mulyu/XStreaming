@@ -54,9 +54,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          # Reuse downloaded Gradle dependencies between runs (keyed on the
-          # *.gradle files), which also shortens the parallel migration PRs.
-          cache: gradle
+
+      # Reuse downloaded Gradle dependencies between runs. Unlike setup-java's
+      # own `cache: gradle`, restore-keys fall back to the newest cache when a
+      # *.gradle file changes, so a PR that edits a build file still starts
+      # from a warm cache instead of re-downloading everything. Fewer
+      # downloads also means fewer HTTP 429s from Maven Central while several
+      # migration PRs build at once.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -123,8 +136,10 @@ jobs:
               -PXSTREAMING_RELEASE_KEY_PASSWORD=android; then
               exit 0
             fi
-            echo "Gradle build attempt ${attempt} failed; retrying in 30s..."
-            sleep 30
+            # Back off further each time: Maven Central answers bursts of
+            # parallel builds with HTTP 429 for a minute or two.
+            echo "Gradle build attempt ${attempt} failed; retrying in $((attempt * 60))s..."
+            sleep $((attempt * 60))
           done
           exit 1
 
