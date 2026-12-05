@@ -433,6 +433,7 @@ export default {
     TitleShortcutFailed: 'ショートカットの追加に失敗しました',
     TitleShortcutExpired:
       'ショートカットのデータが見つかりません。クラウドゲームの一覧を更新してから再度お試しください。',
+    SettingsUnavailable: '設定を開けませんでした。もう一度お試しください。',
     Filters: 'フィルター',
     Sort: '並び替え',
     SortByName: '名前順',

@@ -5,9 +5,10 @@ const STORE_KEY = 'xbox.signalingCloudRegions';
 
 // A small, separately-cached copy of the signed-in account's xCloud
 // streaming token's own getRegions() -- the "Signal server" row's option
-// list, which the (still-JS) SettingsView.tsx screen always read straight
-// off the live xCloudToken held in Redux. The native Settings screen has
-// neither Redux nor a bridge, so authSession.ts's authenticationCompleted()
+// list, which the JS Settings screen (since deleted; the Settings screen is
+// now fully native) used to read straight off the live xCloudToken held in
+// Redux. The native Settings screen has neither Redux nor a bridge, so
+// authSession.ts's authenticationCompleted()
 // mirrors this list into MMKV whenever it refreshes, for
 // SignalingCloudRegions.kt's own read side to pick up -- the one bit of
 // data that row needs this screen's own storage.ts settings blob doesn't

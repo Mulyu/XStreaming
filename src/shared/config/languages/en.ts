@@ -447,6 +447,7 @@ export default {
     TitleShortcutFailed: 'Failed to add shortcut',
     TitleShortcutExpired:
       'Shortcut data is unavailable. Please refresh the cloud game list and try again.',
+    SettingsUnavailable: 'Settings is unavailable. Please try again.',
     Filters: 'Filters',
     Sort: 'Sort',
     SortByName: 'Name',

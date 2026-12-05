@@ -17,19 +17,6 @@ const MSAL = 'msal';
 // and is created once at app start (see useXboxAuthBootstrap), not by any
 // screen. Completion updates Redux, which the screens pick up reactively.
 
-export type AuthFailureHandler = (message: string, rollback: boolean) => void;
-
-// Only set while an interactive sign-in (started from Settings) is in
-// flight. A failed silent refresh at launch stays non-blocking: xCloud
-// sign-in is optional, so it is logged, not shown.
-let interactiveFailureHandler: AuthFailureHandler | null = null;
-
-export const setInteractiveFailureHandler = (
-  handler: AuthFailureHandler | null,
-): void => {
-  interactiveFailureHandler = handler;
-};
-
 const authenticationCompleted = (streamingTokens: any, webToken: any) => {
   log.info('Authentication completed');
   store.dispatch({type: 'SET_STREAMING_TOKEN', payload: streamingTokens});
@@ -49,11 +36,11 @@ const authenticationCompleted = (streamingTokens: any, webToken: any) => {
   }
 };
 
-const authenticationFailed = (message: string, rollback = false) => {
-  if (interactiveFailureHandler) {
-    interactiveFailureHandler(message, rollback);
-    return;
-  }
+// Interactive sign-in is now fully native (XboxSignInDialog.kt/
+// XboxMsalSignInDialog.kt report their own failures directly, with no JS
+// involved), so a failure here is always one of the silent, best-effort
+// checks below -- xCloud sign-in is optional, so it is logged, not shown.
+const authenticationFailed = (message: string) => {
   log.info('Silent xCloud auth check failed (non-blocking):', message);
 };
 
@@ -78,17 +65,6 @@ export const ensureAuthentication = (): any => {
       authenticationFailed,
     );
   }
-  store.dispatch({type: 'SET_AUTHENTICATION', payload: authentication});
-  return authentication;
-};
-
-// Replaces the XAL authentication with MSAL (device code), e.g. after the XAL
-// flow failed.
-export const switchToMsalAuthentication = (): any => {
-  const authentication = new MsalAuthentication(
-    authenticationCompleted,
-    authenticationFailed,
-  );
   store.dispatch({type: 'SET_AUTHENTICATION', payload: authentication});
   return authentication;
 };

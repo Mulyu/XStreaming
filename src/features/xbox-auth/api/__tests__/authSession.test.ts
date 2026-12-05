@@ -36,18 +36,12 @@ jest.mock('../../../../MsalAuthentication', () => {
 import store from '../../../../shared/lib/reduxStore';
 import MockAuth from '../../../../Authentication';
 import MockMsal from '../../../../MsalAuthentication';
-import {
-  ensureAuthentication,
-  runSilentAuthCheck,
-  setInteractiveFailureHandler,
-  switchToMsalAuthentication,
-} from '../authSession';
+import {ensureAuthentication, runSilentAuthCheck} from '../authSession';
 
 const reset = () => {
   store.dispatch({type: 'SET_AUTHENTICATION', payload: null});
   store.dispatch({type: 'SET_LOGIN', payload: false});
   store.dispatch({type: 'SET_STREAMING_TOKEN', payload: {}});
-  setInteractiveFailureHandler(null);
   mockToken.method = 'xal';
   mockGfn.signedIn = false;
   mockGfn.refresh.mockClear();
@@ -78,22 +72,9 @@ describe('xbox auth session', () => {
     expect(state.webToken).toEqual({web: 'w'});
   });
 
-  it('keeps failures silent unless an interactive sign-in is waiting', () => {
+  it('does not throw on a failed silent auth check', () => {
     const auth = ensureAuthentication();
-    const handler = jest.fn();
-    expect(() => auth.failed('boom', true)).not.toThrow();
-    setInteractiveFailureHandler(handler);
-    auth.failed('boom', true);
-    expect(handler).toHaveBeenCalledWith('boom', true);
-    auth.failed('again');
-    expect(handler).toHaveBeenLastCalledWith('again', false);
-  });
-
-  it('can swap to MSAL, and the swap reaches Redux', () => {
-    ensureAuthentication();
-    const msal = switchToMsalAuthentication();
-    expect(msal).toBeInstanceOf(MockMsal);
-    expect(store.getState().authentication).toBe(msal);
+    expect(() => auth.failed('boom')).not.toThrow();
   });
 
   describe('runSilentAuthCheck', () => {

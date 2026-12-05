@@ -7,14 +7,6 @@ jest.mock('react-native-splash-screen', () => ({
   __esModule: true,
   default: {show: jest.fn(), hide: jest.fn()},
 }));
-jest.mock('@react-native-clipboard/clipboard', () => ({
-  __esModule: true,
-  default: {getString: jest.fn(), setString: jest.fn()},
-}));
-jest.mock('react-native-restart', () => ({
-  __esModule: true,
-  default: {Restart: jest.fn()},
-}));
 jest.mock('react-native-orientation-locker', () => ({
   __esModule: true,
   default: {
@@ -36,19 +28,10 @@ jest.mock('react-native-background-timer', () => ({
     clearInterval: id => clearInterval(id),
   },
 }));
-jest.mock('@react-native-cookies/cookies', () => ({
-  __esModule: true,
-  default: {get: jest.fn(), set: jest.fn(), clearAll: jest.fn()},
-}));
 jest.mock('react-native-webrtc', () => ({
   RTCView: 'RTCView',
   mediaDevices: {},
   RTCPeerConnection: jest.fn(),
-}));
-jest.mock('react-native-webview', () => ({
-  __esModule: true,
-  default: 'WebView',
-  WebView: 'WebView',
 }));
 jest.mock('react-native-edge-to-edge', () => ({
   SystemBars: 'SystemBars',

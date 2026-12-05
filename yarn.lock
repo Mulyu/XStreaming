@@ -2191,23 +2191,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native-clipboard/clipboard@npm:^1.16.3":
-  version: 1.16.3
-  resolution: "@react-native-clipboard/clipboard@npm:1.16.3"
-  peerDependencies:
-    react: ">= 16.9.0"
-    react-native: ">= 0.61.5"
-    react-native-macos: ">= 0.61.0"
-    react-native-windows: ">= 0.61.0"
-  peerDependenciesMeta:
-    react-native-macos:
-      optional: true
-    react-native-windows:
-      optional: true
-  checksum: 10c0/4e6478a3dfc8862f93dd47790d1357082966c59bc6624f58a2281f3de4e7dfd57a4655e16f6c0310e46924eac654558b88fb726187c19ed3fc47c67235a1ae07
-  languageName: node
-  linkType: hard
-
 "@react-native-community/cli-clean@npm:11.4.1":
   version: 11.4.1
   resolution: "@react-native-community/cli-clean@npm:11.4.1"
@@ -2409,17 +2392,6 @@ __metadata:
   version: 4.5.2
   resolution: "@react-native-community/slider@npm:4.5.2"
   checksum: 10c0/0aeef9ce4ccb1e8995e49efbe244edf68b4a6274845d8d4fefa07cf7b1bd2d3d43c6a7dc1e8a300fe18ae768c350dcd99d3c2ee88a74f854341d85c24140f80f
-  languageName: node
-  linkType: hard
-
-"@react-native-cookies/cookies@npm:^6.2.1":
-  version: 6.2.1
-  resolution: "@react-native-cookies/cookies@npm:6.2.1"
-  dependencies:
-    invariant: "npm:^2.2.4"
-  peerDependencies:
-    react-native: ">= 0.60.2"
-  checksum: 10c0/7f3b6dcd966326587196d674491275ae52c574ae46c765981327c541336de58963d33e4fcdc5a55d4041f9b0b520840db4c79d880a43464728a115e2dff39ffa
   languageName: node
   linkType: hard
 
@@ -2960,15 +2932,6 @@ __metadata:
   version: 2.0.2
   resolution: "@types/react-native-background-timer@npm:2.0.2"
   checksum: 10c0/5e146e433e5bf87b89466b6ddd171b7880a147d4a452a77c7eacec57f16d30d0249a2661e12cb6bcb8ae1e43d0442a70289e1db9a9ba8536b97a36e6a1e5ebdc
-  languageName: node
-  linkType: hard
-
-"@types/react-native-qrcode@npm:^0":
-  version: 0.2.7
-  resolution: "@types/react-native-qrcode@npm:0.2.7"
-  dependencies:
-    "@types/react": "npm:*"
-  checksum: 10c0/e743698aa56ee3d9fab40b2adafb137438925b0994a0e33f5e5e62ff1bdc4f31f4974a99dc025332bdfc5b6bfa7792cffe1f6940d260455470aa29ac475f4051
   languageName: node
   linkType: hard
 
@@ -4627,13 +4590,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dijkstrajs@npm:^1.0.1":
-  version: 1.0.3
-  resolution: "dijkstrajs@npm:1.0.3"
-  checksum: 10c0/2183d61ac1f25062f3c3773f3ea8d9f45ba164a00e77e07faf8cc5750da966222d1e2ce6299c875a80f969190c71a0973042192c5624d5223e4ed196ff584c99
-  languageName: node
-  linkType: hard
-
 "dir-glob@npm:^3.0.1":
   version: 3.0.1
   resolution: "dir-glob@npm:3.0.1"
@@ -4971,17 +4927,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"escape-string-regexp@npm:2.0.0, escape-string-regexp@npm:^2.0.0":
-  version: 2.0.0
-  resolution: "escape-string-regexp@npm:2.0.0"
-  checksum: 10c0/2530479fe8db57eace5e8646c9c2a9c80fa279614986d16dcc6bcaceb63ae77f05a851ba6c43756d816c61d7f4534baf56e3c705e3e0d884818a46808811c507
-  languageName: node
-  linkType: hard
-
 "escape-string-regexp@npm:^1.0.5":
   version: 1.0.5
   resolution: "escape-string-regexp@npm:1.0.5"
   checksum: 10c0/a968ad453dd0c2724e14a4f20e177aaf32bb384ab41b674a8454afe9a41c5e6fe8903323e0a1052f56289d04bd600f81278edf140b0fcc02f5cac98d0f5b5371
+  languageName: node
+  linkType: hard
+
+"escape-string-regexp@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "escape-string-regexp@npm:2.0.0"
+  checksum: 10c0/2530479fe8db57eace5e8646c9c2a9c80fa279614986d16dcc6bcaceb63ae77f05a851ba6c43756d816c61d7f4534baf56e3c705e3e0d884818a46808811c507
   languageName: node
   linkType: hard
 
@@ -6113,7 +6069,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"invariant@npm:2.2.4, invariant@npm:^2.2.4":
+"invariant@npm:^2.2.4":
   version: 2.2.4
   resolution: "invariant@npm:2.2.4"
   dependencies:
@@ -8640,13 +8596,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pngjs@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "pngjs@npm:5.0.0"
-  checksum: 10c0/c074d8a94fb75e2defa8021e85356bf7849688af7d8ce9995b7394d57cd1a777b272cfb7c4bce08b8d10e71e708e7717c81fd553a413f21840c548ec9d4893c6
-  languageName: node
-  linkType: hard
-
 "possible-typed-array-names@npm:^1.0.0":
   version: 1.0.0
   resolution: "possible-typed-array-names@npm:1.0.0"
@@ -8752,7 +8701,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prop-types@npm:^15.7.2, prop-types@npm:^15.8.0, prop-types@npm:^15.8.1":
+"prop-types@npm:^15.7.2, prop-types@npm:^15.8.1":
   version: 15.8.1
   resolution: "prop-types@npm:15.8.1"
   dependencies:
@@ -8781,19 +8730,6 @@ __metadata:
   version: 6.1.0
   resolution: "pure-rand@npm:6.1.0"
   checksum: 10c0/1abe217897bf74dcb3a0c9aba3555fe975023147b48db540aa2faf507aee91c03bf54f6aef0eb2bf59cc259a16d06b28eca37f0dc426d94f4692aeff02fb0e65
-  languageName: node
-  linkType: hard
-
-"qrcode@npm:^1.5.4":
-  version: 1.5.4
-  resolution: "qrcode@npm:1.5.4"
-  dependencies:
-    dijkstrajs: "npm:^1.0.1"
-    pngjs: "npm:^5.0.0"
-    yargs: "npm:^15.3.1"
-  bin:
-    qrcode: bin/qrcode
-  checksum: 10c0/ae1d57c9cff6099639a590b432c71b15e3bd3905ce4353e6d00c95dee6bb769a8f773f6a7575ecc1b8ed476bf79c5138a4a65cb380c682de3b926d7205d34d10
   languageName: node
   linkType: hard
 
@@ -9008,31 +8944,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-qrcode-svg@npm:^6.3.21":
-  version: 6.3.21
-  resolution: "react-native-qrcode-svg@npm:6.3.21"
-  dependencies:
-    prop-types: "npm:^15.8.0"
-    qrcode: "npm:^1.5.4"
-    text-encoding: "npm:^0.7.0"
-  peerDependencies:
-    react: "*"
-    react-native: ">=0.63.4"
-    react-native-svg: ">=14.0.0"
-  checksum: 10c0/2d227996de5d95148146033940a8f16fd9a7f5b72f10b64da5e20738fc139d386469e850b60cb0eec9e8dc54d3cabe32fd99be18685f90f2e1fc406fb9cdd2e2
-  languageName: node
-  linkType: hard
-
-"react-native-restart@npm:^0.0.27":
-  version: 0.0.27
-  resolution: "react-native-restart@npm:0.0.27"
-  peerDependencies:
-    react: "*"
-    react-native: "*"
-  checksum: 10c0/13ef35f98d12658e29a2c84aa68946cec6e0add946eb3a5d4ffae1fdce050bb563e269e55d9c037e47072a78bcea98f010536d9d7dd9c26eec9e7c9795bf713f
-  languageName: node
-  linkType: hard
-
 "react-native-safe-area-context@npm:^4.10.1":
   version: 4.10.7
   resolution: "react-native-safe-area-context@npm:4.10.7"
@@ -9136,19 +9047,6 @@ __metadata:
   peerDependencies:
     react-native: ">=0.60.0"
   checksum: 10c0/8a731620f3f173b4a22bf8e1e3ff2e35d31984760c9adcaff1df2e7f33710316c193fb245f44bce98f1d40d8d3164b556d96c706d3f4f153b4a29f74a1d8f685
-  languageName: node
-  linkType: hard
-
-"react-native-webview@npm:^13.10.2":
-  version: 13.10.5
-  resolution: "react-native-webview@npm:13.10.5"
-  dependencies:
-    escape-string-regexp: "npm:2.0.0"
-    invariant: "npm:2.2.4"
-  peerDependencies:
-    react: "*"
-    react-native: "*"
-  checksum: 10c0/a962bd068907a62e85847c067697a89b0951e08dd6ea73d3428d39ffa86acbffe7b7650b431aebab175281df7ff0d9c0355f796add5c363d84d680fc21f5488d
   languageName: node
   linkType: hard
 
@@ -10300,13 +10198,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"text-encoding@npm:^0.7.0":
-  version: 0.7.0
-  resolution: "text-encoding@npm:0.7.0"
-  checksum: 10c0/6c20f5d19f996501677cc60b79bc4af550f840b426eacc5f67bd2bd5a7a7a058ab58679f851e0afee879aaaaf7fdb95cfe4de35ab29f9b34f9ce2a7b8de9bacb
-  languageName: node
-  linkType: hard
-
 "text-table@npm:^0.2.0":
   version: 0.2.0
   resolution: "text-table@npm:0.2.0"
@@ -10953,10 +10844,8 @@ __metadata:
     "@babel/preset-env": "npm:^7.20.0"
     "@babel/runtime": "npm:^7.20.0"
     "@eva-design/eva": "npm:^2.2.0"
-    "@react-native-clipboard/clipboard": "npm:^1.16.3"
     "@react-native-community/netinfo": "npm:^11.3.2"
     "@react-native-community/slider": "npm:^4.5.2"
-    "@react-native-cookies/cookies": "npm:^6.2.1"
     "@react-native/eslint-config": "npm:^0.72.2"
     "@react-native/metro-config": "npm:^0.72.12"
     "@react-navigation/bottom-tabs": "npm:^6.5.20"
@@ -10968,7 +10857,6 @@ __metadata:
     "@types/fast-text-encoding": "npm:^1"
     "@types/react": "npm:^18.0.24"
     "@types/react-native-background-timer": "npm:^2"
-    "@types/react-native-qrcode": "npm:^0"
     "@types/react-native-vector-icons": "npm:^6.4.18"
     "@types/react-test-renderer": "npm:^18.0.0"
     "@types/sdp-transform": "npm:^2.15.0"
@@ -11000,8 +10888,6 @@ __metadata:
     react-native-network-info: "npm:^5.2.1"
     react-native-orientation-locker: "npm:^1.7.0"
     react-native-paper: "npm:^5.12.5"
-    react-native-qrcode-svg: "npm:^6.3.21"
-    react-native-restart: "npm:^0.0.27"
     react-native-safe-area-context: "npm:^4.10.1"
     react-native-screens: "npm:^3.31.1"
     react-native-splash-screen: "npm:^3.3.0"
@@ -11011,7 +10897,6 @@ __metadata:
     react-native-uuid: "npm:^2.0.2"
     react-native-vector-icons: "npm:^10.1.0"
     react-native-webrtc: "npm:124.0.5"
-    react-native-webview: "npm:^13.10.2"
     react-redux: "npm:^9.1.2"
     react-test-renderer: "npm:18.2.0"
     redux: "npm:^5.0.1"
@@ -11089,7 +10974,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yargs@npm:^15.1.0, yargs@npm:^15.3.1":
+"yargs@npm:^15.1.0":
   version: 15.4.1
   resolution: "yargs@npm:15.4.1"
   dependencies:
