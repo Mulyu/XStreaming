@@ -342,7 +342,7 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
         InfoRow(
             title = stringResource(R.string.XboxPlaytimeTitle),
             value = xboxPlaytimeText(xboxPlaytime),
-            accent = XboxAccent,
+            accent = xboxRowAccent(),
         )
     }
 
@@ -680,12 +680,12 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
     InfoRow(
         title = stringResource(R.string.GfnPlaytimeTitle),
         value = gfnPlaytimeText(gfnStatus.signedIn, gfnPlaytimeLoading, gfnSubscription, gfnPlaytimeFailed),
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
     InfoRow(
         title = stringResource(R.string.GfnQueueTitle),
         value = gfnQueueText(gfnQueue, gfnQueueLoading),
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
     ActionRow(
         title = stringResource(R.string.GfnResyncLibraryTitle),
@@ -723,7 +723,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         ),
         value = settings.gfnResolution,
         onChange = { v -> update { it.copy(gfnResolution = v) } },
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
     ChoiceRow(
         title = stringResource(R.string.GfnFpsTitle),
@@ -734,7 +734,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         ),
         value = settings.gfnFps,
         onChange = { v -> update { it.copy(gfnFps = v) } },
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
     ChoiceRow(
         title = stringResource(R.string.GfnBitrateTitle),
@@ -745,7 +745,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         ),
         value = settings.gfnBitrateMode,
         onChange = { v -> update { it.copy(gfnBitrateMode = v) } },
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
     if (settings.gfnBitrateMode == "custom") {
         SliderRow(
@@ -757,7 +757,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
             value = settings.gfnBitrate.toFloat(),
             onChange = { v -> update { it.copy(gfnBitrate = v.toDouble()) } },
             formatValue = { v -> "${v.toInt()} Mbps" },
-            accent = GfnAccent,
+            accent = gfnRowAccent(),
         )
     }
     ChoiceRow(
@@ -767,14 +767,14 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
             gfnRegions.map { SettingOption(it.url, it.name) },
         value = settings.gfnRegion,
         onChange = { v -> update { it.copy(gfnRegion = v) } },
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
     SwitchRow(
         title = stringResource(R.string.GfnNativeWebRtcTitle),
         description = stringResource(R.string.GfnNativeWebRtcDesc),
         value = settings.gfnNativeWebrtc,
         onChange = { v -> update { it.copy(gfnNativeWebrtc = v) } },
-        accent = GfnAccent,
+        accent = gfnRowAccent(),
     )
 }
 
