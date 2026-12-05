@@ -130,7 +130,7 @@ jobs:
           # x86_64 (or 32-bit x86/armeabi-v7a), not arm64-v8a, and an
           # arm64-v8a-only APK fails to install on those with a bare "this app
           # isn't compatible with your device" and no further explanation.
-          TARGET_ABI: ${{ github.event_name == 'push' && 'armeabi-v7a,arm64-v8a,x86,x86_64' || (inputs.abi || 'arm64-v8a') }}
+          TARGET_ABI: ${{ github.event_name != 'workflow_dispatch' && 'armeabi-v7a,arm64-v8a,x86,x86_64' || (inputs.abi || 'arm64-v8a') }}
         # android/build.gradle's Aliyun mirrors (ahead of Maven Central, for
         # faster resolution from some networks) occasionally answer a
         # transient 502 during the very first dependency-resolution pass,
@@ -160,7 +160,7 @@ jobs:
       # would install on an x86 TV box and then crash on launch.
       - name: Check APK ABIs
         env:
-          TARGET_ABI: ${{ github.event_name == 'push' && 'armeabi-v7a,arm64-v8a,x86,x86_64' || (inputs.abi || 'arm64-v8a') }}
+          TARGET_ABI: ${{ github.event_name != 'workflow_dispatch' && 'armeabi-v7a,arm64-v8a,x86,x86_64' || (inputs.abi || 'arm64-v8a') }}
         run: |
           python3 - android/app/build/outputs/apk/prod/release <<'PY'
           import os, sys, zipfile
