@@ -14,8 +14,8 @@ import kotlin.math.sign
  *   L2/R2 key counts as a full pull (RN ignored digital triggers outright,
  *   which left controllers without trigger axes with no triggers at all);
  * - co-op ([coop]) gives the first two controllers their own frame, by the
- *   controller index the reader assigns; otherwise every controller drives
- *   frame 0.
+ *   controller index the reader assigns (a removed pad's slot goes to the
+ *   next one); otherwise every controller drives frame 0.
  *
  * Pure and single-threaded: call it from the thread that delivers input
  * (the main thread) and read [frames] from the same thread, or copy them.
@@ -62,8 +62,9 @@ class GamepadFrameAssembler(
         if (!coop) return players[0]
         if (controllerIndex < 0) return null
         val slot = coopSlots[controllerIndex] ?: run {
-            if (coopSlots.size >= players.size) return null
-            coopSlots.size.also { coopSlots[controllerIndex] = it }
+            // Lowest free slot, so a reconnecting pad takes the place it left.
+            val free = players.indices.firstOrNull { it !in coopSlots.values } ?: return null
+            free.also { coopSlots[controllerIndex] = it }
         }
         return players[slot]
     }
@@ -135,6 +136,21 @@ class GamepadFrameAssembler(
         p.leftY = normaliseAxis(leftY)
         p.rightX = normaliseAxis(rightX)
         p.rightY = normaliseAxis(rightY)
+    }
+
+    /**
+     * A controller went away: release what it held. In co-op its player slot
+     * is freed for the next controller; otherwise frame 0 (shared by every
+     * controller) is cleared.
+     */
+    fun releaseController(controllerIndex: Int) {
+        if (!coop) {
+            players[0] = Player()
+            return
+        }
+        val slot = coopSlots.remove(controllerIndex) ?: return
+        // Other players keep their slot (the game would see a pad swap otherwise).
+        players[slot] = Player()
     }
 
     /** Releases every button and centres every axis (focus loss, stream stop). */

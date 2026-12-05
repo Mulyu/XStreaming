@@ -71,6 +71,23 @@ class GamepadFrameAssemblerTest {
     }
 
     @Test
+    fun removingAControllerReleasesItsInputAndFreesItsSlot() {
+        val a = GamepadFrameAssembler(defaults, coop = true)
+        a.onKey(5, 96, true)
+        a.onKey(2, 97, true)
+        a.releaseController(5)
+        assertEquals(listOf(0, GamepadButtons.B), a.frames().map { it.buttons })
+        a.onKey(7, 99, true) // a new pad takes the freed slot 0
+        assertEquals(listOf(GamepadButtons.X, GamepadButtons.B), a.frames().map { it.buttons })
+
+        val solo = GamepadFrameAssembler(defaults)
+        solo.onKey(0, 96, true)
+        solo.onSticks(0, 1f, 0f, 0f, 0f)
+        solo.releaseController(0)
+        assertEquals(GamepadFrame(), solo.frames()[0])
+    }
+
+    @Test
     fun withoutCoopEveryControllerDrivesFrameZero() {
         val a = GamepadFrameAssembler(defaults)
         a.onKey(-1, 96, true)

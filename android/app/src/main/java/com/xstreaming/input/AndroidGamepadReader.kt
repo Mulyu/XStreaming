@@ -45,6 +45,12 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
 
     /** Returns true when the event is joystick input and was consumed. */
     fun onMotionEvent(event: MotionEvent): Boolean {
+        // Mouse, touchpad and other pointer motion is not ours: leave it to the caller.
+        if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK &&
+            event.source and InputDevice.SOURCE_GAMEPAD != InputDevice.SOURCE_GAMEPAD
+        ) {
+            return false
+        }
         val device = event.device
         val index = controllerIndex(event)
 
@@ -80,6 +86,8 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
         if (index >= 0) {
             indexByDeviceId.delete(deviceId)
             usedIndices.remove(index)
+            // Don't keep sending (or hand a new pad) what the old one last held.
+            assembler.releaseController(index)
         }
     }
 
