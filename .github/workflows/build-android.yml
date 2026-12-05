@@ -104,8 +104,20 @@ jobs:
       # Stamp the CI run number into the bundle so the in-app updater can tell
       # whether the rolling "latest" release (named "Latest APK (build <n>)")
       # is newer than the installed build.
+      # The Kotlin app reads the same number from the platform_build_number
+      # resource (S10, platform/update/AppUpdater); stamp it once that file
+      # exists, and fail if the file is there but the entry can't be found.
       - name: Stamp CI build number
-        run: echo "export const BUILD_NUMBER = ${{ github.run_number }};" > src/shared/lib/buildInfo.ts
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          echo "export const BUILD_NUMBER = ${BUILD_NUMBER};" > src/shared/lib/buildInfo.ts
+          res=android/app/src/main/res/values/strings_platform.xml
+          if [ -f "$res" ]; then
+            sed -i -E "s#(<integer name=\"platform_build_number\">)[0-9]+(</integer>)#\1${BUILD_NUMBER}\2#" "$res"
+            grep -q "<integer name=\"platform_build_number\">${BUILD_NUMBER}</integer>" "$res" || {
+              echo "::error::platform_build_number not found in $res"; exit 1; }
+          fi
 
       - name: Build release APK (debug-signed)
         working-directory: android
