@@ -128,7 +128,7 @@ Settings で既にやっている方式を全画面に広げる。
 - `NativeMainActivity` + NavHost、全ルートのスタブ（Library, TitleDetail, Chart, Settings, Stream, GameMap, GameMapDetail, InputMapping, CustomGamepad, CoverScreen）
 - `core/ui`: `palette.ts` → `Palette.kt`、テーマ、TV フォーカスヘルパー、ボタン・設定行の基本部品（Settings の `SettingsRows.kt` を昇格）
 - `core/data`: MMKV ラッパ（`com.tencent:mmkv`、既存 JNI の置き換え）、OkHttp シングルトン、kotlinx.serialization、`AppContainer`
-- 機能別の空 `strings_<feature>.xml` と、`generate-android-strings.js` で既存 9 言語を変換
+- 機能別の空 `strings_<feature>.xml`。`scripts/generate-android-strings.js` は今 Settings のキーを en/ja だけ出力するので、全キー・対象言語（§5-7）を機能別ファイルへ出力するよう拡張して既存の文言を変換する
 - `docs/kotlin-migration-ownership.md`: パッケージごとの所有ストリーム表
 - 所有ファイル: `android/build.gradle`, `android/app/build.gradle`, `settings.gradle`, `AndroidManifest.xml`, `app/`, `core/`
 
@@ -200,7 +200,7 @@ APK 合計 **111.0 MB**（計測）。
 |---|---|---|---|
 | ABI 別 APK（`splits.abi`）＋アップデータが端末の ABI を選ぶ | 111 → 39.7 MB | 計測 | S11（RN のままでも可） |
 | R8 有効化（`minifyEnabled true`, `shrinkResources true`, フルモード） | dex 9.3 → 4〜5 MB（RN 残存時） | 推定 | S11 |
-| `androidResources.localeFilters` を 9 言語に | arsc 1.0 → 約 0.3 MB | 推定 | S11 |
+| `androidResources.localeFilters` を対応言語だけに（§5-7） | arsc 1.0 → 約 0.3 MB | 推定 | S11 |
 | vector-icons フォント削除 | −2.0 MB | 計測 | cutover（アイコン置換後） |
 | RN / Hermes / Fresco / JS バンドル削除 | −13.0 MB（.so）−1.5 MB（バンドル） | 計測 | cutover |
 | RN・Guava・Gson・SVG・Flipper 撤去後の R8 | dex → 2.5〜3.5 MB | 推定 | cutover |
@@ -234,6 +234,7 @@ APK 合計 **111.0 MB**（計測）。
 4. **残りの Java も Kotlin にするか**（フェーズ 3）。機能・サイズには影響しない
 5. **捨てる機能があるか**: 候補は旧 JS 版 WebRTC 経路（既定では未使用、捨てる前提で計画済み）、カバーディスプレイ（PoC と書かれている）、`tools/` 内の WebView APK
 6. **UI**: Compose を前提にしている（Settings で実績あり）。Views にする理由は特に見当たらない
+7. **対応言語**: JS 版は 9 言語（en/ja/zh/zht/de/pt/es/ko/hi）。今の Compose Settings は指示どおり en/ja だけ。Kotlin 版を 9 言語にするか en/ja に絞るか。絞ると文言変換の作業と arsc が少し減る
 
 ---
 
