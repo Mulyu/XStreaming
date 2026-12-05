@@ -11,4 +11,21 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!-- Native Settings: Tokyo Night ground (no white flash before Compose draws)
+         and a short fade instead of the default slide, matching the JS
+         tab bar's instant content swap (see HubTabBar.tsx). -->
+    <style name="SettingsWindowAnimation">
+        <item name="android:activityOpenEnterAnimation">@anim/settings_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/settings_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/settings_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/settings_fade_out</item>
+    </style>
+
+    <style name="SettingsActivityTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/settings_bg</item>
+        <item name="android:statusBarColor">@color/settings_bg</item>
+        <item name="android:navigationBarColor">@color/settings_bg</item>
+        <item name="android:windowAnimationStyle">@style/SettingsWindowAnimation</item>
+    </style>
+
 </resources>

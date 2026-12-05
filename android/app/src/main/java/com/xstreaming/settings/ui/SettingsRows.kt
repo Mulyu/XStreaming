@@ -1,7 +1,6 @@
 package com.xstreaming.settings.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,46 +39,14 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 
 // Mirrors shared/config/palette.ts's accent/onAccent and provider.xbox/gfn
-// exactly -- fixed brand/service-identity colors, independent of this
-// screen's own Material theme (SettingsTheme.kt uses this app's existing
-// native color scheme, not the JS Tokyo Night palette, for everything
-// else). Every row below defaults to the same literal value every
-// "default" (non-provider) row in SettingRows.tsx resolves to
-// (accent = palette.accent); XboxLane/GfnLane/LaneTab in SettingsScreen.kt
-// pass [XboxAccent]/[GfnAccent] explicitly for the exact same rows
-// SettingsView.tsx itself colors that way -- not every row in those
-// lanes, matching that file's own (asymmetric) accent usage.
+// exactly. SettingsTheme.kt is always dark (like the JS app), so these are
+// read directly as row text as well as pill fills. Rows default to the
+// plain accent; XboxLane/GfnLane/LaneTab pass XboxAccent/GfnAccent
+// explicitly for the same rows SettingsView.tsx colored that way.
 val SettingsAccent = Color(0xFF7AA2F7)
 val SettingsOnAccent = Color(0xFF12172B)
 val XboxAccent = Color(0xFF3FBF3F)
 val GfnAccent = Color(0xFF76B900)
-
-// [SettingsAccent]/[XboxAccent]/[GfnAccent] above were only ever tuned
-// against the JS app's own ALWAYS-dark Tokyo Night surface -- this
-// screen's own SettingsTheme.kt, unlike that app, also supports a light
-// system theme, where reading one of these colors directly as row text
-// (the current-value text, an active option's label+checkmark, a
-// SliderRow draft value -- all sit directly on this screen's own
-// surface, which DOES change with the theme) drops to roughly a 2.5:1
-// contrast ratio against a light background, well under legible. Darkens
-// toward black on light mode only -- same hue (still reads as "this is
-// Xbox/GFN/the app's own accent"), not swapped for an unrelated color.
-// Not used by LaneTab's own pill below: that pairs each of these with
-// [SettingsOnAccent] as a FILLED surface's text, a pairing chosen
-// together and self-consistent regardless of system theme, so it stays
-// on the fixed literals above.
-@Composable
-private fun legibleAccent(vivid: Color): Color =
-    if (isSystemInDarkTheme()) vivid else lerp(vivid, Color.Black, 0.45f)
-
-@Composable
-fun settingsRowAccent(): Color = legibleAccent(SettingsAccent)
-
-@Composable
-fun xboxRowAccent(): Color = legibleAccent(XboxAccent)
-
-@Composable
-fun gfnRowAccent(): Color = legibleAccent(GfnAccent)
 
 /** One labeled value this settings row can be set to. */
 data class SettingOption<T>(val value: T, val label: String)
@@ -134,7 +100,7 @@ private fun ValueRow(title: String, valueText: String, accent: Color, onClick: (
                 )
             }
         }
-        Divider()
+        Divider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -243,7 +209,7 @@ fun <T> ChoiceRow(
     options: List<SettingOption<T>>,
     value: T,
     onChange: (T) -> Unit,
-    accent: Color = settingsRowAccent(),
+    accent: Color = SettingsAccent,
 ) {
     var open by remember { mutableStateOf(false) }
     val currentLabel = options.firstOrNull { it.value == value }?.label ?: value.toString()
@@ -273,7 +239,7 @@ fun SwitchRow(
     description: String?,
     value: Boolean,
     onChange: (Boolean) -> Unit,
-    accent: Color = settingsRowAccent(),
+    accent: Color = SettingsAccent,
 ) {
     ChoiceRow(
         title = title,
@@ -307,7 +273,7 @@ fun SliderRow(
     value: Float,
     onChange: (Float) -> Unit,
     formatValue: (Float) -> String,
-    accent: Color = settingsRowAccent(),
+    accent: Color = SettingsAccent,
 ) {
     var open by remember { mutableStateOf(false) }
     var draft by remember(value) { mutableStateOf(value) }
@@ -393,7 +359,7 @@ fun SliderRow(
  * not ported here.
  */
 @Composable
-fun InfoRow(title: String, value: String, accent: Color = settingsRowAccent()) {
+fun InfoRow(title: String, value: String, accent: Color = SettingsAccent) {
     ValueRow(title = title, valueText = value, accent = accent, onClick = null)
 }
 
@@ -433,7 +399,7 @@ fun ActionRow(title: String, description: String? = null, onClick: () -> Unit) {
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        Divider()
+        Divider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

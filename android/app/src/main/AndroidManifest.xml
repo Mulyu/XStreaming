@@ -107,19 +107,15 @@
         </intent-filter>
       </activity>
 
-      <!-- No explicit android:theme: inherits the application's own
-           Theme.AppCompat.NoActionBar, which Compose runs over fine. This
-           avoids pulling in react-native-edge-to-edge's AppTheme (styles.xml),
-           whose window-inset behavior is tuned for the RN-hosted MainActivity,
-           not this plain native screen. -->
-      <!-- singleTop: now the only way into Settings (the Settings tab's own
-           tabPress handler launches this directly, every tap), a rapid
-           double-tap would otherwise stack two instances. This keeps a
-           second launch from creating a new one while this Activity is
-           already on top (its redundant Intent lands on the no-op default
-           onNewIntent(), since there's no new data to act on either way). -->
+      <!-- Own theme (not react-native-edge-to-edge's AppTheme, whose
+           window-inset behavior is tuned for the RN-hosted MainActivity):
+           plain AppCompat NoActionBar plus the Tokyo Night window ground and
+           fade transition. singleTop: the Settings tab's tabPress launches
+           this on every tap, so a rapid double-tap must not stack two
+           instances (the redundant Intent hits the no-op onNewIntent()). -->
       <activity
         android:name=".settings.SettingsActivity"
+        android:theme="@style/SettingsActivityTheme"
         android:label="@string/app_name"
         android:launchMode="singleTop"
         android:exported="false" />
