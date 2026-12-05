@@ -216,7 +216,14 @@ internal class DefaultAuthRepository(
         val cached = storage.loadProfile()
         val now = clock()
         if (cached != null && now - cached.ts < PROFILE_TTL_MS) return
-        val profile = api.fetchProfile(webToken) ?: return
+        val fetched = api.fetchProfile(webToken) ?: return
+        // membership.ts treats a missing tier as "no update": keep the last
+        // known one rather than letting a lapsed (Silver) account read as active.
+        val profile = if (fetched.accountTier == null) {
+            fetched.copy(accountTier = cached?.profile?.accountTier)
+        } else {
+            fetched
+        }
         storage.saveProfile(profile, now)
     }
 
