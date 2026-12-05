@@ -68,7 +68,6 @@ def enableProguardInReleaseBuilds = false
  * this variant is about 6MiB larger per architecture than default.
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
-def webkit_version = rootProject.ext.has('webkitVersion') ? rootProject.ext.get('webkitVersion') : project.properties['ReactNativeWebView_webkitVersion']
 def xstreamingTargetAbis = (project.findProperty("reactNativeArchitectures") ?: "armeabi-v7a,arm64-v8a")
         .split(",")
         .collect { it.trim() }
@@ -155,7 +154,14 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("com.google.guava:guava:30.1-android")
 
-    implementation "androidx.webkit:webkit:$webkit_version"
+    // Used directly by the native (no RN bridge) Settings screen's own
+    // WebView-based XAL sign-in (XboxSignInDialog.kt). This version used to
+    // be borrowed from react-native-webview's own exposed Gradle property
+    // (ReactNativeWebView_webkitVersion); now that package is gone (its own
+    // JS WebView component is unused -- the native Settings screen uses
+    // Android's WebView directly), so pin the exact same version explicitly
+    // instead of leaving this dependency on a property nothing sets anymore.
+    implementation "androidx.webkit:webkit:1.4.0"
 
     implementation project(':react-native-splash-screen')
 
@@ -187,13 +193,15 @@ dependencies {
     implementation "androidx.activity:activity-compose:1.7.2"
     debugImplementation "androidx.compose.ui:ui-tooling"
 
-    // react-native-restart's own RNRestart.restart() (the JS Settings
-    // screen's equivalent "apply the low-latency-decoder setting" path)
-    // already pulls this in as an `implementation` dependency of its own
-    // module, which Gradle does not expose to :app by default -- declared
-    // explicitly here, same version, so the Compose Settings screen's own
-    // restart (see settings/ui/SettingsRestart.kt) can call the identical
-    // ProcessPhoenix.triggerRebirth() without going through the RN bridge.
+    // The now-deleted JS Settings screen's "apply the low-latency-decoder
+    // setting" restart used to go through react-native-restart's own
+    // RNRestart.restart(), whose Android module pulled this in as an
+    // `implementation` dependency of its own (Gradle does not expose that
+    // to :app by default). react-native-restart itself is gone now that
+    // Settings is fully native, so this declares the same version directly:
+    // the Compose Settings screen's own restart (see
+    // settings/ui/SettingsRestart.kt) calls ProcessPhoenix.triggerRebirth()
+    // without any RN bridge involved.
     implementation "com.jakewharton:process-phoenix:2.1.2"
 }
 

@@ -46,9 +46,7 @@ import customDarkTheme from './shared/config/theme';
 import SplashScreen from 'react-native-splash-screen';
 import {useXboxAuthBootstrap} from './features/xbox-auth';
 
-import LoginScreen from './pages/login';
 import NativeStreamScreen from './pages/native-stream';
-import SettingsScreen from './pages/settings';
 import LibraryScreen from './pages/library';
 import LibraryTitleDetailScreen from './pages/library-title-detail';
 import ChartScreen from './pages/chart';
@@ -149,9 +147,16 @@ const withTabScreen = (ScreenComponent: any) => {
 
 const LibraryTabScreen = withTabScreen(LibraryScreen);
 const ChartTabScreen = withTabScreen(ChartScreen);
-const SettingsTabScreen = withTabScreen(SettingsScreen);
 
-const LoginBackgroundScreen = withPageBackground(LoginScreen);
+// The Settings tab's own tabPress listener always intercepts and launches
+// the native (Jetpack Compose) Settings Activity directly (see MainTabs()
+// below) -- this tab's own screen content never actually renders. It still
+// needs *some* component for React Navigation's types, so this is a plain
+// empty placeholder rather than a real screen.
+const SettingsPlaceholderScreen = () => (
+  <View style={styles.backgroundScreen} />
+);
+
 const LibraryTitleDetailBackgroundScreen = withPageBackground(
   LibraryTitleDetailScreen,
 );
@@ -168,6 +173,7 @@ const InputMappingBackgroundScreen = withPageBackground(InputMappingScreen);
 // Cloud/Gfn tabs' rating/popularity sorting -- those two screens were
 // removed once Library carried the same functionality.
 function MainTabs() {
+  const {t} = useTranslation();
   return (
     <MainTab.Navigator
       screenOptions={{headerShown: false}}
@@ -176,27 +182,22 @@ function MainTabs() {
       <MainTab.Screen name="Chart" component={ChartTabScreen} />
       <MainTab.Screen
         name="Settings"
-        component={SettingsTabScreen}
+        component={SettingsPlaceholderScreen}
         listeners={{
-          // The native (Jetpack Compose) Settings screen now fully replaces
-          // this JS one (every row it had has a native equivalent, GFN/Xbox
-          // sign-in included -- see SettingsScreen.kt and this task's own
-          // notes). Intercepting tabPress and launching the native Activity
-          // directly, instead of ever letting this tab actually become
-          // active, means this screen (and the WebView XAL login flow only
-          // it triggered) never renders at all. Kept registered rather than
-          // deleted yet -- removing the now-dead pages/settings, pages/login
-          // files is a separate, later cleanup once this cutover itself is
-          // confirmed working. If the native module is ever missing (a
-          // broken build/variant), this intentionally does NOT
-          // preventDefault(): falling through to the normal tab navigation
-          // (rendering this JS screen) beats a silent dead end with no way
-          // into Settings at all.
+          // The native (Jetpack Compose) Settings screen fully replaces the
+          // JS one that used to live here (every row it had, GFN/Xbox
+          // sign-in included, has a native equivalent -- see
+          // SettingsScreen.kt). Always intercept tabPress and launch the
+          // native Activity directly; this tab's own screen content never
+          // renders. If the native module is ever missing (a broken
+          // build/variant), there is no JS Settings screen left to fall
+          // back to, so surface that instead of a silent dead end.
           tabPress: (e: any) => {
+            e.preventDefault();
             if (!NativeModules.SettingsLauncherModule?.openNativeSettings) {
+              Alert.alert(t('Warning'), t('SettingsUnavailable'));
               return;
             }
-            e.preventDefault();
             NativeModules.SettingsLauncherModule.openNativeSettings();
           },
         }}
@@ -517,11 +518,6 @@ function App() {
                   name="Main"
                   component={MainTabs}
                   options={{headerShown: false}}
-                />
-                <RootStack.Screen
-                  name="Login"
-                  component={LoginBackgroundScreen}
-                  options={{title: t('Login')}}
                 />
                 <RootStack.Screen
                   name="NativeStream"
