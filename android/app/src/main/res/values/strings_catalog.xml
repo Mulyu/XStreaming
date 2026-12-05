@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S2 (catalog). -->
+<resources>
+    <string name="catalog_load_failed">Couldn\'t load the game catalog. Check your connection and try again.</string>
+</resources>
