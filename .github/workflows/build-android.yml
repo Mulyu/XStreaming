@@ -131,9 +131,10 @@ jobs:
       # android/app/size.gradle splits the build into one APK per ABI plus a
       # universal one. Write each APK's size, broken down by what takes the
       # space, to the run's summary page so every PR shows its effect on size.
+      # Also printed to the log, which stays readable through the API.
       - name: Report APK size
         run: |
-          python3 - android/app/build/outputs/apk/prod/release >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          python3 - android/app/build/outputs/apk/prod/release <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import os, sys, zipfile
 
           def mb(n):
