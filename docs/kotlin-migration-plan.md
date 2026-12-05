@@ -122,12 +122,11 @@ Settings で既にやっている方式を全画面に広げる。
 
 ### フェーズ 0（直列・1 セッション）
 
-**S0. skeleton** — 他の全ストリームの前提
-- ツールチェーン更新: AGP 8.x、Kotlin 2.x（Compose Compiler プラグイン）、Gradle 8.x、JDK 17、`gradle/libs.versions.toml`
-- 依存のミラーを `google()` / `mavenCentral()` 優先に戻す（今は Aliyun 優先）
+**S0. skeleton** — 他の全ストリームの前提（実装済み。担当表と契約は [kotlin-migration-ownership.md](./kotlin-migration-ownership.md)）
+- ツールチェーンは据え置き（Kotlin 1.8.10 / AGP 8.0 / Compose BOM 2023.03）。RN 0.72 がこの組み合わせを固定しているので、更新は cutover（S12）で行う
 - `NativeMainActivity` + NavHost、全ルートのスタブ（Library, TitleDetail, Chart, Settings, Stream, GameMap, GameMapDetail, InputMapping, CustomGamepad, CoverScreen）
 - `core/ui`: `palette.ts` → `Palette.kt`、テーマ、TV フォーカスヘルパー、ボタン・設定行の基本部品（Settings の `SettingsRows.kt` を昇格）
-- `core/data`: MMKV ラッパ（`com.tencent:mmkv`、既存 JNI の置き換え）、OkHttp シングルトン、kotlinx.serialization、`AppContainer`
+- `core/data`: `KeyValueStore`（RN と共存する間は既存の reactnativemmkv.so 経由。2 つ目の MMKV を入れると同じファイルを別々に開いて壊れるため。`com.tencent:mmkv` への切り替えは cutover）、OkHttp シングルトン、`SettingsRepository`、`AppContainer`。JSON は当面 Gson のまま
 - 機能別の空 `strings_<feature>.xml`。`scripts/generate-android-strings.js` は今 Settings のキーを en/ja だけ出力するので、全キー・対象言語（§5-7）を機能別ファイルへ出力するよう拡張して既存の文言を変換する
 - `docs/kotlin-migration-ownership.md`: パッケージごとの所有ストリーム表
 - 所有ファイル: `android/build.gradle`, `android/app/build.gradle`, `settings.gradle`, `AndroidManifest.xml`, `app/`, `core/`
@@ -161,6 +160,8 @@ Settings で既にやっている方式を全画面に広げる。
 ### フェーズ 2（直列・1 セッション）
 
 **S12. cutover**
+- ツールチェーン更新: AGP 8.x、Kotlin 2.x（Compose Compiler プラグイン）、JDK 17、`gradle/libs.versions.toml`。依存のミラーを `google()` / `mavenCentral()` 優先に戻す
+- `KeyValueStore` を `com.tencent:mmkv`（同じルートディレクトリと instance id）に切り替え、Gson を kotlinx.serialization に置換
 - prod のランチャーを `NativeMainActivity` に切り替え
 - 既存ユーザーのデータ引き継ぎ確認（MMKV の全キー: `user.settings`, `gfn.tokens`, Xbox トークン、お気に入り、ゲームパッド配置）
 - RN の一括削除: `src/`, `index.js`, `package.json`, `yarn.lock`, `.yarn*`, `babel/metro/jest/eslint/prettier/tsconfig`, `patches/`, `__mocks__`, `__tests__`, `Gemfile`, 全 `*Package.java` / `*Module.java` ブリッジ、`com.facebook.react` プラグインと依存、`settings.gradle` の node_modules 参照
@@ -227,6 +228,8 @@ APK 合計 **111.0 MB**（計測）。
 ---
 
 ## 5. ユーザーが決めること
+
+2026-12-06 時点の進め方（ユーザーから「互換性を壊すなどリスクが高い変更以外は任せる」と回答あり）: 1 は据え置き、2 は非圧縮のまま（S11 で再検討）、3 は GitHub Release のまま、4 は後回し、5 は旧 JS WebRTC 経路のみ捨てる、6 は Compose、7 は 9 言語とも維持（機能を減らさない）。
 
 1. **最小 Android バージョン**: 今は API 26（Android 8.0）。据え置きを推奨（古い TV ボックス対応）。サイズにはほぼ影響しない
 2. **`.so` を圧縮するか**: ダウンロードは約 6 MB 小さくなるが、インストール後の容量は増え、初回起動がわずかに遅くなる

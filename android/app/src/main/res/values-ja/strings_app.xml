@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_tab_library">ライブラリ</string>
+    <string name="app_tab_chart">ストア</string>
+    <string name="app_tab_settings">設定</string>
+    <string name="app_not_migrated">この画面はまだ Kotlin に移行していません。</string>
+    <string name="app_back">戻る</string>
+    <string name="app_native_launcher_label">AnyStreaming (Kotlin)</string>
+</resources>

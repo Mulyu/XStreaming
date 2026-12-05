@@ -1,0 +1,59 @@
+package com.xstreaming.catalog
+
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Contract owned by S2 (catalog). S3 (library) and S4 (chart) depend only on
+ * this file and can start against a fake implementation.
+ *
+ * Mirrors src/entities/catalog-title/model/unifiedCatalog.ts's CatalogTitle:
+ * xCloud's title list and GFN's game list merged by normalized name.
+ * S2 may add fields with default values; renaming or removing one needs every
+ * caller updated in the same PR.
+ */
+data class CatalogTitle(
+    /** Normalized title: identity for grouping and per-game preferences. */
+    val key: String,
+    val title: String,
+    val imageUrl: String? = null,
+    val genres: List<String> = emptyList(),
+    val xcloud: XcloudEntry? = null,
+    val gfn: GfnEntry? = null,
+)
+
+data class XcloudEntry(
+    val productId: String,
+    /** The id xCloud's session API starts a stream with; null if not streamable. */
+    val streamingId: String?,
+    val hasEntitlement: Boolean,
+    /** Playable without Game Pass, with ads (xCloud program "FERDINAND"). */
+    val playableWithAds: Boolean = false,
+)
+
+data class GfnEntry(
+    /** One per linked store (Steam, Epic, Xbox, ...), each launchable on its own. */
+    val variants: List<GfnVariant>,
+)
+
+data class GfnVariant(
+    val appId: String,
+    val store: String,
+    val title: String,
+    val owned: Boolean = false,
+)
+
+sealed class CatalogState {
+    object Loading : CatalogState()
+    data class Ready(val titles: List<CatalogTitle>, val refreshing: Boolean = false) : CatalogState()
+    data class Failed(val message: String, val stale: List<CatalogTitle> = emptyList()) : CatalogState()
+}
+
+interface CatalogRepository {
+    val state: StateFlow<CatalogState>
+
+    /** Reload from the services; serves the cache first unless [force]. */
+    suspend fun refresh(force: Boolean = false)
+
+    /** A title from the current state by [CatalogTitle.key], for detail screens. */
+    fun find(key: String): CatalogTitle?
+}
