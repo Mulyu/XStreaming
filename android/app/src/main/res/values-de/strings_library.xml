@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S3 (library). See values/strings_library.xml. -->
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_store">Store</string>
+    <string name="library_cancel">Abbrechen</string>
+    <string name="library_close">Schließen</string>
+    <string name="library_search">Suchen</string>
+    <string name="library_refresh">Aktualisieren</string>
+    <string name="library_loading">Loading…</string>
+    <string name="library_no_results">No games match your search/filters</string>
+    <string name="library_wishlist_empty">Your wishlist is empty. Turn off Wishlist to browse the whole store.</string>
+    <string name="library_filter_xcloud">Xbox Cloud</string>
+    <string name="library_filter_gfn">GeForce NOW</string>
+    <string name="library_filter_favorite">Favorite</string>
+    <string name="library_filter_wishlist">Wishlist</string>
+    <string name="library_sort_recent">Recently played</string>
+    <string name="library_sort_name">Name</string>
+    <string name="library_favorite_add">Add to favorites</string>
+    <string name="library_favorite_remove">Remove from favorites</string>
+    <string name="library_wishlist_add">Add to wishlist</string>
+    <string name="library_wishlist_remove">Remove from wishlist</string>
+    <string name="library_wishlist_acquired">Now owned, removed from your wishlist: %1$s</string>
+    <string name="library_tv_hint_ok">OK</string>
+    <string name="library_tv_hint_ok_hold">Hold OK</string>
+    <string name="library_tv_hint_launch">Launch</string>
+    <string name="library_tv_hint_detail">Open details</string>
+    <string name="library_play_on">Play on</string>
+    <string name="library_remembered_choice">Remembered — tap to change</string>
+    <string name="library_included_game_pass">Included with Game Pass</string>
+    <string name="library_view_details">View details</string>
+    <string name="library_store_count">%1$d linked stores — choose one</string>
+    <string name="library_gfn_owned">Owned</string>
+    <string name="library_store_prices">Store prices</string>
+    <string name="library_not_streamable">Not available to stream. You can buy it from these stores.</string>
+    <string name="library_developer">Entwickler</string>
+    <string name="library_publisher">Herausgeber</string>
+    <string name="library_description">Beschreibung</string>
+    <string name="library_expand">Show more</string>
+    <string name="library_collapse">Show less</string>
+    <string name="library_add_shortcut">Add to home screen</string>
+    <string name="library_shortcut_requested">Shortcut add request sent</string>
+    <string name="library_shortcut_unavailable">The current device or launcher does not support adding this shortcut.</string>
+    <string name="library_shortcut_failed">Failed to add shortcut</string>
+    <string name="library_store_link_failed">Could not open the store page.</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S3 (library). See values/strings_library.xml. -->
+<resources>
+    <string name="library_title">ライブラリ</string>
+    <string name="library_store">ストア</string>
+    <string name="library_cancel">キャンセル</string>
+    <string name="library_close">閉じる</string>
+    <string name="library_search">検索</string>
+    <string name="library_refresh">更新</string>
+    <string name="library_loading">読み込み中…</string>
+    <string name="library_no_results">検索・フィルタ条件に一致するゲームがありません</string>
+    <string name="library_wishlist_empty">ウィッシュリストにタイトルがありません。「ウィッシュ」を外すとストア全体を表示します</string>
+    <string name="library_filter_xcloud">Xbox Cloud</string>
+    <string name="library_filter_gfn">GeForce NOW</string>
+    <string name="library_filter_favorite">お気に入り</string>
+    <string name="library_filter_wishlist">ウィッシュ</string>
+    <string name="library_sort_recent">最近プレイした順</string>
+    <string name="library_sort_name">名前順</string>
+    <string name="library_favorite_add">お気に入りに追加</string>
+    <string name="library_favorite_remove">お気に入りから外す</string>
+    <string name="library_wishlist_add">ウィッシュリストに追加</string>
+    <string name="library_wishlist_remove">ウィッシュリストから外す</string>
+    <string name="library_wishlist_acquired">入手済みになりました（ウィッシュリストから外しました）：%1$s</string>
+    <string name="library_tv_hint_ok">決定</string>
+    <string name="library_tv_hint_ok_hold">決定長押し</string>
+    <string name="library_tv_hint_launch">起動</string>
+    <string name="library_tv_hint_detail">詳細を開く</string>
+    <string name="library_play_on">プレイ先</string>
+    <string name="library_remembered_choice">記憶済み・タップして変更</string>
+    <string name="library_included_game_pass">Game Passに含まれています</string>
+    <string name="library_view_details">詳細を見る</string>
+    <string name="library_store_count">%1$d件のストアが連携済み・選択してください</string>
+    <string name="library_gfn_owned">所有</string>
+    <string name="library_store_prices">ストアの価格</string>
+    <string name="library_not_streamable">ストリーミングでは遊べません。次のストアで購入できます。</string>
+    <string name="library_developer">開発</string>
+    <string name="library_publisher">発行</string>
+    <string name="library_description">説明</string>
+    <string name="library_expand">開く</string>
+    <string name="library_collapse">閉じる</string>
+    <string name="library_add_shortcut">ホーム画面に追加</string>
+    <string name="library_shortcut_requested">ショートカットの追加をリクエストしました</string>
+    <string name="library_shortcut_unavailable">この端末またはランチャーはショートカットの追加に対応していません。</string>
+    <string name="library_shortcut_failed">ショートカットの追加に失敗しました</string>
+    <string name="library_store_link_failed">ストアページを開けませんでした。</string>
+</resources>
