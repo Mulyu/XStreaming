@@ -8,7 +8,7 @@ import com.xstreaming.core.data.KeyValueStore
 
 /**
  * The per-title data the Library keeps in MMKV, read and written with the
- * RN app's keys and JSON shapes (src/entities/catalog-title/model/*.ts) so
+ * RN app's keys and JSON shapes (src/entities/catalog-title/model) so
  * both apps see the same favorites, wishlist, play history and remembered
  * provider while they coexist, and nothing is lost at cutover:
  *

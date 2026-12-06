@@ -2,6 +2,7 @@ package com.xstreaming.library
 
 import com.xstreaming.catalog.CatalogTitle
 import com.xstreaming.catalog.isOwned
+import java.text.Collator
 
 /**
  * The Library screen's two halves (RN HubTabBar's Library and Store tabs,
@@ -96,7 +97,11 @@ object LibraryList {
         }
 
         return when (filters.sort) {
-            SortMode.NAME -> list
+            // The catalog comes name-sorted already; wishlist stubs are appended, so sort again.
+            SortMode.NAME -> {
+                val collator = Collator.getInstance()
+                list.sortedWith { a, b -> collator.compare(a.title.title, b.title.title) }
+            }
             // A title never launched from this device sorts last; sortedBy is stable.
             SortMode.RECENT -> list.sortedByDescending { playHistory[it.key] ?: 0L }
         }
