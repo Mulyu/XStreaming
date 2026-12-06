@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S9 (gamepad-editor). See values/strings_gamepad.xml. -->
+<resources>
+    <string name="gamepad_title_game_map">गेम मैपिंग</string>
+    <string name="gamepad_title_virtual_gamepad">वर्चुअल पैड</string>
+    <string name="gamepad_action_type">क्रिया प्रकार</string>
+    <string name="gamepad_add_action">क्रिया जोड़ें</string>
+    <string name="gamepad_back">पीछे</string>
+    <string name="gamepad_button_macro">बटन मैक्रो</string>
+    <string name="gamepad_buttons">बटन समूह</string>
+    <string name="gamepad_cancel">रद्द करें</string>
+    <string name="gamepad_close">बंद करें</string>
+    <string name="gamepad_confirm">पुष्टि करें</string>
+    <string name="gamepad_default_profile">डिफ़ॉल्ट</string>
+    <string name="gamepad_delete">हटाएं</string>
+    <string name="gamepad_disable">अक्षम करें</string>
+    <string name="gamepad_enable">सक्षम करें</string>
+    <string name="gamepad_edit_action">क्रिया बदलें</string>
+    <string name="gamepad_fixed">फिक्स्ड</string>
+    <string name="gamepad_free">फ्री</string>
+    <string name="gamepad_hide">छिपाएं</string>
+    <string name="gamepad_hold_duration">होल्ड समय</string>
+    <string name="gamepad_hold">होल्ड</string>
+    <string name="gamepad_left_stick">बायां स्टिक</string>
+    <string name="gamepad_right_stick">दायां स्टिक</string>
+    <string name="gamepad_loop_interval">लूप अंतराल</string>
+    <string name="gamepad_loop_macro">लूप मैक्रो</string>
+    <string name="gamepad_macro_sequence">मैक्रो क्रिया अनुक्रम</string>
+    <string name="gamepad_move_duration">मूव समय</string>
+    <string name="gamepad_move">मूव</string>
+    <string name="gamepad_no_action_steps">कोई क्रिया नहीं है, + दबाएं।</string>
+    <string name="gamepad_off">बंद</string>
+    <string name="gamepad_reset">रीसेट</string>
+    <string name="gamepad_save_mapping">मैपिंग सहेजें</string>
+    <string name="gamepad_save">सहेजें</string>
+    <string name="gamepad_show">दिखाएं</string>
+    <string name="gamepad_show_title">शीर्षक दिखाएं</string>
+    <string name="gamepad_size">आकार</string>
+    <string name="gamepad_stick_macro">स्टिक मैक्रो</string>
+    <string name="gamepad_stick">स्टिक</string>
+    <string name="gamepad_wait_after">क्रिया के बाद प्रतीक्षा</string>
+    <string name="gamepad_wait">प्रतीक्षा</string>
+    <string name="gamepad_warning">चेतावनी</string>
+    <string name="gamepad_joystick_title">वर्चुअल जॉयस्टिक लेआउट</string>
+    <string name="gamepad_grid">ग्रिड</string>
+    <string name="gamepad_gyro_aim">जाइरो निशाना</string>
+    <string name="gamepad_cover">कवर स्क्रीन</string>
+</resources>

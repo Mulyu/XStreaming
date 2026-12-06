@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S9 (gamepad-editor). See values/strings_gamepad.xml. -->
+<resources>
+    <string name="gamepad_title_game_map">게임 매핑</string>
+    <string name="gamepad_title_virtual_gamepad">가상 패드</string>
+    <string name="gamepad_action_type">동작 유형</string>
+    <string name="gamepad_add_action">동작 추가</string>
+    <string name="gamepad_back">뒤로</string>
+    <string name="gamepad_button_macro">버튼 매크로</string>
+    <string name="gamepad_buttons">버튼 그룹</string>
+    <string name="gamepad_cancel">취소</string>
+    <string name="gamepad_close">닫기</string>
+    <string name="gamepad_confirm">확인</string>
+    <string name="gamepad_default_profile">기본값</string>
+    <string name="gamepad_delete">삭제</string>
+    <string name="gamepad_disable">비활성화</string>
+    <string name="gamepad_enable">활성화</string>
+    <string name="gamepad_edit_action">동작 편집</string>
+    <string name="gamepad_fixed">고정</string>
+    <string name="gamepad_free">자유</string>
+    <string name="gamepad_hide">숨기기</string>
+    <string name="gamepad_hold_duration">유지 시간</string>
+    <string name="gamepad_hold">홀드</string>
+    <string name="gamepad_left_stick">왼쪽 스틱</string>
+    <string name="gamepad_right_stick">오른쪽 스틱</string>
+    <string name="gamepad_loop_interval">반복 간격</string>
+    <string name="gamepad_loop_macro">매크로 반복</string>
+    <string name="gamepad_macro_sequence">매크로 시퀀스</string>
+    <string name="gamepad_move_duration">이동 시간</string>
+    <string name="gamepad_move">이동</string>
+    <string name="gamepad_no_action_steps">단계 없음, + 추가</string>
+    <string name="gamepad_off">꺼짐</string>
+    <string name="gamepad_reset">초기화</string>
+    <string name="gamepad_save_mapping">매핑 저장</string>
+    <string name="gamepad_save">저장</string>
+    <string name="gamepad_show">표시</string>
+    <string name="gamepad_show_title">제목 표시</string>
+    <string name="gamepad_size">크기</string>
+    <string name="gamepad_stick_macro">스틱 매크로</string>
+    <string name="gamepad_stick">스틱</string>
+    <string name="gamepad_wait_after">동작 후 대기</string>
+    <string name="gamepad_wait">대기</string>
+    <string name="gamepad_warning">경고</string>
+    <string name="gamepad_joystick_title">가상 조이스틱 레이아웃</string>
+    <string name="gamepad_grid">격자</string>
+    <string name="gamepad_gyro_aim">자이로 조준</string>
+    <string name="gamepad_cover">커버 화면</string>
+</resources>
