@@ -283,7 +283,7 @@ private class ControllerRailActions(
     private val toggleMic: (Boolean) -> Unit,
 ) : RailActions {
     override fun close() = controller.closeRail()
-    override fun setInputMode(mode: StreamInputMode) = controller.setInputMode(mode)
+    override fun setInputMode(mode: StreamInputMode) = controller.switchInputMode(mode)
     override fun editVirtualGamepad() = controller.openPadEditor()
     override fun setMouseSensitivity(value: Float) = controller.setMouseSensitivity(value)
     override fun setVibration(enabled: Boolean) = controller.setVibration(enabled)

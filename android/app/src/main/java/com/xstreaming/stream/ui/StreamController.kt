@@ -444,7 +444,7 @@ internal class StreamController(
 
     // ---- virtual gamepad ----
 
-    fun setInputMode(mode: StreamInputMode) {
+    fun switchInputMode(mode: StreamInputMode) {
         if (mode == inputMode) return
         if (inputMode == StreamInputMode.GAMEPAD) pad.reset()
         inputMode = mode
