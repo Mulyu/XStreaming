@@ -94,6 +94,45 @@ data class WishlistEntry(
 
 /** Pure wishlist rules, ported from wishlistLogic.ts and unifiedCatalog.ts. */
 object WishlistLogic {
+    /**
+     * wishlistPrices.ts's refreshWishlistSnapshots, minus the fetch: each
+     * entry's price from the service it was wishlisted with, keeping the
+     * deepest discount (the first that answered when none is discounted).
+     */
+    fun snapshotsFrom(
+        entries: List<WishlistEntry>,
+        xboxPrices: Map<String, com.xstreaming.chart.PriceInfo>,
+        steamPrices: Map<String, com.xstreaming.catalog.SteamPriceInfo>,
+    ): Map<String, WishlistSnapshot> {
+        val store = com.xstreaming.chart.StorePrice
+        val result = LinkedHashMap<String, WishlistSnapshot>()
+        for (entry in entries) {
+            val candidates = ArrayList<WishlistSnapshot>(2)
+            entry.refs?.xbox?.takeIf { it.isNotEmpty() }?.let { store.lookup(xboxPrices, it) }?.let { info ->
+                val sale = store.isSaleForDisplay(info)
+                candidates += WishlistSnapshot(
+                    price = store.formatPrice(info.listPrice, info.currencyCode),
+                    originalPrice = if (sale) store.formatPrice(info.msrp, info.currencyCode) else null,
+                    discountPercent = if (sale) store.discountPercent(info) else 0,
+                )
+            }
+            entry.refs?.steam?.takeIf { it.isNotEmpty() }?.let { steamPrices[it] }?.let { info ->
+                val sale = info.discountPercent > 0
+                candidates += WishlistSnapshot(
+                    price = store.formatPrice(info.final / 100.0, info.currencyCode),
+                    originalPrice = if (sale) store.formatPrice(info.initial / 100.0, info.currencyCode) else null,
+                    discountPercent = if (sale) info.discountPercent else 0,
+                )
+            }
+            var best: WishlistSnapshot? = null
+            for (c in candidates) {
+                if (best == null || (c.discountPercent ?: 0) > (best.discountPercent ?: 0)) best = c
+            }
+            best?.let { result[entry.key] = it }
+        }
+        return result
+    }
+
     fun upsert(list: List<WishlistEntry>, entry: WishlistEntry): List<WishlistEntry> {
         val index = list.indexOfFirst { it.key == entry.key }
         if (index < 0) return list + entry
