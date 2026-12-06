@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S7 (stream-ui). Generated from src/shared/config/languages/ko.ts. -->
+<resources>
+    <string name="stream_cancel">취소</string>
+    <string name="stream_confirm">확인</string>
+    <string name="stream_input_off">꺼짐</string>
+    <string name="stream_input_touch">네이티브 터치</string>
+    <string name="stream_vibration">진동</string>
+    <string name="stream_volume">볼륨</string>
+    <string name="stream_screen_position">게임 화면 위치</string>
+    <string name="stream_position_top">위</string>
+    <string name="stream_position_center">가운데</string>
+    <string name="stream_position_bottom">아래</string>
+    <string name="stream_aspect_ratio">화면 비율</string>
+    <string name="stream_stretch">늘리기</string>
+    <string name="stream_zoom">확장</string>
+    <string name="stream_press_nexus">Nexus 누르기</string>
+    <string name="stream_disconnect">연결 끊기</string>
+    <string name="stream_connecting">연결 중...</string>
+    <string name="stream_connected">연결됨</string>
+    <string name="stream_coop_tips">코옵 모드 진입</string>
+    <string name="stream_warning">경고</string>
+    <string name="stream_reconnect_failed">재연결 실패</string>
+    <string name="stream_nat_failed">NAT 실패. 라우터 설정을 확인하세요.</string>
+    <string name="stream_rtt">RTT</string>
+    <string name="stream_fps">FPS</string>
+    <string name="stream_packet_loss">PL</string>
+    <string name="stream_bitrate">비트레이트</string>
+    <string name="stream_decode_time">DT</string>
+</resources>

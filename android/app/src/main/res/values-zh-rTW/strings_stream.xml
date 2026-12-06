@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S7 (stream-ui). Generated from src/shared/config/languages/zht.ts. -->
+<resources>
+    <string name="stream_cancel">取消</string>
+    <string name="stream_confirm">確定</string>
+    <string name="stream_input_off">關</string>
+    <string name="stream_input_touch">原生觸控(實驗性)</string>
+    <string name="stream_vibration">振動</string>
+    <string name="stream_volume">音量</string>
+    <string name="stream_screen_position">遊戲畫面位置</string>
+    <string name="stream_position_top">靠上</string>
+    <string name="stream_position_center">置中</string>
+    <string name="stream_position_bottom">靠下</string>
+    <string name="stream_aspect_ratio">保持長寬比(16:9)</string>
+    <string name="stream_stretch">拉伸</string>
+    <string name="stream_zoom">縮放</string>
+    <string name="stream_press_nexus">按下西瓜鍵</string>
+    <string name="stream_disconnect">斷開連接</string>
+    <string name="stream_connecting">正在連接...</string>
+    <string name="stream_connected">連接成功</string>
+    <string name="stream_coop_tips">已進入雙人模式</string>
+    <string name="stream_warning">提示</string>
+    <string name="stream_reconnect_failed">網絡發生了變化，重連失敗，請重新連接</string>
+    <string name="stream_nat_failed">NAT失敗，如果你正在嘗試遠端串流，請確認已正確設定路由器並完成連接埠轉發。如果仍無法解決遠端串流，請使用官方 Xbox 應用。</string>
+    <string name="stream_rtt">延遲</string>
+    <string name="stream_fps">幀數</string>
+    <string name="stream_packet_loss">丟包</string>
+    <string name="stream_bitrate">碼率</string>
+    <string name="stream_decode_time">解碼</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S7 (stream-ui). Generated from src/shared/config/languages/pt.ts. -->
+<resources>
+    <string name="stream_cancel">Cancelar</string>
+    <string name="stream_confirm">Confirmar</string>
+    <string name="stream_input_off">Desligado</string>
+    <string name="stream_input_touch">Toque nativo (experimental)</string>
+    <string name="stream_vibration">Vibração</string>
+    <string name="stream_volume">Volume</string>
+    <string name="stream_screen_position">Posição da tela do jogo</string>
+    <string name="stream_position_top">Cima</string>
+    <string name="stream_position_center">Centro</string>
+    <string name="stream_position_bottom">Baixo</string>
+    <string name="stream_aspect_ratio">Manter proporção (16:9)</string>
+    <string name="stream_stretch">Esticar</string>
+    <string name="stream_zoom">Zoom</string>
+    <string name="stream_press_nexus">Pressionar Nexus</string>
+    <string name="stream_disconnect">Desconectar</string>
+    <string name="stream_connecting">Conectando...</string>
+    <string name="stream_connected">Conectado</string>
+    <string name="stream_coop_tips">Entrou no modo co-op</string>
+    <string name="stream_warning">Aviso</string>
+    <string name="stream_reconnect_failed">A rede mudou e a reconexão falhou. Por favor, reconecte.</string>
+    <string name="stream_nat_failed">Falha no NAT. Se estiver tentando streaming remoto, verifique se o roteador está configurado corretamente e o encaminhamento de portas está definido. Se o streaming remoto ainda não funcionar, use o app oficial do Xbox.</string>
+    <string name="stream_rtt">Latência</string>
+    <string name="stream_fps">FPS</string>
+    <string name="stream_packet_loss">Perda de pacotes</string>
+    <string name="stream_bitrate">Bitrate</string>
+    <string name="stream_decode_time">Decodificação</string>
+</resources>

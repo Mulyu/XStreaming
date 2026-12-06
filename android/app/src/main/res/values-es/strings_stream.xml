@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S7 (stream-ui). Generated from src/shared/config/languages/es.ts. -->
+<resources>
+    <string name="stream_cancel">Cancelar</string>
+    <string name="stream_confirm">Confirmar</string>
+    <string name="stream_input_off">Desactivado</string>
+    <string name="stream_input_touch">Toque nativo</string>
+    <string name="stream_vibration">Vibración</string>
+    <string name="stream_volume">Volumen</string>
+    <string name="stream_screen_position">Posición de la pantalla de juego</string>
+    <string name="stream_position_top">Arriba</string>
+    <string name="stream_position_center">Centro</string>
+    <string name="stream_position_bottom">Abajo</string>
+    <string name="stream_aspect_ratio">Relación de aspecto</string>
+    <string name="stream_stretch">Estirar</string>
+    <string name="stream_zoom">Zoom</string>
+    <string name="stream_press_nexus">Pulsa Nexus</string>
+    <string name="stream_disconnect">Desconectar</string>
+    <string name="stream_connecting">Conectando...</string>
+    <string name="stream_connected">Conectado</string>
+    <string name="stream_coop_tips">Modo cooperativo iniciado.</string>
+    <string name="stream_warning">Aviso</string>
+    <string name="stream_reconnect_failed">Fallo al reconectar.</string>
+    <string name="stream_nat_failed">Fallo de NAT. Revisa el router.</string>
+    <string name="stream_rtt">RTT</string>
+    <string name="stream_fps">FPS</string>
+    <string name="stream_packet_loss">PL</string>
+    <string name="stream_bitrate">Bitrate</string>
+    <string name="stream_decode_time">DT</string>
+</resources>

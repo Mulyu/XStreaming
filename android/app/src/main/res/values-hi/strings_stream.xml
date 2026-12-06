@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S7 (stream-ui). Generated from src/shared/config/languages/hi.ts. -->
+<resources>
+    <string name="stream_cancel">रद्द करें</string>
+    <string name="stream_confirm">पुष्टि करें</string>
+    <string name="stream_input_off">बंद</string>
+    <string name="stream_input_touch">नेटिव टच</string>
+    <string name="stream_vibration">कंपन</string>
+    <string name="stream_volume">वॉल्यूम</string>
+    <string name="stream_screen_position">गेम स्क्रीन की स्थिति</string>
+    <string name="stream_position_top">ऊपर</string>
+    <string name="stream_position_center">बीच</string>
+    <string name="stream_position_bottom">नीचे</string>
+    <string name="stream_aspect_ratio">पहलू अनुपात</string>
+    <string name="stream_stretch">स्ट्रेच</string>
+    <string name="stream_zoom">ज़ूम</string>
+    <string name="stream_press_nexus">Nexus दबाएं</string>
+    <string name="stream_disconnect">डिस्कनेक्ट करें</string>
+    <string name="stream_connecting">कनेक्ट हो रहा है...</string>
+    <string name="stream_connected">जुड़ा हुआ</string>
+    <string name="stream_coop_tips">को-ऑप मोड शुरू हुआ।</string>
+    <string name="stream_warning">चेतावनी</string>
+    <string name="stream_reconnect_failed">पुन: कनेक्शन विफल रहा।</string>
+    <string name="stream_nat_failed">NAT विफल। राउटर सेटिंग्स की जाँच करें।</string>
+    <string name="stream_rtt">RTT</string>
+    <string name="stream_fps">FPS</string>
+    <string name="stream_packet_loss">PL</string>
+    <string name="stream_bitrate">बिटरेट</string>
+    <string name="stream_decode_time">DT</string>
+</resources>
