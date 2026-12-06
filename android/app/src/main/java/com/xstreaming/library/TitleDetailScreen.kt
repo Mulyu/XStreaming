@@ -305,7 +305,13 @@ internal fun TitleDetailScreen(
                             storeUrl = productId.takeIf { it.isNotEmpty() }?.let(TitleLauncher::xboxStoreUrl),
                             onStore = ::openUrl,
                             onShortcut = if (shortcutsSupported) {
-                                { addShortcut(TitleLauncher.plan(title, CatalogPreference.Xcloud)?.recent) }
+                                {
+                                    // Keep the raw item so the shortcut still resolves after the catalog drops it.
+                                    library.scope.launch {
+                                        TitleLauncher.saveShortcutSnapshot(container.keyValueStore, xcloud.raw)
+                                    }
+                                    addShortcut(TitleLauncher.plan(title, CatalogPreference.Xcloud)?.recent)
+                                }
                             } else {
                                 null
                             },

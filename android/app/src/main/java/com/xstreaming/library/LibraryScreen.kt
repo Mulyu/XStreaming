@@ -307,12 +307,14 @@ internal fun LibraryScreen(
 
         Box(Modifier.weight(1f)) {
             when {
-                titles.isEmpty() && catalogState is CatalogState.Failed -> CenterMessage(
+                items.isEmpty() && titles.isEmpty() && catalogState is CatalogState.Failed -> CenterMessage(
                     text = (catalogState as CatalogState.Failed).message,
                     action = stringResource(R.string.library_refresh),
                     onAction = { scope.launch { runCatching { container.catalog.refresh(force = true) } } },
                 )
-                titles.isEmpty() -> CenterMessage(text = stringResource(R.string.library_loading), loading = true)
+                // Saved wishlist entries still show while the catalog is empty.
+                items.isEmpty() && (catalogState is CatalogState.Loading || refreshing) && titles.isEmpty() ->
+                    CenterMessage(text = stringResource(R.string.library_loading), loading = true)
                 items.isEmpty() -> CenterMessage(
                     text = stringResource(
                         if (mode == LibraryMode.STORE && filterWishlist) {
