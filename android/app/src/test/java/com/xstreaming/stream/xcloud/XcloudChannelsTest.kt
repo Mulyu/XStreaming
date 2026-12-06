@@ -159,4 +159,30 @@ class XcloudChannelsTest {
         assertEquals(StreamPrompt.GameTime(1800, true), prompts.last())
         assertEquals(1, cancelled)
     }
+
+    @Test
+    fun dialogCancelledByTheServiceDoesNotAnswerLater() {
+        val prompts = ArrayList<StreamPrompt>()
+        val ui = XcloudSystemUi(emit = { prompts.add(it) })
+        val ch = XcloudMessageChannel(
+            send = { sent.add(JsonParser.parseString(it).asJsonObject); true },
+            config = XcloudMessageChannel.Config(clientInstallId = "install"),
+            listener = object : XcloudMessageChannel.Listener {
+                override fun onReady() = Unit
+                override fun onSystemUi(message: XcloudIncomingMessage) = ui.onSystemUi(message)
+                override fun onMessage(message: XcloudIncomingMessage) = false
+            },
+            newId = { "id${ids++}" },
+        )
+        ch.onOpen()
+        ch.onMessage("""{"type":"HandshakeAck","version":"messageV1"}""")
+        ch.onMessage(
+            """{"type":"TransactionStart","id":"t1","target":"${XcloudSystemUi.SHOW_MESSAGE_DIALOG}",
+               "content":"{\"CommandLabel1\":\"OK\"}","cv":"c.1"}""",
+        )
+        ch.onMessage("""{"type":"SenderCancel","id":"t1"}""")
+        sent.clear()
+        (prompts.single() as StreamPrompt.MessageDialog).respond(0)
+        assertTrue(sent.isEmpty())
+    }
 }

@@ -53,6 +53,8 @@ internal class XcloudSystemUi(
         }
         val defaultIndex = payload.int("DefaultIndex") ?: 0
         val responded = AtomicBoolean(false)
+        // A dialog the service cancelled (SenderCancel) must not answer later.
+        message.completion?.setOnRemoteCancellation { responded.set(true) }
         return StreamPrompt.MessageDialog(
             title = payload.string("TitleText").orEmpty(),
             content = payload.string("ContentText").orEmpty(),
