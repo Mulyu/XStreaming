@@ -23,6 +23,15 @@ class Library internal constructor(private val container: AppContainer) {
     /** For writes that must finish even if the screen that started them goes away. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Prices, Game Pass ids and rank orders for the sale badge, Catalog chip and sorts. */
+    val extras = LibraryExtrasLoader(
+        kv = container.keyValueStore,
+        auth = container.auth,
+        scope = scope,
+        preferredGameLanguage = { container.settings.settings.value.preferredGameLanguage },
+        appLocale = { container.settings.settings.value.locale },
+    )
+
     /**
      * Bumped whenever favorites, wishlist, play history or a remembered
      * provider change, so the Library grid and the detail screen re-read
