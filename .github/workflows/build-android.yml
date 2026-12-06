@@ -226,8 +226,14 @@ jobs:
       #
       # xstreaming-latest.apk stays the universal APK, which is what the
       # current in-app updater downloads. The per-ABI APKs are published next
-      # to it as xstreaming-latest-<abi>.apk (about a third of the size for an
+      # to it as xstreaming-latest.<abi>.apk (about a third of the size for an
       # arm64 phone) for the updater to switch to (S10).
+      #
+      # The dot (not a dash) before the ABI matters: GitHub lists release
+      # assets by name, and the RN-era updater (build 587 and older) takes
+      # the first .apk it sees. "xstreaming-latest.apk" sorts before
+      # "xstreaming-latest.arm64-v8a.apk", but after "xstreaming-latest-…",
+      # which made those users download the arm64-only APK.
       - name: Stage APK for release
         if: github.ref == 'refs/heads/main'
         run: |
@@ -240,7 +246,7 @@ jobs:
               abi="${abi#app-prod-}"
               abi="${abi%-release.apk}"
               [ "$abi" = "universal" ] && continue
-              cp "$apk" "dist/xstreaming-latest-${abi}.apk"
+              cp "$apk" "dist/xstreaming-latest.${abi}.apk"
             done
           elif [ -f "$out/app-prod-release.apk" ]; then
             # ABI splitting turned off (-Pxstreaming.splitAbi=false): single APK.
@@ -251,6 +257,20 @@ jobs:
             echo "::error::no universal APK in $out"; ls -l "$out"; exit 1
           fi
           ls -l dist
+
+      # Per-ABI APKs used to be named xstreaming-latest-<abi>.apk. The publish
+      # step only replaces assets of the same name, so drop those, or they'd
+      # stay listed first (stale) for every updater.
+      - name: Remove old per-ABI asset names
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids="$(gh api "repos/${{ github.repository }}/releases/tags/latest" \
+            --jq '.assets[] | select(.name | startswith("xstreaming-latest-")) | .id' || true)"
+          for id in $ids; do
+            gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"
+          done
 
       - name: Publish APK to GitHub Release
         if: github.ref == 'refs/heads/main'
@@ -266,7 +286,7 @@ jobs:
 
             Download **xstreaming-latest.apk** below and install it directly on
             your device (no unzip needed). It runs on every supported device.
-            The smaller **xstreaming-latest-<abi>.apk** files each run only on
+            The smaller **xstreaming-latest.<abi>.apk** files each run only on
             that CPU type (arm64-v8a covers almost all current phones).
           prerelease: true
           make_latest: false
