@@ -53,5 +53,7 @@ class UpdateReleaseTest {
         assertEquals("x86_64", UpdateRelease.abiOf("app_x86_64-prod.apk"))
         assertEquals("x86", UpdateRelease.abiOf("app-x86-prod.apk"))
         assertEquals("arm64-v8a", UpdateRelease.abiOf("APP-ARM64-V8A.apk"))
+        assertEquals("armeabi-v7a", UpdateRelease.abiOf("xstreaming-latest.armeabi-v7a.apk"))
+        assertEquals("x86", UpdateRelease.abiOf("xstreaming-latest.x86.apk"))
     }
 }
