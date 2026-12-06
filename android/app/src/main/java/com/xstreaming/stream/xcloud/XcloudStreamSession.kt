@@ -1,0 +1,596 @@
+package com.xstreaming.stream.xcloud
+
+import com.xstreaming.auth.AuthRepository
+import com.xstreaming.auth.StreamToken
+import com.xstreaming.input.GamepadFrame
+import com.xstreaming.input.KeyInput
+import com.xstreaming.input.KeyMouseBindings
+import com.xstreaming.input.KeyMouseGamepadMapper
+import com.xstreaming.input.GamepadControl
+import com.xstreaming.input.PointerInput
+import com.xstreaming.stream.ConnectPhase
+import com.xstreaming.stream.StreamPrompt
+import com.xstreaming.stream.StreamRequest
+import com.xstreaming.stream.StreamSession
+import com.xstreaming.stream.StreamState
+import com.xstreaming.stream.StreamStats
+import com.xstreaming.xcloud.XcloudIceCandidateInfo
+import com.xstreaming.xcloud.XcloudMetadataFrame
+import com.xstreaming.xcloud.XcloudRumbleData
+import com.xstreaming.xcloud.XcloudWebRtcClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.webrtc.AudioTrack
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.VideoSink
+import org.webrtc.VideoTrack
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+
+/** What one xCloud/xHome session reads from the app; built by [XcloudStreamModule]. */
+internal class XcloudSessionDeps(
+    val auth: AuthRepository,
+    val http: XcloudHttp,
+    val factory: () -> PeerConnectionFactory,
+    val settings: () -> XcloudSettings,
+    val transferToken: XcloudTransferToken,
+    val keyMouseBindings: () -> KeyMouseBindings,
+)
+
+/** The "user.settings" values an xCloud session uses. */
+internal data class XcloudSettings(
+    val resolution: Int = 720,
+    val locale: String = "en-US",
+    val preferIpv6: Boolean = false,
+    val codec: String = "",
+    val pollingRateHz: Double = 62.5,
+    val coop: Boolean = false,
+    val vibration: Boolean = true,
+)
+
+/**
+ * An xCloud (cloud gaming) or xHome (console) session, replacing what the
+ * RN stream screen did with xcloudSessionClient.ts + lib/webrtc-native:
+ *
+ * 1. Streaming token from [AuthRepository], `POST /play`, wait for
+ *    Provisioned (answering ReadyToConnect with the transfer token).
+ * 2. Local offer from [XcloudWebRtcClient], SDP and ICE exchange over REST.
+ * 3. On the message channel's handshake ack, the control channel authorizes
+ *    and re-announces the pads, and the binary input channel starts.
+ * 4. While streaming: keepalive at the service's pulse, a processed-frame
+ *    report every 10 s (keeps the resolution stable), stats every second.
+ *
+ * Channel events and protocol state run on one worker thread.
+ */
+internal class XcloudStreamSession(
+    override val request: StreamRequest,
+    private val deps: XcloudSessionDeps,
+) : StreamSession {
+    private val kind = if (request is StreamRequest.XcloudHome) XcloudKind.HOME else XcloudKind.CLOUD
+    private val targetId = when (request) {
+        is StreamRequest.XcloudCloud -> request.titleId
+        is StreamRequest.XcloudHome -> request.serverId
+        is StreamRequest.Gfn -> request.appId
+    }
+
+    private val worker = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "xcloud-session").apply { isDaemon = true }
+    }
+    private val dispatcher = worker.asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private val stateFlow = MutableStateFlow<StreamState>(StreamState.Idle)
+    override val state: StateFlow<StreamState> = stateFlow.asStateFlow()
+    private val statsFlow = MutableStateFlow<StreamStats?>(null)
+    override val stats: StateFlow<StreamStats?> = statsFlow.asStateFlow()
+    private val rumbleFlow = MutableStateFlow<Map<Int, Pair<Float, Float>>>(emptyMap())
+    override val rumble: StateFlow<Map<Int, Pair<Float, Float>>> = rumbleFlow.asStateFlow()
+    private val promptChannel = Channel<StreamPrompt>(Channel.UNLIMITED)
+    override val prompts: Flow<StreamPrompt> = promptChannel.receiveAsFlow()
+
+    private val started = AtomicBoolean(false)
+    private val stopped = AtomicBoolean(false)
+    private var connectJob: Job? = null
+
+    // Worker-thread state.
+    private var settings = XcloudSettings()
+    private var api: XcloudSessionApi? = null
+    @Volatile private var client: XcloudWebRtcClient? = null
+    private var message: XcloudMessageChannel? = null
+    private var control: XcloudControlChannel? = null
+    private val connected = CompletableDeferred<Unit>()
+    private var streaming = false
+    private var keyframeRequested = false
+    private var rumbleReset: ScheduledFuture<*>? = null
+    private val statsTracker = XcloudStatsTracker()
+
+    @Volatile private var videoTrack: VideoTrack? = null
+    @Volatile private var audioTrack: AudioTrack? = null
+    @Volatile private var audioVolume = 1f
+    private val sinks = CopyOnWriteArraySet<VideoSink>()
+
+    private val pads = XcloudPadState()
+    private var mapper: KeyMouseGamepadMapper? = null
+    private var mouseButtons = 0
+
+    override suspend fun start() {
+        if (stopped.get()) return
+        if (!started.compareAndSet(false, true)) {
+            connectJob?.join()
+            return
+        }
+        val job = scope.launch { connect() }
+        connectJob = job
+        job.join()
+    }
+
+    private suspend fun connect() {
+        try {
+            settings = deps.settings()
+            stateFlow.value = StreamState.Connecting(ConnectPhase.AUTHENTICATING)
+            val token = streamToken() ?: run {
+                stateFlow.value = StreamState.Failed("Sign in to Xbox to stream", retryable = false)
+                return
+            }
+            val sessionApi = XcloudSessionApi(
+                http = deps.http,
+                host = token.baseUri,
+                kind = kind,
+                tokens = tokenSource(token),
+                transferToken = { deps.transferToken.fetch() },
+                options = XcloudSessionOptions(
+                    resolution = settings.resolution,
+                    locale = settings.locale,
+                    preferIpv6 = settings.preferIpv6,
+                ),
+            )
+            api = sessionApi
+
+            stateFlow.value = StreamState.Connecting(ConnectPhase.PROVISIONING)
+            sessionApi.startSession(targetId) { name ->
+                if (stopped.get()) return@startSession
+                stateFlow.value = if (name == "WaitingForResources") {
+                    StreamState.Queued(position = null)
+                } else {
+                    StreamState.Connecting(ConnectPhase.PROVISIONING)
+                }
+            }
+
+            enterPhase(ConnectPhase.SIGNALING)
+            val rtc = createClient()
+            val offer = rtc.awaitOffer()
+            val answer = sessionApi.sendSdpOffer(XcloudSdp.preferCodec(offer, settings.codec))
+            rtc.awaitRemote(answer)
+
+            enterPhase(ConnectPhase.ICE)
+            val remote = sessionApi.sendIceCandidates(awaitLocalCandidates(rtc))
+            rtc.addRemoteIceCandidates(remote)
+
+            if (!streaming) enterPhase(ConnectPhase.WAITING_FOR_VIDEO)
+            connected.await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: XcloudCancelled) {
+            // stop() was called while waiting; its own state stands.
+        } catch (e: Exception) {
+            if (stopped.get()) return
+            val retryable = (e as? XcloudSessionException)?.retryable ?: true
+            stateFlow.value = StreamState.Failed(e.message ?: e.toString(), retryable)
+            // A session that failed to start can keep holding what the
+            // service attached to it and make the next start fail too.
+            releaseRemote()
+        }
+    }
+
+    /**
+     * Moves to the next connect phase, unless the peer connection already
+     * failed or the session was stopped meanwhile: then the connect attempt
+     * ends quietly and the Failed/Ended state it set stands.
+     */
+    private fun enterPhase(phase: ConnectPhase) {
+        val current = stateFlow.value
+        if (stopped.get() || current is StreamState.Failed || current is StreamState.Ended) throw XcloudCancelled()
+        stateFlow.value = StreamState.Connecting(phase)
+    }
+
+    private suspend fun streamToken(): StreamToken? =
+        if (kind == XcloudKind.HOME) deps.auth.xhomeStreamToken() else deps.auth.xcloudStreamToken()
+
+    private fun tokenSource(initial: StreamToken) = object : XcloudGsTokenSource {
+        @Volatile private var current = initial.token
+        override suspend fun token(): String = current
+        override suspend fun refresh(): String? {
+            deps.auth.invalidateStreamTokens()
+            val next = streamToken()?.token ?: return null
+            current = next
+            return next
+        }
+    }
+
+    // ---- WebRTC ----
+
+    private fun createClient(): XcloudWebRtcClient {
+        val rtc = XcloudWebRtcClient(
+            factory = deps.factory(),
+            onTrack = { video, audio -> post { onTrack(video, audio) } },
+            onState = { state, detail -> post { onPeerState(state, detail) } },
+            onChannelOpen = { name -> post { onChannelOpen(name) } },
+            onChannelMessage = { name, data -> post { onChannelMessage(name, data) } },
+            onChannelClose = { name -> post { onChannelClose(name) } },
+            onRenegotiationOffer = { sdp -> scope.launch { renegotiateChat(sdp) } },
+            onRumble = { data -> post { onRumble(data) } },
+        )
+        client = rtc
+        rtc.init()
+        rtc.setPollRate(settings.pollingRateHz)
+        // No touch input goes through StreamSession, so don't offer it:
+        // games would otherwise switch to their touch layouts.
+        rtc.setMaxTouchPoints(0)
+        rtc.setGamepadState(pads.snapshot())
+
+        val send = { name: String -> { text: String -> sendOn(rtc, name, text) } }
+        control = XcloudControlChannel(send(CHANNEL_CONTROL), ::schedule, settings.coop)
+        val systemUi = XcloudSystemUi(emit = { promptChannel.trySend(it) }, exiting = { stopped.get() })
+        message = XcloudMessageChannel(
+            send = send(CHANNEL_MESSAGE),
+            config = XcloudMessageChannel.Config(
+                supportedSystemUis = XcloudSystemUi.SUPPORTED_SYSTEM_UIS,
+                touchInputEnabled = false,
+            ),
+            listener = object : XcloudMessageChannel.Listener {
+                override fun onReady() {
+                    control?.start()
+                    rtc.startInput()
+                }
+
+                override fun onSystemUi(message: XcloudIncomingMessage) = systemUi.onSystemUi(message)
+                override fun onMessage(message: XcloudIncomingMessage) = systemUi.onMessage(message)
+            },
+        )
+        return rtc
+    }
+
+    private fun sendOn(rtc: XcloudWebRtcClient, name: String, text: String): Boolean {
+        if (!rtc.isChannelOpen(name)) return false
+        rtc.sendOnChannel(name, text)
+        return true
+    }
+
+    private suspend fun XcloudWebRtcClient.awaitOffer(): String = suspendCancellableCoroutine { cont ->
+        createOffer { offer, error ->
+            if (!cont.isActive) return@createOffer
+            if (offer != null) {
+                cont.resume(offer.description)
+            } else {
+                cont.resumeWith(Result.failure(XcloudSessionException(error ?: "createOffer failed")))
+            }
+        }
+    }
+
+    private suspend fun XcloudWebRtcClient.awaitRemote(sdp: String) = suspendCancellableCoroutine<Unit> { cont ->
+        setRemoteOffer(sdp) { error ->
+            if (!cont.isActive) return@setRemoteOffer
+            if (error == null) cont.resume(Unit) else cont.resumeWith(Result.failure(XcloudSessionException(error)))
+        }
+    }
+
+    /**
+     * The RN client sent whatever candidates had been gathered right after
+     * setRemoteDescription; wait for gathering to settle instead (no new
+     * candidate for [ICE_SETTLE_MS]), up to [ICE_MAX_WAIT_MS].
+     */
+    private suspend fun awaitLocalCandidates(rtc: XcloudWebRtcClient): List<XcloudIceCandidateInfo> {
+        var waited = 0L
+        var lastCount = -1
+        var stableFor = 0L
+        while (waited < ICE_MAX_WAIT_MS) {
+            val count = rtc.getIceCandidates().size
+            if (count > 0 && count == lastCount) {
+                stableFor += ICE_POLL_MS
+                if (stableFor >= ICE_SETTLE_MS) break
+            } else {
+                stableFor = 0
+            }
+            lastCount = count
+            delay(ICE_POLL_MS)
+            waited += ICE_POLL_MS
+        }
+        return rtc.getIceCandidates().map { XcloudIceCandidateInfo(it.sdp, it.sdpMid, it.sdpMLineIndex) }
+    }
+
+    private fun onTrack(video: VideoTrack?, audio: AudioTrack?) {
+        if (stopped.get()) return
+        video?.let { track ->
+            videoTrack = track
+            sinks.forEach { runCatching { track.addSink(it) } }
+        }
+        audio?.let { track ->
+            audioTrack = track
+            runCatching { track.setVolume(audioVolume.toDouble()) }
+        }
+        if (videoTrack != null && audioTrack != null && !keyframeRequested) {
+            keyframeRequested = true
+            control?.sendVideoKeyframeRequested(false)
+        }
+    }
+
+    private fun onPeerState(state: String, detail: String?) {
+        if (stopped.get()) return
+        when (state) {
+            "connected" -> if (!streaming) {
+                streaming = true
+                stateFlow.value = StreamState.Streaming
+                connected.complete(Unit)
+                startLoops()
+            }
+            "failed" -> {
+                if (streaming) {
+                    end("Connection lost")
+                } else {
+                    stateFlow.value = StreamState.Failed(
+                        "Could not connect to the stream (NAT or network)" + (detail?.let { ": $it" } ?: ""),
+                    )
+                    connected.complete(Unit)
+                    releaseRemote()
+                }
+            }
+            "closed" -> if (streaming) end("Streaming is closed")
+        }
+    }
+
+    private fun onChannelOpen(name: String) {
+        when (name) {
+            CHANNEL_MESSAGE -> message?.onOpen()
+        }
+    }
+
+    private fun onChannelMessage(name: String, data: String) {
+        if (name == CHANNEL_MESSAGE) message?.onMessage(data)
+        // Control and chat messages are only logged by the RN client.
+    }
+
+    private fun onChannelClose(name: String) {
+        when (name) {
+            CHANNEL_MESSAGE -> message?.onClose()
+            CHANNEL_CONTROL -> control?.onClose()
+        }
+    }
+
+    private fun onRumble(data: XcloudRumbleData) {
+        if (!settings.vibration) return
+        rumbleReset?.cancel(false)
+        rumbleFlow.value = mapOf(0 to (data.strongMagnitude.toFloat().coerceIn(0f, 1f) to data.weakMagnitude.toFloat().coerceIn(0f, 1f)))
+        val holdMs = (data.startDelay + data.duration).toLong().coerceAtLeast(1)
+        rumbleReset = worker.schedule({ rumbleFlow.value = mapOf(0 to (0f to 0f)) }, holdMs, TimeUnit.MILLISECONDS)
+    }
+
+    private suspend fun renegotiateChat(sdp: String) {
+        val sessionApi = api ?: return
+        try {
+            val answer = sessionApi.sendChatSdp(sdp)
+            client?.awaitRemote(answer)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The RN client only logged a failed chat renegotiation.
+        }
+    }
+
+    // ---- loops while streaming ----
+
+    private fun startLoops() {
+        val sessionApi = api ?: return
+        scope.launch {
+            while (isActive) {
+                delay(sessionApi.keepaliveIntervalMs())
+                try {
+                    sessionApi.sendKeepalive()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Keep trying; the peer connection's state decides when the stream ends.
+                }
+            }
+        }
+        scope.launch {
+            delay(FIRST_FRAME_REPORT_MS)
+            while (isActive) {
+                client?.addProcessedFrame(stableProcessedFrame())
+                delay(FRAME_REPORT_INTERVAL_MS)
+            }
+        }
+        scope.launch {
+            while (isActive) {
+                delay(STATS_INTERVAL_MS)
+                readStats()?.let { statsFlow.value = statsTracker.update(it) }
+            }
+        }
+    }
+
+    private suspend fun readStats(): List<XcloudStatSample>? {
+        val rtc = client ?: return null
+        return withTimeoutOrNull(STATS_INTERVAL_MS) {
+            suspendCancellableCoroutine { cont ->
+                rtc.getStats { report ->
+                    val samples = report?.statsMap?.values?.map { s ->
+                        XcloudStatSample(s.type, s.timestampUs, s.members)
+                    }
+                    if (cont.isActive) cont.resume(samples)
+                }
+            }
+        }
+    }
+
+    // ---- StreamSession ----
+
+    override fun attachVideo(sink: VideoSink) {
+        sinks.add(sink)
+        videoTrack?.let { runCatching { it.addSink(sink) } }
+    }
+
+    override fun detachVideo(sink: VideoSink) {
+        sinks.remove(sink)
+        videoTrack?.let { runCatching { it.removeSink(sink) } }
+    }
+
+    override fun sendGamepad(frame: GamepadFrame) {
+        push(pads.setPad(frame))
+    }
+
+    override fun sendKey(input: KeyInput) {
+        keyMapper().key(input.keyCode, input.down)
+    }
+
+    override fun sendPointer(input: PointerInput) {
+        val mapper = keyMapper()
+        val changed = input.buttons xor mouseButtons
+        if (changed != 0) {
+            for (button in 0..4) {
+                val bit = 1 shl button
+                if (changed and bit != 0) mapper.mouseButton(button, input.buttons and bit != 0)
+            }
+            mouseButtons = input.buttons
+        }
+        if (input.wheel != 0f) mapper.wheel(0f, input.wheel)
+    }
+
+    override fun setAudioVolume(volume: Float) {
+        audioVolume = volume.coerceIn(0f, 1f)
+        audioTrack?.let { runCatching { it.setVolume(audioVolume.toDouble()) } }
+    }
+
+    /** Needs RECORD_AUDIO, which the stream screen asks for; the mic track goes out through a chat renegotiation. */
+    override suspend fun setMicEnabled(enabled: Boolean): Boolean {
+        if (stopped.get()) return false
+        return withContext(dispatcher) { toggleMic(enabled) }
+    }
+
+    private fun toggleMic(enabled: Boolean): Boolean {
+        val rtc = client ?: return false
+        return if (enabled) {
+            rtc.startMic()
+        } else {
+            rtc.stopMic()
+            true
+        }
+    }
+
+    override fun requestKeyframe() {
+        post { control?.sendVideoKeyframeRequested(false) }
+    }
+
+    override fun stop() {
+        if (!stopped.compareAndSet(false, true)) return
+        stateFlow.value = StreamState.Ended()
+        promptChannel.close()
+        post {
+            message?.destroy()
+            control?.destroy()
+            client?.dispose()
+            client = null
+            rumbleReset?.cancel(false)
+            mapper?.releaseAll()
+        }
+        api?.markStopped()
+        releaseRemote()
+        scope.cancel()
+        worker.schedule({ worker.shutdown() }, 100, TimeUnit.MILLISECONDS)
+    }
+
+    /** Session ended from the service side: report it and clean up like [stop]. */
+    private fun end(reason: String) {
+        stop()
+        stateFlow.value = StreamState.Ended(reason)
+    }
+
+    /** DELETE the session in the background, bounded, so a closed screen never waits on it. */
+    private fun releaseRemote() {
+        val sessionApi = api ?: return
+        CoroutineScope(Dispatchers.IO + NonCancellable).launch {
+            withTimeoutOrNull(STOP_TIMEOUT_MS) {
+                runCatching { sessionApi.stop() }
+            }
+        }
+    }
+
+    private fun keyMapper(): KeyMouseGamepadMapper = mapper ?: KeyMouseGamepadMapper(
+        sink = object : KeyMouseGamepadMapper.Sink {
+            override fun press(control: GamepadControl) = push(pads.press(control, true))
+            override fun release(control: GamepadControl) = push(pads.press(control, false))
+            override fun moveLeftStick(x: Float, y: Float) = push(pads.moveLeftStick(x, y))
+        },
+        bindings = deps.keyMouseBindings(),
+    ).also { mapper = it }
+
+    private fun push(frames: List<com.xstreaming.xcloud.XcloudGamepadFrame>) {
+        client?.setGamepadState(frames)
+    }
+
+    private fun post(block: () -> Unit) {
+        if (worker.isShutdown) return
+        try {
+            worker.execute(block)
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            // Session already shut down.
+        }
+    }
+
+    private fun schedule(delayMs: Long, task: () -> Unit): () -> Unit {
+        val future = try {
+            worker.schedule(task, delayMs, TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            return {}
+        }
+        return { future.cancel(false) }
+    }
+
+    private companion object {
+        const val CHANNEL_CONTROL = com.xstreaming.xcloud.CHANNEL_CONTROL
+        const val CHANNEL_MESSAGE = com.xstreaming.xcloud.CHANNEL_MESSAGE
+
+        const val ICE_POLL_MS = 100L
+        const val ICE_SETTLE_MS = 500L
+        const val ICE_MAX_WAIT_MS = 3_000L
+        const val FIRST_FRAME_REPORT_MS = 2_000L
+        const val FRAME_REPORT_INTERVAL_MS = 10_000L
+        const val STATS_INTERVAL_MS = 1_000L
+        const val STOP_TIMEOUT_MS = 5_000L
+        const val PROCESSED_FRAME_DECODE_MS = 10.0
+
+        /** native-stream's createStableResolutionProcessedFrame(): a steady 10 ms decode. */
+        fun stableProcessedFrame(): XcloudMetadataFrame {
+            val decoded = System.nanoTime() / 1_000_000.0
+            val submitted = decoded - PROCESSED_FRAME_DECODE_MS
+            return XcloudMetadataFrame(
+                serverDataKey = System.currentTimeMillis().toDouble(),
+                firstFramePacketArrivalTimeMs = submitted,
+                frameSubmittedTimeMs = submitted,
+                frameDecodedTimeMs = decoded,
+                frameRenderedTimeMs = decoded,
+            )
+        }
+    }
+}
