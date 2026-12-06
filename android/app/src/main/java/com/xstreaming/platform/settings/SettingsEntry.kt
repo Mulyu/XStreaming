@@ -8,6 +8,13 @@ import com.xstreaming.app.AppContainer
 import com.xstreaming.platform.PlatformLocale
 import com.xstreaming.settings.ui.SettingsScreen
 import com.xstreaming.settings.ui.SettingsTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+// The catalog refresh after a GFN account change has to outlive the screen.
+private val accountRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
  * The Settings screen as a NavHost route of the Kotlin app, instead of its
@@ -16,6 +23,9 @@ import com.xstreaming.settings.ui.SettingsTheme
  * - "Key mapping" navigates to the in-app route through [onOpenInputMapping]
  * - every change goes through [AppContainer.settings], so other screens
  *   observing SettingsRepository see it without a reload
+ * - a GFN sign-in or sign-out re-reads [AppContainer.auth] and refetches the
+ *   catalog (the RN title screen read the GFN tokens on every press, so a
+ *   change made in Settings applied at once)
  */
 @Composable
 fun SettingsEntry(
@@ -40,6 +50,12 @@ fun SettingsEntry(
                 onOpenInputMapping = onOpenInputMapping,
                 // SettingsScreen has already saved it; this only publishes the new value.
                 onSettingsChanged = { container.settings.reload() },
+                onGfnAccountChanged = {
+                    container.auth.reload()
+                    accountRefreshScope.launch {
+                        runCatching { container.catalog.refresh(force = true) }
+                    }
+                },
             )
         }
     }

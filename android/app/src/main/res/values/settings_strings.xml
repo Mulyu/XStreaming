@@ -48,8 +48,6 @@
     <string name="Completed">Completed</string>
     <string name="Refresh">Refresh</string>
     <string name="MsalAuthTimeout">The authorization code has expired. Please refresh.</string>
-    <string name="GfnNativeWebRtcDesc">Use the Kotlin-native WebRTC client for GeForce NOW streaming. Disable this to fall back to the previous JS implementation if you run into connection failures, a black screen, or other issues.</string>
-    <string name="GfnNativeWebRtcTitle">Native WebRTC (GFN)</string>
     <string name="GfnPlaytimeLoading">Checking remaining playtime…</string>
     <string name="GfnPlaytimeRemaining">%1$sh %2$sm left this month</string>
     <string name="GfnPlaytimeSignedOutDesc">Sign in to see how much playtime is left in your current billing period.</string>
@@ -125,8 +123,6 @@
     <string name="XboxSettings">Xbox</string>
     <string name="XcloudAccountSignedInDesc">Signed in</string>
     <string name="XcloudAccountSignedOutDesc">Not signed in — tap to sign in</string>
-    <string name="XcloudNativeWebRtcDesc">Use the Kotlin-native WebRTC client for Xbox/xCloud streaming. Disable this to fall back to the previous JS implementation if you run into connection failures, a black screen, or other issues.</string>
-    <string name="XcloudNativeWebRtcTitle">Native WebRTC (Xbox/xCloud)</string>
     <string name="fsr_sharpness_desc">Adjust FSR sharpness</string>
     <string name="fsr_sharpness_title">FSR sharpness</string>
     <string name="resolutionTips">\n1. 1080P(HQ) supports bitrates &gt;= 15 Mbps for higher clarity.\n2. Console streaming only supports 720P/1080P/1080P(HQ).\n3. 1440P is only supported by some xCloud games and is not supported for console streaming.\n4. Microsoft is adjusting xCloud resolution policy. Some Xbox Game Pass Ultimate games currently only support 720P/1440P.</string>
