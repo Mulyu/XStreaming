@@ -17,7 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Cache
+import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 
 /**
  * Cover art for the Library grid and the title detail, without an image
@@ -28,6 +31,29 @@ import okhttp3.Request
  * core に上げたい: the chart screen (S4) needs the same thing.
  */
 object RemoteImages {
+    @Volatile
+    private var client: OkHttpClient = CoreHttp.client
+
+    /**
+     * Gives the downloads a disk cache (the RN app had Fresco's), so covers
+     * aren't fetched again after every restart. Called once from
+     * MainApplication; before that, downloads just go uncached.
+     */
+    fun install(cacheDir: File) {
+        client = CoreHttp.client.newBuilder()
+            .cache(Cache(File(cacheDir, "images"), 50L * 1024 * 1024))
+            // Store CDNs often send no caching headers: keep covers a week.
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                if (response.isSuccessful && response.header("Cache-Control").isNullOrEmpty()) {
+                    response.newBuilder().header("Cache-Control", "public, max-age=604800").build()
+                } else {
+                    response
+                }
+            }
+            .build()
+    }
+
     /** About 1/8 of the heap for decoded covers. */
     private val cache = object : LruCache<String, Bitmap>(
         (Runtime.getRuntime().maxMemory() / 8 / 1024).toInt().coerceAtLeast(8 * 1024),
@@ -51,10 +77,12 @@ object RemoteImages {
         }
     }
 
+    private val OPAQUE_TYPES = setOf("image/jpeg", "image/jpg")
+
     private fun cacheKey(url: String, maxPx: Int) = "$maxPx|$url"
 
     private fun fetch(url: String, maxPx: Int): Bitmap? = try {
-        CoreHttp.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) return null
             val bytes = response.body?.bytes() ?: return null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -68,7 +96,9 @@ object RemoteImages {
                 bytes.size,
                 BitmapFactory.Options().apply {
                     inSampleSize = sample
-                    inPreferredConfig = Bitmap.Config.RGB_565
+                    // RGB_565 halves the memory but drops transparency (logos,
+                    // PNG/WebP art); keep alpha for the formats that can have it.
+                    inPreferredConfig = if (bounds.outMimeType in OPAQUE_TYPES) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
                 },
             )
         }

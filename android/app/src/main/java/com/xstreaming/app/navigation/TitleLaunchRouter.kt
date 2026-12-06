@@ -50,11 +50,14 @@ internal object TitleLaunchRouter {
 
         val productId = launch.productId?.takeIf { it.isNotEmpty() } ?: return null
         library.refreshOnce(container)
-        // The repository paints its cache first; wait for the fetch that
-        // follows it, so a title the refresh brings back isn't reported gone.
+        // The repository paints its cache first. Like the RN app, go as soon
+        // as the cached (or freshly published) catalog has the title; only
+        // when it doesn't, wait for the refresh, so a title the refresh
+        // brings back isn't reported gone.
         withTimeoutOrNull(CATALOG_WAIT_MS) {
             container.catalog.state.first { state ->
-                state is CatalogState.Failed || (state is CatalogState.Ready && !state.refreshing)
+                state is CatalogState.Failed ||
+                    (state is CatalogState.Ready && (!state.refreshing || library.titleKeyForProductId(productId) != null))
             }
         }
         val key = library.titleKeyForProductId(productId)
@@ -63,7 +66,7 @@ internal object TitleLaunchRouter {
         val title = key?.let { container.catalog.find(it) }
             ?: snapshotTitle(container, productId)
             ?: return key?.let { Target.Detail(it) } ?: Target.Expired
-        val request = library.launch(title, CatalogPreference.Xcloud)
+        val request = library.launch(title, CatalogPreference.Xcloud, remember = false)
         return when {
             request != null -> Target.Stream(request)
             container.catalog.find(title.key) != null -> Target.Detail(title.key)
