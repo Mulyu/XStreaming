@@ -4,6 +4,8 @@
     <string name="stream_cancel">取消</string>
     <string name="stream_confirm">確定</string>
     <string name="stream_input_off">關</string>
+    <string name="stream_input_gamepad">虛擬手柄</string>
+    <string name="stream_edit_gamepad">編輯虛擬手柄</string>
     <string name="stream_input_touch">原生觸控(實驗性)</string>
     <string name="stream_vibration">振動</string>
     <string name="stream_volume">音量</string>

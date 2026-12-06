@@ -14,6 +14,8 @@
     <string name="stream_confirm">確認</string>
     <string name="stream_group_input">入力</string>
     <string name="stream_input_off">オフ</string>
+    <string name="stream_input_gamepad">仮想パッド</string>
+    <string name="stream_edit_gamepad">仮想パッドを編集</string>
     <string name="stream_input_mouse">マウストラックパッド</string>
     <string name="stream_input_touch">ネイティブタッチ</string>
     <string name="stream_mouse_sensitivity">マウス感度</string>

@@ -4,6 +4,8 @@
     <string name="stream_cancel">Cancelar</string>
     <string name="stream_confirm">Confirmar</string>
     <string name="stream_input_off">Desactivado</string>
+    <string name="stream_input_gamepad">Mando virtual</string>
+    <string name="stream_edit_gamepad">Editar mando virtual</string>
     <string name="stream_input_touch">Toque nativo</string>
     <string name="stream_vibration">Vibración</string>
     <string name="stream_volume">Volumen</string>

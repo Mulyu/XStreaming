@@ -4,6 +4,8 @@
     <string name="stream_cancel">रद्द करें</string>
     <string name="stream_confirm">पुष्टि करें</string>
     <string name="stream_input_off">बंद</string>
+    <string name="stream_input_gamepad">वर्चुअल पैड</string>
+    <string name="stream_edit_gamepad">वर्चुअल पैड संपादित करें</string>
     <string name="stream_input_touch">नेटिव टच</string>
     <string name="stream_vibration">कंपन</string>
     <string name="stream_volume">वॉल्यूम</string>
