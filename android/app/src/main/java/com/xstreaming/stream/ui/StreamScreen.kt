@@ -127,7 +127,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
 
     val state = controller.state
     val streaming = state == StreamState.Streaming
-    val touchMode = controller.isGfn && controller.inputMode == StreamInputMode.TOUCH
+    val touchMode = controller.inputMode == StreamInputMode.TOUCH
     // Native touch maps fingers onto the 16:9 picture, so the picture keeps its own shape.
     val videoFormat = if (touchMode) VideoFormat.AUTO else settings.videoFormat
     val position = ScreenPosition.of(settings.screenPosition)
@@ -161,14 +161,14 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             },
         )
 
-        if (streaming && controller.isGfn && !controller.railOpen) {
+        if (streaming && !controller.railOpen) {
             when (controller.inputMode) {
                 StreamInputMode.TOUCH -> NativeTouchLayer(
                     rect = resolveVideoRect(boxWidth.toFloat(), boxHeight.toFloat(), videoFormat, position, frameAspect),
                     onEvents = controller::onTouch,
                     onCleanup = controller::onTouchCleanup,
                 )
-                StreamInputMode.MOUSE -> MouseTrackpadLayer(
+                StreamInputMode.MOUSE -> if (controller.isGfn) MouseTrackpadLayer(
                     sensitivity = settings.gfnMouseTrackpadSensitivity.toFloat(),
                     onPointer = controller::onPointer,
                     onCleanup = controller::onPointerCleanup,
@@ -179,6 +179,18 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
 
         if (streaming && controller.inputMode == StreamInputMode.GAMEPAD && !controller.padEditorOpen) {
             VirtualPadLayer(controller)
+        }
+
+        // GFN Native touch: the profile's key buttons and the on-screen keyboard over the picture.
+        if (streaming && touchMode && !controller.padEditorOpen) {
+            GfnKeyButtonsForProfile(controller)
+            if (controller.gfnKeyboardOpen) {
+                GfnVirtualKeyboard(
+                    latch = controller.gfnKeys,
+                    onClose = { controller.gfnKeyboardOpen = false },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
 
         if (controller.showPerf && streaming) {
@@ -205,12 +217,15 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     connected = streaming,
                     isGfn = controller.isGfn,
                     inputMode = controller.inputMode,
+                    keyboardOpen = controller.gfnKeyboardOpen,
                     mouseSensitivity = settings.gfnMouseTrackpadSensitivity.toFloat(),
                     vibration = settings.vibration,
                     showMic = !controller.isGfn || controller.micAvailable,
                     micOn = controller.micOn,
                     volume = settings.audioGain.toFloat().coerceIn(0f, 1f),
                     showPerf = controller.showPerf,
+                    coverAvailable = controller.coverAvailable,
+                    coverOn = controller.coverPresented,
                     screenPosition = position,
                     videoFormat = videoFormat,
                     fsr = settings.fsr,
@@ -286,12 +301,16 @@ private class ControllerRailActions(
     override fun setInputMode(mode: StreamInputMode) = controller.switchInputMode(mode)
     override fun editVirtualGamepad() = controller.openPadEditor()
     override fun setMouseSensitivity(value: Float) = controller.setMouseSensitivity(value)
+    override fun setKeyboard(open: Boolean) {
+        controller.gfnKeyboardOpen = open
+    }
     override fun setVibration(enabled: Boolean) = controller.setVibration(enabled)
     override fun setMic(enabled: Boolean) = toggleMic(enabled)
     override fun setVolume(value: Float) = controller.setVolume(value)
     override fun setShowPerf(enabled: Boolean) {
         controller.showPerf = enabled
     }
+    override fun setCoverControls(enabled: Boolean) = controller.setCoverControls(enabled)
     override fun setScreenPosition(position: ScreenPosition) = controller.setScreenPosition(position)
     override fun cycleVideoFormat() = controller.cycleVideoFormat()
     override fun setFsr(enabled: Boolean) = controller.setFsr(enabled)

@@ -18,6 +18,7 @@ import com.xstreaming.gamepad.model.ButtonConfig
 import com.xstreaming.gamepad.model.GamepadLayout
 import com.xstreaming.gamepad.model.GamepadProfileStore
 import com.xstreaming.gamepad.model.SwipeConfig
+import com.xstreaming.gamepad.ui.CoverDisplay
 import com.xstreaming.gamepad.ui.CoverGamepadBus
 import com.xstreaming.gamepad.ui.GamepadEditorResult
 import com.xstreaming.gamepad.ui.saveEditorResult
@@ -27,6 +28,7 @@ import com.xstreaming.input.GamepadRumble
 import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
 import com.xstreaming.settings.Settings
+import com.xstreaming.stream.RumbleMotors
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
@@ -100,6 +102,12 @@ internal class StreamController(
     var inputMode by mutableStateOf(StreamInputMode.OFF)
         private set
     var showPerf by mutableStateOf(false)
+
+    /** GFN on-screen keyboard shown (Native touch only). */
+    var gfnKeyboardOpen by mutableStateOf(false)
+
+    /** Shift/Ctrl/Alt/Win latch shared by the GFN keyboard and the profile's key buttons. */
+    val gfnKeys = GfnKeyLatch { vk, modifiers, down -> sendVirtualKey(vk, modifiers, down) }
     var micOn by mutableStateOf(false)
         private set
 
@@ -161,6 +169,22 @@ internal class StreamController(
         private set
     var padEditorOpen by mutableStateOf(false)
         private set
+
+    // ---- foldable cover screen (RN CoverDisplayManager + coverGamepadBus) ----
+
+    /** The cover display can show our buttons now (device unfolded): the rail offers the toggle. */
+    var coverAvailable by mutableStateOf(false)
+        private set
+
+    /** The cover buttons are on the outer display now. */
+    var coverPresented by mutableStateOf(false)
+        private set
+
+    /** The player turned the cover off from the rail: no auto-present until they turn it on. */
+    private var coverHidden = false
+
+    /** Cover buttons reach the game (a stream is connected). */
+    private var coverLive = false
     private var virtualFrame: GamepadFrame? = null
     private val padHandler = Handler(Looper.getMainLooper())
     private val pad = VirtualPadEngine(
@@ -170,7 +194,8 @@ internal class StreamController(
             PadCancellable { padHandler.removeCallbacks(runnable) }
         },
         onFrame = { frame ->
-            virtualFrame = if (inputMode == StreamInputMode.GAMEPAD && !padEditorOpen) frame else null
+            // Cover buttons press the same pad, also while the on-screen pad is hidden.
+            virtualFrame = if ((inputMode == StreamInputMode.GAMEPAD || coverPresented) && !padEditorOpen) frame else null
             flushPad(0)
         },
         haptic = { ms -> buzz(ms) },
@@ -202,6 +227,17 @@ internal class StreamController(
 
     fun start() {
         keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
+        if (!isTelevision) {
+            CoverDisplay.watch()
+            scope.launch { CoverDisplay.status.collect { onCoverStatus(it) } }
+            scope.launch {
+                CoverDisplay.presented.collect { shown ->
+                    coverPresented = shown
+                    // Held cover buttons must not stay down once the cover is gone.
+                    if (!shown && inputMode != StreamInputMode.GAMEPAD) pad.reset()
+                }
+            }
+        }
         scope.launch {
             while (true) {
                 delay(1_000)
@@ -229,7 +265,7 @@ internal class StreamController(
         sessionScope.launch { created.state.collect { onState(created, it) } }
         sessionScope.launch { created.stats.collect { stats = it } }
         sessionScope.launch { created.micAvailable.collect { micAvailable = it } }
-        sessionScope.launch { created.rumble.collect { onRumble(it) } }
+        sessionScope.launch { created.rumbleMotors.collect { onRumble(it) } }
         sessionScope.launch { created.prompts.collect { onPrompt(it) } }
         sessionScope.launch {
             try {
@@ -290,8 +326,9 @@ internal class StreamController(
         // Connected while in the background: no ON_STOP will come to promote the service.
         if (!inForeground) promoteBackground()
         if (gyroSource == null) startGyro()
-        // Cover-screen buttons follow this game's profile (a cover renderer reads the bus).
+        // Cover-screen buttons follow this game's profile.
         if (first) runCatching { CoverGamepadBus.setLayout(padStore.coverLayout(padProfile)) }
+        startCover()
         if (first && !isTelevision && !batteryPromptShown) {
             batteryPromptShown = true
             if (!keepAlive.isIgnoringBatteryOptimizations() && notice == null) {
@@ -462,6 +499,11 @@ internal class StreamController(
     fun switchInputMode(mode: StreamInputMode) {
         if (mode == inputMode) return
         if (inputMode == StreamInputMode.GAMEPAD) pad.reset()
+        if (inputMode == StreamInputMode.TOUCH) {
+            // As the RN app: no latched Shift survives into another input mode.
+            gfnKeyboardOpen = false
+            gfnKeys.releaseAll()
+        }
         inputMode = mode
         if (mode == StreamInputMode.GAMEPAD) refreshPadConfig()
     }
@@ -565,6 +607,12 @@ internal class StreamController(
         if (inputActive) session?.sendPointer(input)
     }
 
+    /** On-screen key (GFN): presses only while input goes to the game, releases always reach it. */
+    private fun sendVirtualKey(vk: Int, modifiers: Int, down: Boolean) {
+        if (down && !inputActive) return
+        if (state == StreamState.Streaming) session?.sendVirtualKey(vk, modifiers, down)
+    }
+
     /** A held key is let go because input moved away from the game: always reaches the session. */
     fun onKeyRelease(keyCode: Int) {
         if (state == StreamState.Streaming) session?.sendKey(KeyInput(keyCode, false))
@@ -635,6 +683,47 @@ internal class StreamController(
         }
     }
 
+    // ---- foldable cover screen ----
+
+    /** Connected: cover touches drive the pad; show the cover now if unfolded and the profile wants it. */
+    private fun startCover() {
+        if (isTelevision || coverLive) return
+        coverLive = true
+        coverHidden = false
+        CoverGamepadBus.setHandlers(::padPressIn, ::padPressOut)
+        CoverGamepadBus.setActive(true)
+        onCoverStatus(CoverDisplay.status.value)
+    }
+
+    private fun stopCover() {
+        if (!coverLive) return
+        coverLive = false
+        CoverGamepadBus.clearHandlers()
+        CoverGamepadBus.setActive(false)
+        CoverDisplay.dismiss()
+    }
+
+    /** Device opened / closed: auto-present the cover controls when unfolded during a game. */
+    private fun onCoverStatus(status: CoverDisplay.Status) {
+        coverAvailable = status == CoverDisplay.Status.AVAILABLE || status == CoverDisplay.Status.ACTIVE
+        if (status == CoverDisplay.Status.AVAILABLE && coverLive && !coverHidden &&
+            runCatching { padStore.coverEnabled(padProfile) }.getOrDefault(false)
+        ) {
+            CoverDisplay.present(activity)
+        }
+    }
+
+    /** The rail's "Cover controls" toggle. */
+    fun setCoverControls(enabled: Boolean) {
+        if (enabled) {
+            coverHidden = false
+            CoverDisplay.present(activity)
+        } else {
+            coverHidden = true
+            CoverDisplay.dismiss()
+        }
+    }
+
     // ---- settings from the rail ----
 
     fun setVibration(enabled: Boolean) {
@@ -697,19 +786,20 @@ internal class StreamController(
 
     // ---- rumble ----
 
-    private fun onRumble(values: Map<Int, Pair<Float, Float>>) {
+    private fun onRumble(values: Map<Int, RumbleMotors>) {
         if (!settings.vibration) return
         // Every pad's rumble goes to the connected controllers, as in the RN app.
-        val (strong, weak) = values.values.fold(0f to 0f) { acc, v ->
-            maxOf(acc.first, v.first) to maxOf(acc.second, v.second)
-        }
-        val strongPct = (strong.coerceIn(0f, 1f) * 100f).roundToInt()
-        val weakPct = (weak.coerceIn(0f, 1f) * 100f).roundToInt()
-        if (strongPct <= 0 && weakPct <= 0) {
+        fun pct(motor: (RumbleMotors) -> Float) =
+            ((values.values.maxOfOrNull(motor) ?: 0f).coerceIn(0f, 1f) * 100f).roundToInt()
+        val strongPct = pct { it.strong }
+        val weakPct = pct { it.weak }
+        val ltPct = pct { it.leftTrigger }
+        val rtPct = pct { it.rightTrigger }
+        if (strongPct <= 0 && weakPct <= 0 && ltPct <= 0 && rtPct <= 0) {
             rumbleOut.vibrate(0, 0, 0, 0, 0, 3)
         } else {
             // Held until the session reports the rumble over (it resets to 0).
-            rumbleOut.vibrate(RUMBLE_MAX_MS, weakPct, strongPct, 0, 0, 3)
+            rumbleOut.vibrate(RUMBLE_MAX_MS, weakPct, strongPct, ltPct, rtPct, 3)
         }
     }
 
@@ -792,6 +882,7 @@ internal class StreamController(
     }
 
     private fun stopSession() {
+        stopCover()
         cancelPrompts()
         sessionJobs?.cancel()
         sessionJobs = null
@@ -816,6 +907,7 @@ internal class StreamController(
     /** The screen is going away: release everything. */
     fun close() {
         pad.reset()
+        gfnKeys.releaseAll()
         padHandler.removeCallbacksAndMessages(null)
         stopSession()
         tearDownBackground()

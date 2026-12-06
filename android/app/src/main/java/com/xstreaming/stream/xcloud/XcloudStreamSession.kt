@@ -7,13 +7,16 @@ import com.xstreaming.input.KeyInput
 import com.xstreaming.input.KeyMouseBindings
 import com.xstreaming.input.KeyMouseGamepadMapper
 import com.xstreaming.input.GamepadControl
+import com.xstreaming.input.MouseAim
 import com.xstreaming.input.PointerInput
 import com.xstreaming.stream.ConnectPhase
+import com.xstreaming.stream.RumbleMotors
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.StreamState
 import com.xstreaming.stream.StreamStats
+import com.xstreaming.stream.TouchPointerEvent
 import com.xstreaming.xcloud.XcloudIceCandidateInfo
 import com.xstreaming.xcloud.XcloudMetadataFrame
 import com.xstreaming.xcloud.XcloudRumbleData
@@ -58,6 +61,8 @@ internal class XcloudSessionDeps(
     val settings: () -> XcloudSettings,
     val transferToken: XcloudTransferToken,
     val keyMouseBindings: () -> KeyMouseBindings,
+    /** The mouse-look settings for this stream's game (its swipe-aim profile and the up/down choice). */
+    val mouseAim: (StreamRequest) -> MouseAim = { MouseAim() },
 )
 
 /** The "user.settings" values an xCloud session uses. */
@@ -69,6 +74,8 @@ internal data class XcloudSettings(
     val pollingRateHz: Double = 62.5,
     val coop: Boolean = false,
     val vibration: Boolean = true,
+    /** Offer touch input to the game (RN: every device but a TV). */
+    val touch: Boolean = false,
 )
 
 /**
@@ -108,6 +115,8 @@ internal class XcloudStreamSession(
     override val stats: StateFlow<StreamStats?> = statsFlow.asStateFlow()
     private val rumbleFlow = MutableStateFlow<Map<Int, Pair<Float, Float>>>(emptyMap())
     override val rumble: StateFlow<Map<Int, Pair<Float, Float>>> = rumbleFlow.asStateFlow()
+    private val motorsFlow = MutableStateFlow<Map<Int, RumbleMotors>>(emptyMap())
+    override val rumbleMotors: Flow<Map<Int, RumbleMotors>> = motorsFlow.asStateFlow()
     private val promptChannel = Channel<StreamPrompt>(Channel.UNLIMITED)
     override val prompts: Flow<StreamPrompt> = promptChannel.receiveAsFlow()
 
@@ -116,7 +125,7 @@ internal class XcloudStreamSession(
     private var connectJob: Job? = null
 
     // Worker-thread state.
-    private var settings = XcloudSettings()
+    @Volatile private var settings = XcloudSettings()
     private var api: XcloudSessionApi? = null
     @Volatile private var client: XcloudWebRtcClient? = null
     private var message: XcloudMessageChannel? = null
@@ -135,6 +144,9 @@ internal class XcloudStreamSession(
     private val pads = XcloudPadState()
     private var mapper: KeyMouseGamepadMapper? = null
     private var mouseButtons = 0
+    private val aimLock = Any()
+    private var mouseAim: MouseAim? = null
+    private var aimReset: ScheduledFuture<*>? = null
 
     override suspend fun start() {
         if (stopped.get()) return
@@ -246,9 +258,10 @@ internal class XcloudStreamSession(
         client = rtc
         rtc.init()
         rtc.setPollRate(settings.pollingRateHz)
-        // No touch input goes through StreamSession, so don't offer it:
-        // games would otherwise switch to their touch layouts.
-        rtc.setMaxTouchPoints(0)
+        // Xbox takes the touch-point count once, at connect time, so offer
+        // touch up front (as the RN app did on every device but a TV); the
+        // menu's Touch mode decides whether any touch is sent.
+        rtc.setMaxTouchPoints(if (settings.touch) MAX_TOUCH_POINTS else 0)
         rtc.setGamepadState(pads.snapshot())
 
         val send = { name: String -> { text: String -> sendOn(rtc, name, text) } }
@@ -258,7 +271,7 @@ internal class XcloudStreamSession(
             send = send(CHANNEL_MESSAGE),
             config = XcloudMessageChannel.Config(
                 supportedSystemUis = XcloudSystemUi.SUPPORTED_SYSTEM_UIS,
-                touchInputEnabled = false,
+                touchInputEnabled = settings.touch,
             ),
             listener = object : XcloudMessageChannel.Listener {
                 override fun onReady() {
@@ -383,9 +396,19 @@ internal class XcloudStreamSession(
     private fun onRumble(data: XcloudRumbleData) {
         if (!settings.vibration) return
         rumbleReset?.cancel(false)
-        rumbleFlow.value = mapOf(0 to (data.strongMagnitude.toFloat().coerceIn(0f, 1f) to data.weakMagnitude.toFloat().coerceIn(0f, 1f)))
+        val motors = RumbleMotors(
+            strong = data.strongMagnitude.toFloat().coerceIn(0f, 1f),
+            weak = data.weakMagnitude.toFloat().coerceIn(0f, 1f),
+            leftTrigger = data.leftTrigger.toFloat().coerceIn(0f, 1f),
+            rightTrigger = data.rightTrigger.toFloat().coerceIn(0f, 1f),
+        )
+        motorsFlow.value = mapOf(0 to motors)
+        rumbleFlow.value = mapOf(0 to (motors.strong to motors.weak))
         val holdMs = (data.startDelay + data.duration).toLong().coerceAtLeast(1)
-        rumbleReset = worker.schedule({ rumbleFlow.value = mapOf(0 to (0f to 0f)) }, holdMs, TimeUnit.MILLISECONDS)
+        rumbleReset = worker.schedule({
+            motorsFlow.value = mapOf(0 to RumbleMotors())
+            rumbleFlow.value = mapOf(0 to (0f to 0f))
+        }, holdMs, TimeUnit.MILLISECONDS)
     }
 
     private suspend fun renegotiateChat(sdp: String) {
@@ -458,7 +481,7 @@ internal class XcloudStreamSession(
     }
 
     override fun sendGamepad(frame: GamepadFrame) {
-        push(pads.setPad(frame))
+        push { pads.setPad(frame) }
     }
 
     override fun sendKey(input: KeyInput) {
@@ -469,13 +492,45 @@ internal class XcloudStreamSession(
         val mapper = keyMapper()
         val changed = input.buttons xor mouseButtons
         if (changed != 0) {
-            for (button in 0..4) {
-                val bit = 1 shl button
+            for ((bit, button) in XCLOUD_MOUSE_BUTTONS) {
                 if (changed and bit != 0) mapper.mouseButton(button, input.buttons and bit != 0)
             }
             mouseButtons = input.buttons
         }
         if (input.wheel != 0f) mapper.wheel(0f, input.wheel)
+        if (input.dx != 0f || input.dy != 0f) aim(input.dx, input.dy)
+    }
+
+    /** RN handleMouseAimMove: mouse movement drives the right stick, recentred once it stops. */
+    private fun aim(dx: Float, dy: Float) {
+        synchronized(aimLock) { aimLocked(dx, dy) }
+    }
+
+    private fun aimLocked(dx: Float, dy: Float) {
+        // Read once per movement burst, so a change in the editor applies to the next one.
+        val config = mouseAim ?: runCatching { deps.mouseAim(request) }.getOrDefault(MouseAim()).also { mouseAim = it }
+        val (x, y) = config.stick(dx, dy)
+        push { pads.aim(x, y) }
+        aimReset?.cancel(false)
+        aimReset = try {
+            worker.schedule({ recentreAim() }, MouseAim.RECENTRE_MS, TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            null
+        }
+    }
+
+    private fun recentreAim() {
+        synchronized(aimLock) {
+            aimReset = null
+            mouseAim = null
+            push { pads.aim(0f, 0f) }
+        }
+    }
+
+    /** RN NativeTouchOverlay -> queuePointerInput: fingers on the picture as Xbox touch points. */
+    override fun sendTouch(events: List<TouchPointerEvent>) {
+        if (!settings.touch || events.isEmpty()) return
+        client?.queuePointerInput(events.map { it.toXcloud() })
     }
 
     override fun setAudioVolume(volume: Float) {
@@ -523,6 +578,7 @@ internal class XcloudStreamSession(
         client?.dispose()
         client = null
         rumbleReset?.cancel(false)
+        aimReset?.cancel(false)
         mapper?.releaseAll()
     }
 
@@ -544,15 +600,16 @@ internal class XcloudStreamSession(
 
     private fun keyMapper(): KeyMouseGamepadMapper = mapper ?: KeyMouseGamepadMapper(
         sink = object : KeyMouseGamepadMapper.Sink {
-            override fun press(control: GamepadControl) = push(pads.press(control, true))
-            override fun release(control: GamepadControl) = push(pads.press(control, false))
-            override fun moveLeftStick(x: Float, y: Float) = push(pads.moveLeftStick(x, y))
+            override fun press(control: GamepadControl) = push { pads.press(control, true) }
+            override fun release(control: GamepadControl) = push { pads.press(control, false) }
+            override fun moveLeftStick(x: Float, y: Float) = push { pads.moveLeftStick(x, y) }
         },
         bindings = deps.keyMouseBindings(),
     ).also { mapper = it }
 
-    private fun push(frames: List<com.xstreaming.xcloud.XcloudGamepadFrame>) {
-        client?.setGamepadState(frames)
+    /** Builds and hands over the frame under the pad lock, so a frame built earlier never overwrites a newer one. */
+    private fun push(frames: () -> List<com.xstreaming.xcloud.XcloudGamepadFrame>) {
+        synchronized(pads) { client?.setGamepadState(frames()) }
     }
 
     private fun post(block: () -> Unit) {
@@ -585,6 +642,7 @@ internal class XcloudStreamSession(
         const val STATS_INTERVAL_MS = 1_000L
         const val STOP_TIMEOUT_MS = 5_000L
         const val PROCESSED_FRAME_DECODE_MS = 10.0
+        const val MAX_TOUCH_POINTS = 10
 
         /** native-stream's createStableResolutionProcessedFrame(): a steady 10 ms decode. */
         fun stableProcessedFrame(): XcloudMetadataFrame {

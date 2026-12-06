@@ -51,6 +51,21 @@ class CatalogStore(
         write(XCLOUD_KEY, blob)
     }
 
+    /**
+     * Microsoft display-catalog release dates by product id, kept in the same
+     * shared blob as `user.xcloud.releaseDates` (useLibraryScreen.ts).
+     */
+    fun xcloudReleaseDates(): Map<String, String> {
+        val dates = readObject(XCLOUD_KEY)?.get("releaseDates") as? Map<*, *> ?: return emptyMap()
+        return dates.entries.mapNotNull { (k, v) -> (k as? String)?.let { key -> (v as? String)?.let { key to it } } }.toMap()
+    }
+
+    fun saveXcloudReleaseDates(dates: Map<String, String>) {
+        val blob = readJsonObject(XCLOUD_KEY) ?: JsonObject()
+        blob.add("releaseDates", JsonObject().apply { dates.forEach { (id, date) -> addProperty(id, date) } })
+        write(XCLOUD_KEY, blob)
+    }
+
     fun saveXcloudStatus(status: XcloudCatalogStatus) {
         write(
             XCLOUD_STATUS_KEY,

@@ -116,10 +116,12 @@ internal fun LibraryScreen(
     var filterGfn by rememberSaveable { mutableStateOf(false) }
     var filterFavorite by rememberSaveable { mutableStateOf(false) }
     var filterWishlist by rememberSaveable { mutableStateOf(true) }
+    var filterCatalog by rememberSaveable { mutableStateOf(false) }
     // Each mode keeps the order picked there.
     var sortOwned by rememberSaveable { mutableStateOf(defaultSort(LibraryMode.OWNED).name) }
     var sortStore by rememberSaveable { mutableStateOf(defaultSort(LibraryMode.STORE).name) }
-    val sort = SortMode.valueOf(if (mode == LibraryMode.OWNED) sortOwned else sortStore)
+    val sort = runCatching { SortMode.valueOf(if (mode == LibraryMode.OWNED) sortOwned else sortStore) }
+        .getOrDefault(defaultSort(mode))
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
@@ -129,6 +131,13 @@ internal fun LibraryScreen(
         CatalogState.Loading -> emptyList()
     }
     val refreshing = (catalogState as? CatalogState.Ready)?.refreshing == true
+
+    // Prices, Game Pass ids and rank orders: loaded for the titles in the
+    // catalog, and the rank orders only once a sort that uses them is picked.
+    val extras by library.extras.state.collectAsState()
+    LaunchedEffect(titles) { if (titles.isNotEmpty()) library.extras.onCatalog(titles) }
+    LaunchedEffect(sort) { library.extras.onSort(sort) }
+    val providerScope = ProviderScope.of(filterXcloud, filterGfn)
 
     val favoriteKeys = remember(revision) { store.favoriteKeys().toSet() }
     val wishlist = remember(revision) { store.wishlist() }
@@ -163,10 +172,18 @@ internal fun LibraryScreen(
         gfn = filterGfn,
         favorite = filterFavorite,
         wishlist = filterWishlist,
+        catalog = filterCatalog,
         sort = sort,
     )
-    val items = remember(titles, filters, favoriteKeys, wishlist, playHistory) {
-        LibraryList.build(titles, filters, favoriteKeys, wishlist, playHistory)
+    val items = remember(titles, filters, favoriteKeys, wishlist, playHistory, extras) {
+        LibraryList.build(titles, filters, favoriteKeys, wishlist, playHistory, extras)
+    }
+    val wishlistSaleCount = remember(titles, wishlist, extras, providerScope) {
+        if (mode == LibraryMode.STORE) {
+            LibraryList.wishlistSaleCount(titles.associateBy { it.key }, wishlist, extras, providerScope)
+        } else {
+            0
+        }
     }
 
     fun openDetail(item: LibraryItem) = onOpenTitle(item.key)
@@ -252,6 +269,14 @@ internal fun LibraryScreen(
                     onClick = { filterWishlist = !filterWishlist },
                     icon = if (filterWishlist) Icons.Filled.Check else Icons.Filled.Add,
                     big = isTv,
+                    badge = wishlistSaleCount,
+                )
+                FilterPill(
+                    label = stringResource(R.string.library_filter_catalog),
+                    active = filterCatalog && providerScope.catalogAvailable,
+                    onClick = { filterCatalog = !filterCatalog },
+                    big = isTv,
+                    enabled = providerScope.catalogAvailable,
                 )
             }
             val options = sortOptions(mode)
@@ -328,8 +353,8 @@ internal fun LibraryScreen(
                     isTv = isTv,
                     favoriteKeys = favoriteKeys,
                     wishlistKeys = wishlistKeys,
-                    scopeXcloud = !filterGfn || filterXcloud,
-                    scopeGfn = !filterXcloud || filterGfn,
+                    extras = extras,
+                    providerScope = providerScope,
                     onOpen = ::open,
                     onOpenDetail = ::openDetail,
                     onToggleSave = ::toggleSave,
@@ -345,6 +370,9 @@ internal fun LibraryScreen(
 private fun sortLabel(sort: SortMode): String = stringResource(
     when (sort) {
         SortMode.RECENT -> R.string.library_sort_recent
+        SortMode.DISCOUNT -> R.string.library_sort_discount
+        SortMode.POPULAR -> R.string.library_sort_popular
+        SortMode.NEWEST -> R.string.library_sort_newest
         SortMode.NAME -> R.string.library_sort_name
     },
 )
@@ -493,8 +521,8 @@ private fun TitleGrid(
     isTv: Boolean,
     favoriteKeys: Set<String>,
     wishlistKeys: Set<String>,
-    scopeXcloud: Boolean,
-    scopeGfn: Boolean,
+    extras: LibraryExtras,
+    providerScope: ProviderScope,
     onOpen: (LibraryItem) -> Unit,
     onOpenDetail: (LibraryItem) -> Unit,
     onToggleSave: (LibraryItem) -> Unit,
@@ -516,8 +544,10 @@ private fun TitleGrid(
                 TitleCard(
                     item = item,
                     isTv = isTv,
-                    scopeXcloud = scopeXcloud,
-                    scopeGfn = scopeGfn,
+                    scopeXcloud = providerScope.xcloud,
+                    scopeGfn = providerScope.gfn,
+                    sale = LibraryRanking.sale(item.title, extras, providerScope, item.wishlistOnly),
+                    inGamePass = LibraryRanking.inGamePass(item.title, extras, providerScope),
                     saved = if (owned) item.key in favoriteKeys else item.key in wishlistKeys,
                     onOpen = { onOpen(item) },
                     onOpenDetail = { onOpenDetail(item) },
@@ -534,6 +564,8 @@ private fun TitleCard(
     isTv: Boolean,
     scopeXcloud: Boolean,
     scopeGfn: Boolean,
+    sale: Sale,
+    inGamePass: Boolean,
     saved: Boolean,
     onOpen: () -> Unit,
     onOpenDetail: () -> Unit,
@@ -618,9 +650,21 @@ private fun TitleCard(
                 if (title.xcloud != null && scopeXcloud) {
                     ProviderBadge("X", Palette.Provider.xbox, title.xcloud.hasEntitlement, badge)
                 }
+                if (inGamePass) {
+                    GamePassMark(stringResource(R.string.library_included_game_pass), badge)
+                }
                 if (title.gfn != null && scopeGfn) {
                     ProviderBadge("N", Palette.Provider.gfn, title.gfn.variants.any { it.owned }, badge)
                 }
+            }
+            if (sale.percent > 0) {
+                SaleBadge(
+                    sale = sale,
+                    big = isTv,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(if (isTv) 8.dp else 5.dp),
+                )
             }
             Text(
                 text = title.title,

@@ -1,0 +1,319 @@
+package com.xstreaming.library
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.xstreaming.auth.AuthRepository
+import com.xstreaming.catalog.CatalogLocale
+import com.xstreaming.catalog.CatalogStore
+import com.xstreaming.catalog.CatalogTitle
+import com.xstreaming.catalog.GfnCatalogClient
+import com.xstreaming.catalog.PopularOrderClient
+import com.xstreaming.catalog.SteamPriceClient
+import com.xstreaming.catalog.SteamPriceInfo
+import com.xstreaming.catalog.XcloudCatalogClient
+import com.xstreaming.chart.StorePrice
+import com.xstreaming.chart.StorePriceCache
+import com.xstreaming.chart.StorePriceClient
+import com.xstreaming.chart.StoreProducts
+import com.xstreaming.core.data.KeyValueStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/**
+ * Loads [LibraryExtras] the way useLibraryScreen.ts did, from and into the
+ * RN app's own caches (same keys and JSON shapes, so a user coming from the
+ * RN build keeps theirs):
+ *
+ * - Microsoft Store prices + Game Pass ids: `user.xcloud.prices` (24h, shared with the Store chart)
+ * - Steam prices: `user.steam.prices` (24h)
+ * - xCloud popularity order: `user.xcloud.popular` (24h, only once Popular is picked)
+ * - xCloud release dates: `user.xcloud`'s `releaseDates`
+ * - GFN Most Popular / Newest orders: `gfn.rank.popular` / `gfn.rank.newest` (24h, signed in only)
+ */
+class LibraryExtrasLoader(
+    private val kv: KeyValueStore,
+    private val auth: AuthRepository,
+    private val scope: CoroutineScope,
+    private val preferredGameLanguage: () -> String?,
+    private val appLocale: () -> String,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val mutableState = MutableStateFlow(LibraryExtras())
+    val state: StateFlow<LibraryExtras> = mutableState.asStateFlow()
+
+    private val catalogStore = CatalogStore(kv, now)
+    private val priceCache = StorePriceCache(kv, now)
+    private val priceClient = StorePriceClient()
+
+    // Signatures of what is already loaded or loading, as the RN refs were.
+    @Volatile private var priceSig = ""
+    @Volatile private var steamSig = ""
+    @Volatile private var releaseIds: Set<String> = emptySet()
+    @Volatile private var popularMarket = ""
+    private val gfnRankLoading = HashSet<String>()
+
+    private fun region(): StorePrice.MarketLanguage =
+        StorePrice.deriveMarketLanguage(preferredGameLanguage(), deviceRegion())
+
+    private fun deviceRegion(): String? =
+        Locale.getDefault().country.takeIf { Regex("^[A-Za-z]{2}$").matches(it) }
+
+    /** Prices, Steam prices and release dates for the titles now in the catalog. */
+    fun onCatalog(titles: List<CatalogTitle>) {
+        val productIds = titles.mapNotNull { it.xcloud?.productId?.takeIf(String::isNotEmpty) }.distinct()
+        loadStorePrices(productIds)
+        loadReleaseDates(productIds)
+        // Owned titles first, so their sale badge doesn't wait behind thousands of others.
+        val steamIds = (
+            titles.flatMap { t -> t.gfn?.variants.orEmpty().filter { it.owned }.mapNotNull { it.steamAppId } } +
+                titles.flatMap { t -> t.gfn?.variants.orEmpty().mapNotNull { it.steamAppId } }
+            ).filter { it.isNotEmpty() }.distinct()
+        loadSteamPrices(steamIds)
+    }
+
+    /** The rank orders the picked sort needs, fetched only once it is picked. */
+    fun onSort(sort: SortMode) {
+        when (sort) {
+            SortMode.POPULAR -> {
+                loadXcloudPopular()
+                loadGfnRank(GFN_POPULAR)
+            }
+            SortMode.NEWEST -> loadGfnRank(GFN_NEWEST)
+            else -> Unit
+        }
+    }
+
+    private fun loadStorePrices(productIds: List<String>) {
+        if (productIds.isEmpty()) return
+        val (market, language) = region()
+        val sig = "$market:${productIds.size}"
+        if (priceSig == sig) return
+        priceSig = sig
+        scope.launch {
+            val cache = priceCache.fresh(market)
+            if (cache != null) {
+                mutableState.update {
+                    it.copy(xboxPrices = cache.prices, gamePass = cache.gamePass.orEmpty())
+                }
+                if (cache.sig == sig && cache.complete) return@launch
+            }
+            val fetched = runCatching { priceClient.fetchWithRetry(productIds, market, language) }
+                .getOrElse { StoreProducts(ok = false) }
+            if (fetched.prices.isNotEmpty() || fetched.gamePass.isNotEmpty()) {
+                mutableState.update {
+                    it.copy(xboxPrices = it.xboxPrices + fetched.prices, gamePass = it.gamePass + fetched.gamePass)
+                }
+            }
+            if (fetched.ok) priceCache.save(fetched, market, sig) else priceSig = ""
+        }
+    }
+
+    private fun loadReleaseDates(productIds: List<String>) {
+        if (productIds.isEmpty()) return
+        val ids = productIds.toSet()
+        if (ids == releaseIds) return
+        releaseIds = ids
+        scope.launch {
+            var dates = catalogStore.xcloudReleaseDates()
+            publishReleaseDates(productIds, dates)
+            val missing = productIds.filter { dates[it] == null }
+            if (missing.isEmpty()) return@launch
+            val fetched = runCatching { withContext(Dispatchers.IO) { XcloudCatalogClient.getReleaseDates(missing) } }
+                .getOrDefault(emptyMap())
+            if (fetched.isEmpty()) return@launch
+            dates = catalogStore.xcloudReleaseDates() + fetched
+            catalogStore.saveXcloudReleaseDates(dates)
+            publishReleaseDates(productIds, dates)
+        }
+    }
+
+    private fun publishReleaseDates(productIds: List<String>, dates: Map<String, String>) {
+        val rank = LibraryRanking.releaseDateRank(productIds, dates, now())
+        mutableState.update { it.copy(xcloudNewest = rank) }
+    }
+
+    private fun loadSteamPrices(appIds: List<String>) {
+        if (appIds.isEmpty()) return
+        val cc = deviceRegion()?.uppercase(Locale.ROOT) ?: "US"
+        val sig = "$cc:${appIds.size}"
+        if (steamSig == sig) return
+        steamSig = sig
+        scope.launch {
+            val cache = readSteamCache(cc)
+            if (cache != null) {
+                mutableState.update { it.copy(steamPrices = cache.first) }
+                if (cache.second == sig) return@launch
+            }
+            val fetched = runCatching { SteamPriceClient.fetchPrices(appIds, cc) }.getOrDefault(emptyMap())
+            if (fetched.isEmpty()) {
+                steamSig = ""
+                return@launch
+            }
+            mutableState.update { it.copy(steamPrices = it.steamPrices + fetched) }
+            saveSteamCache(mutableState.value.steamPrices, cc, sig)
+        }
+    }
+
+    private fun loadXcloudPopular() {
+        val (market, language) = region()
+        if (popularMarket == market) return
+        popularMarket = market
+        scope.launch {
+            val cached = readOrder(POPULAR_KEY) { it.str("market") == market }
+            if (cached != null) {
+                mutableState.update { it.copy(xcloudPopular = LibraryRanking.buildRank(cached)) }
+                return@launch
+            }
+            val order = runCatching { withContext(Dispatchers.IO) { PopularOrderClient.fetchOrder(market, language) } }
+                .getOrNull()
+            if (order == null) {
+                popularMarket = ""
+                return@launch
+            }
+            writeJson(
+                POPULAR_KEY,
+                JsonObject().apply {
+                    add("order", order.toJsonArray())
+                    addProperty("market", market)
+                    addProperty("updatedAt", now())
+                },
+            )
+            mutableState.update { it.copy(xcloudPopular = LibraryRanking.buildRank(order)) }
+        }
+    }
+
+    private fun loadGfnRank(kind: String) {
+        synchronized(gfnRankLoading) { if (!gfnRankLoading.add(kind)) return }
+        scope.launch {
+            var loaded = false
+            try {
+                val key = GFN_RANK_PREFIX + kind
+                val order = readOrder(key) { true }
+                    ?: run {
+                        val token = runCatching { auth.gfnJwt() }.getOrNull() ?: return@launch
+                        val sort = if (kind == GFN_POPULAR) GFN_SORT_MOST_POPULAR else GFN_SORT_LAST_ADDED
+                        val locale = CatalogLocale.gfnGraphqlLocale(appLocale())
+                        val fetched = runCatching {
+                            withContext(Dispatchers.IO) { GfnCatalogClient.getCatalogOrder(token, locale, sort) }
+                        }.getOrDefault(emptyList())
+                        if (fetched.isEmpty()) return@launch
+                        writeJson(
+                            key,
+                            JsonObject().apply {
+                                add("order", fetched.toJsonArray())
+                                addProperty("updatedAt", now())
+                            },
+                        )
+                        fetched
+                    }
+                val rank = LibraryRanking.buildRank(order)
+                mutableState.update { if (kind == GFN_POPULAR) it.copy(gfnPopular = rank) else it.copy(gfnNewest = rank) }
+                loaded = true
+            } finally {
+                // Signed out or failed: try again the next time the sort is picked.
+                if (!loaded) synchronized(gfnRankLoading) { gfnRankLoading.remove(kind) }
+            }
+        }
+    }
+
+    // ---- RN cache shapes ----
+
+    private fun readJson(key: String): JsonObject? = try {
+        kv.getString(key)?.let { JsonParser.parseString(it) }?.takeIf { it.isJsonObject }?.asJsonObject
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun writeJson(key: String, value: JsonObject) {
+        try {
+            kv.putString(key, value.toString())
+        } catch (e: Exception) {
+            // As in JS: a failed write only means a refetch next time.
+        }
+    }
+
+    private fun JsonObject.str(name: String): String? =
+        get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+    private fun JsonObject.long(name: String): Long? =
+        get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong
+
+    /** `{order: string[], updatedAt, ...}` younger than a day (getFreshPopularOrder / getFreshGfnRankOrder). */
+    private fun readOrder(key: String, accept: (JsonObject) -> Boolean): List<String>? {
+        val root = readJson(key) ?: return null
+        val order = root.get("order")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        val updatedAt = root.long("updatedAt") ?: return null
+        if (now() - updatedAt >= TTL_MS || !accept(root)) return null
+        return order.mapNotNull { e -> e.takeIf { it.isJsonPrimitive }?.asString }
+    }
+
+    private fun List<String>.toJsonArray(): JsonArray = JsonArray().also { array -> forEach { array.add(it) } }
+
+    /** steamPriceCache.ts: `{priceMap, cc, sig?, updatedAt}`; prices with the sig they were fetched for. */
+    private fun readSteamCache(cc: String): Pair<Map<String, SteamPriceInfo>, String?>? {
+        val root = readJson(STEAM_KEY) ?: return null
+        val updatedAt = root.long("updatedAt") ?: return null
+        if (root.str("cc") != cc || now() - updatedAt >= TTL_MS) return null
+        val map = root.get("priceMap")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val prices = map.entrySet().mapNotNull { (id, value) ->
+            val p = value.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+            val final = p.long("final") ?: return@mapNotNull null
+            id to SteamPriceInfo(
+                currencyCode = p.str("currencyCode").orEmpty(),
+                initial = p.long("initial") ?: final,
+                final = final,
+                discountPercent = p.long("discountPercent")?.toInt() ?: 0,
+            )
+        }.toMap()
+        return prices to root.str("sig")
+    }
+
+    private fun saveSteamCache(prices: Map<String, SteamPriceInfo>, cc: String, sig: String) {
+        writeJson(
+            STEAM_KEY,
+            JsonObject().apply {
+                add(
+                    "priceMap",
+                    JsonObject().apply {
+                        prices.forEach { (id, p) ->
+                            add(
+                                id,
+                                JsonObject().apply {
+                                    addProperty("currencyCode", p.currencyCode)
+                                    addProperty("initial", p.initial)
+                                    addProperty("final", p.final)
+                                    addProperty("discountPercent", p.discountPercent)
+                                },
+                            )
+                        }
+                    },
+                )
+                addProperty("cc", cc)
+                addProperty("sig", sig)
+                addProperty("updatedAt", now())
+            },
+        )
+    }
+
+    companion object {
+        /** Shared with the RN app; never rename. */
+        const val STEAM_KEY = "user.steam.prices"
+        const val POPULAR_KEY = "user.xcloud.popular"
+        const val GFN_RANK_PREFIX = "gfn.rank."
+        const val GFN_POPULAR = "popular"
+        const val GFN_NEWEST = "newest"
+        const val TTL_MS = 24L * 60 * 60 * 1000
+
+        /** gfnCatalog.ts's GFN_SORT_MOST_POPULAR / GFN_SORT_LAST_ADDED. */
+        const val GFN_SORT_MOST_POPULAR = "itemMetadata.gfnPopularityRank:ASC,sortName:ASC"
+        const val GFN_SORT_LAST_ADDED = "computedValues.libraryAddedDate:DESC,sortName:ASC"
+    }
+}

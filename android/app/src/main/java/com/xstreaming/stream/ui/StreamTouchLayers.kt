@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.platform.LocalDensity
 import com.xstreaming.input.PointerInput
 import com.xstreaming.stream.TouchPointerEvent
 import kotlinx.coroutines.Job
@@ -74,6 +75,10 @@ internal fun MouseTrackpadLayer(
     val scope = rememberCoroutineScope()
     val holdJob = remember { arrayOfNulls<Job>(1) }
     val fingers = remember { IntArray(1) }
+    // The trackpad works in dp, as RN's PanResponder pageX/pageY did.
+    val density = LocalDensity.current.density
+    fun MotionEvent.dpPoints(skipIndex: Int = -1) =
+        points(skipIndex).map { it.copy(x = it.x / density, y = it.y / density) }
     DisposableEffect(trackpad) {
         onDispose {
             holdJob[0]?.cancel()
@@ -91,16 +96,16 @@ internal fun MouseTrackpadLayer(
                         delay(MouseTrackpad.HOLD_TO_DRAG_MS)
                         trackpad.onHoldTimeout(SystemClock.uptimeMillis(), fingers[0]).forEach { send(it) }
                     }
-                    trackpad.onDown(event.points(), now)
+                    trackpad.onDown(event.dpPoints(), now)
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
                     fingers[0] = event.pointerCount
-                    trackpad.onMove(event.points())
+                    trackpad.onMove(event.dpPoints())
                 }
-                MotionEvent.ACTION_MOVE -> trackpad.onMove(event.points())
+                MotionEvent.ACTION_MOVE -> trackpad.onMove(event.dpPoints())
                 MotionEvent.ACTION_POINTER_UP -> {
                     fingers[0] = event.pointerCount - 1
-                    trackpad.onMove(event.points(skipIndex = event.actionIndex))
+                    trackpad.onMove(event.dpPoints(skipIndex = event.actionIndex))
                 }
                 MotionEvent.ACTION_UP -> {
                     fingers[0] = 0

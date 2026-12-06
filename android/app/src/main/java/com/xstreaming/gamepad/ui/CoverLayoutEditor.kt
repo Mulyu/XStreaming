@@ -1,5 +1,8 @@
 package com.xstreaming.gamepad.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +20,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,17 +47,48 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 /**
- * Kotlin side of features/controller-customization coverGamepadBus: the cover
- * buttons currently shown on a foldable's cover screen. The editor pushes each
- * change here so a cover renderer (owned by the stream screen, S7/S10) can
- * preview the layout live.
+ * Kotlin side of features/controller-customization coverGamepadBus: joins the
+ * foldable cover screen ([CoverDisplay]) to the stream screen. The stream
+ * registers its press/release handlers and marks a game live while
+ * connected; the editor pushes each layout change so the cover previews it.
+ * Main thread only.
  */
 object CoverGamepadBus {
     private val _layout = MutableStateFlow<List<CoverButton>>(emptyList())
     val layout: StateFlow<List<CoverButton>> = _layout.asStateFlow()
 
+    private val _active = MutableStateFlow(false)
+
+    /** A stream is connected, so the cover shows its buttons (not the idle text). */
+    val active: StateFlow<Boolean> = _active.asStateFlow()
+
+    private var onPressIn: ((String) -> Unit)? = null
+    private var onPressOut: ((String) -> Unit)? = null
+
     fun setLayout(buttons: List<CoverButton>) {
         _layout.value = buttons
+    }
+
+    fun setActive(value: Boolean) {
+        _active.value = value
+    }
+
+    fun setHandlers(pressIn: (String) -> Unit, pressOut: (String) -> Unit) {
+        onPressIn = pressIn
+        onPressOut = pressOut
+    }
+
+    fun clearHandlers() {
+        onPressIn = null
+        onPressOut = null
+    }
+
+    fun pressIn(name: String) {
+        onPressIn?.invoke(name)
+    }
+
+    fun pressOut(name: String) {
+        onPressOut?.invoke(name)
     }
 }
 
@@ -60,8 +96,9 @@ object CoverGamepadBus {
  * Port of CoverLayoutOverlay: arrange a profile's cover-screen buttons on the
  * inner screen, which stands in for the cover. Positions and sizes are
  * fractions of the surface. The "enable" switch is written at once (as RN
- * does); the layout only on Save. Presenting the cover display itself is the
- * stream screen's job (RN CoverDisplayManager, which has no Kotlin API yet).
+ * does); the layout only on Save. The cover is presented while editing so the
+ * layout previews live there during a stream; leaving dismisses it, and the
+ * stream screen brings it back if the profile has it enabled.
  */
 @Composable
 fun CoverLayoutEditor(store: GamepadProfileStore, profileName: String, onClose: () -> Unit) {
@@ -75,6 +112,12 @@ fun CoverLayoutEditor(store: GamepadProfileStore, profileName: String, onClose: 
         var buttons by remember { mutableStateOf<List<CoverButton>>(emptyList()) }
         var enabled by remember { mutableStateOf(false) }
         var current by remember { mutableStateOf<String?>(null) }
+
+        val context = LocalContext.current
+        DisposableEffect(profileName) {
+            context.findActivity()?.let { CoverDisplay.present(it) }
+            onDispose { CoverDisplay.dismiss() }
+        }
 
         LaunchedEffect(profileName) {
             val initial = store.coverLayout(profileName)
@@ -202,4 +245,10 @@ fun CoverLayoutEditor(store: GamepadProfileStore, profileName: String, onClose: 
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

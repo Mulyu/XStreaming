@@ -47,12 +47,16 @@ internal data class RailState(
     val connected: Boolean,
     val isGfn: Boolean,
     val inputMode: StreamInputMode,
+    val keyboardOpen: Boolean = false,
     val mouseSensitivity: Float,
     val vibration: Boolean,
     val showMic: Boolean,
     val micOn: Boolean,
     val volume: Float,
     val showPerf: Boolean,
+    /** The foldable's cover display can show the cover buttons now. */
+    val coverAvailable: Boolean = false,
+    val coverOn: Boolean = false,
     val screenPosition: ScreenPosition,
     val videoFormat: String,
     val fsr: Boolean,
@@ -63,10 +67,12 @@ internal interface RailActions {
     fun setInputMode(mode: StreamInputMode)
     fun editVirtualGamepad()
     fun setMouseSensitivity(value: Float)
+    fun setKeyboard(open: Boolean) = Unit
     fun setVibration(enabled: Boolean)
     fun setMic(enabled: Boolean)
     fun setVolume(value: Float)
     fun setShowPerf(enabled: Boolean)
+    fun setCoverControls(enabled: Boolean)
     fun setScreenPosition(position: ScreenPosition)
     fun cycleVideoFormat()
     fun setFsr(enabled: Boolean)
@@ -112,9 +118,12 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
                     RailRow(stringResource(R.string.stream_input_mouse), selected = state.inputMode == StreamInputMode.MOUSE) {
                         actions.setInputMode(StreamInputMode.MOUSE)
                     }
-                    RailRow(stringResource(R.string.stream_input_touch), selected = state.inputMode == StreamInputMode.TOUCH) {
-                        actions.setInputMode(StreamInputMode.TOUCH)
-                    }
+                }
+                // Native touch: GFN and xCloud alike, as in the RN rail.
+                RailRow(stringResource(R.string.stream_input_touch), selected = state.inputMode == StreamInputMode.TOUCH) {
+                    actions.setInputMode(StreamInputMode.TOUCH)
+                }
+                if (state.isGfn) {
                     if (state.inputMode == StreamInputMode.MOUSE) {
                         RailSlider(
                             label = stringResource(R.string.stream_mouse_sensitivity),
@@ -130,6 +139,9 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
                     RailRow(stringResource(R.string.stream_edit_gamepad), selected = false) { actions.editVirtualGamepad() }
                 }
                 RailToggle(stringResource(R.string.stream_vibration), state.vibration, actions::setVibration)
+                if (state.isGfn && state.inputMode == StreamInputMode.TOUCH) {
+                    RailToggle(stringResource(R.string.stream_keyboard), state.keyboardOpen, actions::setKeyboard)
+                }
 
                 Group(stringResource(R.string.stream_group_audio))
                 if (state.showMic) {
@@ -146,6 +158,9 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
 
                 Group(stringResource(R.string.stream_group_display))
                 RailToggle(stringResource(R.string.stream_perf_stats), state.showPerf, actions::setShowPerf)
+                if (state.coverAvailable) {
+                    RailToggle(stringResource(R.string.stream_cover_controls), state.coverOn, actions::setCoverControls)
+                }
                 Text(
                     stringResource(R.string.stream_screen_position),
                     color = Palette.textSoft,
