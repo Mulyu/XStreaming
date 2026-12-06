@@ -99,7 +99,9 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
     }
 
     // Back opens / closes the control rail instead of leaving the stream.
-    BackHandler { controller.toggleRail() }
+    // Before the stream first connects there is nothing to keep: Back
+    // leaves, as in the RN app.
+    BackHandler { if (controller.everConnected) controller.toggleRail() else controller.disconnect() }
     // Declared later, so it wins while the editor is open: Back leaves the editor unsaved.
     BackHandler(enabled = controller.padEditorOpen) { controller.closePadEditor() }
 
@@ -258,6 +260,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                 onSave = controller::savePadEditor,
                 onCancel = controller::closePadEditor,
                 onResetToDefault = if (controller.gameProfileKey.isNotEmpty()) controller::resetPadProfile else null,
+                translucent = true,
             )
         }
     }

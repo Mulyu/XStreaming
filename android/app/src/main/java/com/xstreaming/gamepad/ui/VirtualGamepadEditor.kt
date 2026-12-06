@@ -97,8 +97,14 @@ fun VirtualGamepadEditor(
     onSave: (GamepadEditorResult) -> Unit,
     onCancel: () -> Unit,
     onResetToDefault: (() -> Unit)? = null,
+    // Over a running stream: the game stays visible behind the layout (RN
+    // overlay was black at 55%).
+    translucent: Boolean = false,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Palette.bg)) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize()
+            .background(if (translucent) androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f) else Palette.bg),
+    ) {
         val surfaceW = maxWidth.value.toDouble()
         val surfaceH = maxHeight.value.toDouble()
         EditorSurface(store, profileName, profileLabel, surfaceW, surfaceH, onSave, onCancel, onResetToDefault)

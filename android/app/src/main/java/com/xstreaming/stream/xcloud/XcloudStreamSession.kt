@@ -497,7 +497,7 @@ internal class XcloudStreamSession(
             }
             mouseButtons = input.buttons
         }
-        if (input.wheel != 0f) mapper.wheel(0f, input.wheel)
+        if (input.wheel != 0f || input.wheelX != 0f) mapper.wheel(input.wheelX, input.wheel)
         if (input.dx != 0f || input.dy != 0f) aim(input.dx, input.dy)
     }
 
