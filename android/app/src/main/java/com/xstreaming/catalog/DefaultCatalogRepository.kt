@@ -44,6 +44,7 @@ class DefaultCatalogRepository(
     override val state: StateFlow<CatalogState> = mutableState.asStateFlow()
 
     private val refreshLock = Mutex()
+    private val fullLock = Mutex()
     private val publishLock = Any()
     private val cacheLoaded = CompletableDeferred<Unit>()
 
@@ -54,6 +55,9 @@ class DefaultCatalogRepository(
     @Volatile private var refreshing = false
     @Volatile private var refreshedOnce = false
     @Volatile private var lastFailed = false
+    @Volatile private var fullLoading = false
+    @Volatile private var listOutcomes: List<Outcome> = emptyList()
+    @Volatile private var fullOutcome: Outcome? = null
 
     init {
         scope.launch {
@@ -81,6 +85,7 @@ class DefaultCatalogRepository(
     override fun find(key: String): CatalogTitle? = byKey[key]
 
     override suspend fun refresh(force: Boolean) {
+        var gfnToken: String? = null
         refreshLock.withLock {
             cacheLoaded.await()
             refreshing = true
@@ -88,22 +93,65 @@ class DefaultCatalogRepository(
             try {
                 val slug = CatalogLocale.gfnSlug(appLocale())
                 val graphqlLocale = CatalogLocale.gfnGraphqlLocale(appLocale())
-                val outcomes = coroutineScope {
+                listOutcomes = coroutineScope {
                     // CloudMatch/GraphQL take the GFN JWT (getValidGfnJwt() in the RN app).
-                    val gfnToken = async { runCatching { auth.gfnJwt() }.getOrNull() }
-                    val xcloud = async { refreshXcloud(force) }
-                    val owned = async { refreshOwned(force, slug, graphqlLocale) { gfnToken.await() } }
-                    val full = async { refreshFullCatalog(force, slug, graphqlLocale) { gfnToken.await() } }
-                    listOf(xcloud.await(), owned.await(), full.await())
+                    val token = async { runCatching { auth.gfnJwt() }.getOrNull() }
+                    // Each source paints as soon as it lands, like the RN
+                    // screen's independent setState calls: xCloud must not
+                    // wait on GFN (and vice versa).
+                    val xcloud = async { refreshXcloud(force).also { publish() } }
+                    val owned = async { refreshOwned(force, slug, graphqlLocale) { token.await() }.also { publish() } }
+                    val result = listOf(xcloud.await(), owned.await())
+                    gfnToken = token.await()
+                    result
                 }
-                val tried = outcomes.filter { it != Outcome.SKIPPED }
-                lastFailed = tried.isNotEmpty() && tried.all { it == Outcome.FAILED }
+                // With a GFN token the full catalog is tried next; judge
+                // "every source failed" once it lands so a failed xCloud
+                // doesn't flash an error before GFN's list arrives.
+                if (gfnToken == null) {
+                    fullOutcome = null
+                    lastFailed = failed()
+                }
             } finally {
                 refreshing = false
                 refreshedOnce = true
                 publish()
             }
         }
+        refreshFullCatalogInBackground(force) { gfnToken }
+    }
+
+    /**
+     * GFN's full catalog is up to 40 sequential pages, so like the RN
+     * screen's loadGfnFullCatalog it stays out of [refreshing]: the spinner
+     * and the xCloud/owned lists don't wait for it, and it paints whenever it
+     * lands. A refresh while one is already running doesn't start another.
+     */
+    private suspend fun refreshFullCatalogInBackground(force: Boolean, token: suspend () -> String?) {
+        if (!fullLock.tryLock()) return
+        try {
+            fullLoading = true
+            publish()
+            val slug = CatalogLocale.gfnSlug(appLocale())
+            val graphqlLocale = CatalogLocale.gfnGraphqlLocale(appLocale())
+            fullOutcome = try {
+                refreshFullCatalog(force, slug, graphqlLocale, token)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Outcome.FAILED
+            }
+            lastFailed = failed()
+        } finally {
+            fullLoading = false
+            fullLock.unlock()
+            publish()
+        }
+    }
+
+    private fun failed(): Boolean {
+        val tried = (listOutcomes + listOfNotNull(fullOutcome)).filter { it != Outcome.SKIPPED }
+        return tried.isNotEmpty() && tried.all { it == Outcome.FAILED }
     }
 
     private suspend fun refreshXcloud(force: Boolean): Outcome {
@@ -179,7 +227,7 @@ class DefaultCatalogRepository(
             )
             byKey = titles.associateBy { it.key }
             mutableState.value = when {
-                refreshing && titles.isEmpty() -> CatalogState.Loading
+                (refreshing || fullLoading) && titles.isEmpty() -> CatalogState.Loading
                 refreshing -> CatalogState.Ready(titles, refreshing = true)
                 lastFailed -> CatalogState.Failed(failureMessage(), stale = titles)
                 titles.isEmpty() && !refreshedOnce -> CatalogState.Loading
