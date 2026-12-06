@@ -174,7 +174,7 @@ internal fun LibraryScreen(
             emptyList()
         } else {
             val inCatalog = titles.mapTo(HashSet()) { it.key }
-            wishlist.filter { it.key !in inCatalog && it.refs?.isEmpty == false }
+            wishlist.filter { it.key !in inCatalog && it.refs?.isEmpty == false }.distinctBy { it.key }
         }
     }
     val wishlistOutsideSig = wishlistOutside.joinToString("|") { "${it.key}:${it.refs?.xbox}:${it.refs?.steam}" }

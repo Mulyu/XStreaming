@@ -68,10 +68,15 @@ object LibraryList {
         val wishlistOn = !ownedMode && filters.wishlist
         val wishlistKeys = wishlist.mapTo(HashSet()) { it.key }
 
-        var list: List<LibraryItem> = catalog.map { LibraryItem(it) }
+        // The catalog is keyed by construction (buildUnifiedCatalog); distinctBy is a cheap guard so a
+        // stray repeat can never reach the Lazy grid's keys.
+        var list: List<LibraryItem> = catalog.distinctBy { it.key }.map { LibraryItem(it) }
         if (wishlistOn) {
             val inCatalog = catalog.mapTo(HashSet()) { it.key }
-            list = list + wishlist.filter { it.key !in inCatalog }.map(::wishlistStub)
+            // distinctBy: the stored wishlist can repeat a key, and two cells with one key
+            // crash the Lazy grid ("Key ... was already used"). The first entry wins; the
+            // stored wishlist itself is left as it is.
+            list = list + wishlist.filter { it.key !in inCatalog }.distinctBy { it.key }.map(::wishlistStub)
         }
         val providerFilterActive = filters.xcloud || filters.gfn
         if (providerFilterActive) {
@@ -137,7 +142,7 @@ object LibraryList {
         wishlist: List<WishlistEntry>,
         extras: LibraryExtras,
         scope: ProviderScope,
-    ): Int = wishlist.count { entry ->
+    ): Int = wishlist.distinctBy { it.key }.count { entry ->
         val title = catalog[entry.key]
         val sale = if (title != null) {
             LibraryRanking.sale(title, extras, scope)
