@@ -1,5 +1,6 @@
 package com.xstreaming.gamepad.ui
 
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,9 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,8 +67,11 @@ internal fun DraggableItem(
             .size(width.dp, height.dp)
             .then(if (focusShape != null) Modifier.tvFocusRing(focusShape) else Modifier.tvFocusRing())
             .onKeyEvent { event ->
-                val isConfirm = event.key == Key.Enter || event.key == Key.DirectionCenter ||
-                    event.key == Key.NumPadEnter || event.key == Key.ButtonA
+                // Native key codes: Key.DirectionCenter / NumPadEnter / ButtonA are still
+                // experimental in this Compose version.
+                val code = event.nativeKeyEvent.keyCode
+                val isConfirm = code == AndroidKeyEvent.KEYCODE_ENTER || code == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                    code == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER || code == AndroidKeyEvent.KEYCODE_BUTTON_A
                 if (isConfirm && event.type == KeyEventType.KeyUp) {
                     tap()
                     true
