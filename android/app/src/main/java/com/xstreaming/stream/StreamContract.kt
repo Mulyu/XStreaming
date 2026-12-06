@@ -4,8 +4,10 @@ import android.net.Uri
 import com.xstreaming.input.GamepadFrame
 import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.webrtc.VideoSink
 
 /**
@@ -131,17 +133,56 @@ interface StreamSession {
     /** True once the service offered a microphone line (the menu shows the mic button only then). */
     val micAvailable: StateFlow<Boolean> get() = NO_MIC
 
-    /**
-     * Starts or stops sending the microphone. RECORD_AUDIO must already be
-     * granted. Returns whether the mic is now sending.
-     */
-    suspend fun setMicEnabled(enabled: Boolean): Boolean = false
-
-    /** Remote audio gain 0..1 (background mute / foreground restore). */
-    fun setRemoteAudioVolume(volume: Float) = Unit
-
     /** Rumble from the service, as (strongMotor, weakMotor) 0..1 per pad index. */
     val rumble: StateFlow<Map<Int, Pair<Float, Float>>>
+
+    /** Prompts the service asks the stream screen to show (xCloud system UI). */
+    val prompts: Flow<StreamPrompt> get() = emptyFlow()
+
+    /** Remote game audio volume, 0..1 (0 while backgrounded). */
+    fun setAudioVolume(volume: Float) = Unit
+
+    /** Turns the voice-chat mic on or off; false when it could not start. */
+    suspend fun setMicEnabled(enabled: Boolean): Boolean = false
+
+    /** Asks the service for a fresh video keyframe (e.g. after the video view was recreated). */
+    fun requestKeyframe() = Unit
+}
+
+/**
+ * Something the service asks the player to show mid-stream. Answer every
+ * prompt that carries a callback exactly once, also when the screen closes.
+ */
+sealed class StreamPrompt {
+    /**
+     * A dialog with up to three buttons (ShowMessageDialog). Call [respond]
+     * with the chosen button's [Button.result], or with [cancelIndex] when
+     * dismissed. The RN screen also left the stream ~500 ms after a button
+     * whose label contains "QUIT".
+     */
+    data class MessageDialog(
+        val title: String,
+        val content: String,
+        val buttons: List<Button>,
+        val defaultIndex: Int,
+        val cancelIndex: Int,
+        val respond: (Int) -> Unit,
+    ) : StreamPrompt() {
+        data class Button(val label: String, val result: Int)
+    }
+
+    /** The game wants text (ShowVirtualKeyboard). [submit] the text, or null to cancel. */
+    data class TextInput(
+        val title: String,
+        val description: String,
+        val defaultText: String,
+        val maxLength: Int?,
+        val inputScope: Int,
+        val submit: (String?) -> Unit,
+    ) : StreamPrompt()
+
+    /** Cloud gaming time left this month (ShowGameTimeNotification); [active] while the clock runs. */
+    data class GameTime(val secondsLeft: Long, val active: Boolean) : StreamPrompt()
 }
 
 fun interface StreamSessionFactory {

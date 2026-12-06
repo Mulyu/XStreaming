@@ -384,7 +384,7 @@ class GfnStreamSession(
         }
     }
 
-    override fun setRemoteAudioVolume(volume: Float) {
+    override fun setAudioVolume(volume: Float) {
         safe { remoteAudio?.setVolume(volume.toDouble()) }
     }
 
