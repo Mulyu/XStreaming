@@ -103,6 +103,9 @@ object RemoteImages {
             )
         }
     } catch (e: Throwable) {
+        // Still a placeholder, as before; an OOM here is a crash candidate, so leave a trace.
+        // Plain network failures (offline, timeout) are expected and would eat the log budget.
+        if (e !is java.io.IOException) com.xstreaming.core.diag.Diagnostics.logError("image decode", e)
         null
     }
 }

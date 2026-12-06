@@ -139,6 +139,7 @@ class DefaultCatalogRepository(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                com.xstreaming.core.diag.Diagnostics.logError("catalog full refresh", e)
                 Outcome.FAILED
             }
             lastFailed = failed()

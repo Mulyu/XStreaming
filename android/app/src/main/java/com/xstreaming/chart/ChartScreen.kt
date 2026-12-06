@@ -128,6 +128,11 @@ fun ChartScreen(container: AppContainer, onOpenTitle: (key: String) -> Unit) {
                         .filter { it.first }
                         .collect { controller.loadMore() }
                 }
+                // During composition (before the list measures and would crash); the write is queued.
+                remember(rows) {
+                    val ids = rows.map { it.id }
+                    if (ids.size != ids.toSet().size) com.xstreaming.core.diag.Diagnostics.reportDuplicateKeys("chart", ids)
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
