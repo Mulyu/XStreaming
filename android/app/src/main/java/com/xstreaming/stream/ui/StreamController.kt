@@ -281,6 +281,8 @@ internal class StreamController(
             )
         }
         keepAlive.arm()
+        // Connected while in the background: no ON_STOP will come to promote the service.
+        if (!inForeground) promoteBackground()
         // Cover-screen buttons follow this game's profile (a cover renderer reads the bus).
         if (first) runCatching { CoverGamepadBus.setLayout(padStore.coverLayout(padProfile)) }
         if (first && !isTelevision && !batteryPromptShown) {
@@ -546,6 +548,7 @@ internal class StreamController(
     /** Lets go of every pad button the game sees (rail or dialog opened). */
     private fun releaseGameInput() {
         pad.reset()
+        physical.clear()
         val s = session
         if (s != null && state == StreamState.Streaming) {
             for (index in lastSent.keys.toList()) {
@@ -570,6 +573,9 @@ internal class StreamController(
         menuLongPress.reset()
         onInputReset?.invoke()
     }
+
+    /** The window lost focus (a system dialog or shade): the release of held controls may never come. */
+    fun onFocusLost() = releaseGameInput()
 
     fun toggleRail() = if (railOpen) closeRail() else openRail()
 
@@ -682,6 +688,11 @@ internal class StreamController(
         if (!inForeground) return
         inForeground = false
         releaseGameInput()
+        promoteBackground()
+    }
+
+    /** Keeps the live session alive while the app is in the background (foreground service, anti-idle). */
+    private fun promoteBackground() {
         if (state != StreamState.Streaming) return
         if (settings.backgroundMute) {
             backgroundMuted = true
