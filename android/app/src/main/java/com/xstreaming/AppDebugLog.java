@@ -39,12 +39,16 @@ public final class AppDebugLog {
     public static synchronized void log(Context context, String tag, String message) {
         File file = logFile(context);
         if (file.length() > MAX_FILE_BYTES) {
-            String trimmed = read(context);
-            trimmed = trimmed.substring(Math.max(0, trimmed.length() - (int) (MAX_FILE_BYTES / 2)));
-            try (FileWriter writer = new FileWriter(file, false)) {
-                writer.write(trimmed);
-            } catch (IOException e) {
-                Log.e(TAG, "Failed to trim app debug log", e);
+            // Chars, not bytes: assume up to 3 bytes per char so CJK text also ends up under the cap.
+            String current = read(context);
+            // A failed read comes back empty: don't overwrite the file with nothing.
+            String trimmed = current.isEmpty() ? null : trimFront(current, (int) (MAX_FILE_BYTES / 3));
+            if (trimmed != null) {
+                try (FileWriter writer = new FileWriter(file, false)) {
+                    writer.write(trimmed);
+                } catch (IOException e) {
+                    Log.e(TAG, "Failed to trim app debug log", e);
+                }
             }
         }
 
@@ -57,7 +61,22 @@ public final class AppDebugLog {
         }
     }
 
-    public static String read(Context context) {
+    // Keeps the last keepChars of text, starting at a line boundary so the
+    // file never begins in the middle of a line. Pure: unit-testable.
+    static String trimFront(String text, int keepChars) {
+        if (text.length() <= keepChars) {
+            return text;
+        }
+        String tail = text.substring(text.length() - keepChars);
+        if (text.charAt(text.length() - keepChars - 1) == '\n') {
+            return tail;
+        }
+        int newline = tail.indexOf('\n');
+        // One huge line: keep the unaligned tail rather than wiping the log.
+        return (newline < 0 || newline + 1 >= tail.length()) ? tail : tail.substring(newline + 1);
+    }
+
+    public static synchronized String read(Context context) {
         File file = logFile(context);
         if (!file.exists()) {
             return "";

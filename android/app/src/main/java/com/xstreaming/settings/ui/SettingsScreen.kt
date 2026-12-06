@@ -169,6 +169,8 @@ private fun CommonLane(
     onOpenInputMapping: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exportingLog by remember { mutableStateOf(false) }
 
     SectionLabel(stringResource(R.string.BasesSettings))
     ChoiceRow(
@@ -258,6 +260,74 @@ private fun CommonLane(
         onChange = { v -> update { it.copy(antiIdleMaxMinutes = v.toDouble()) } },
         formatValue = { v -> "${v.toInt()}m" },
     )
+    ActionRow(
+        title = stringResource(R.string.debug_log_download),
+        description = stringResource(R.string.debug_log_download_desc),
+        onClick = {
+            if (!exportingLog) {
+                exportingLog = true
+                scope.launch {
+                    try {
+                        shareDebugLog(context)
+                    } finally {
+                        exportingLog = false
+                    }
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Shares app_debug.log through the system share sheet (a copy under the
+ * cache's `exports/`, which filepaths.xml already exposes), or says there is
+ * nothing to share yet.
+ */
+private suspend fun shareDebugLog(context: Context) {
+    var exportFailed = false
+    // Reading and copying up to ~1 MB: off the UI thread.
+    val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            com.xstreaming.core.diag.Diagnostics.exportLogFile(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            com.xstreaming.core.diag.Diagnostics.logError("log export", e)
+            exportFailed = true
+            null
+        }
+    }
+    if (file == null) {
+        if (exportFailed) {
+            android.widget.Toast.makeText(context, R.string.debug_log_failed, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        android.widget.Toast.makeText(context, R.string.debug_log_empty, android.widget.Toast.LENGTH_LONG).show()
+        return
+    }
+    val uri = try {
+        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+    } catch (e: IllegalArgumentException) {
+        android.widget.Toast.makeText(context, R.string.debug_log_failed, android.widget.Toast.LENGTH_LONG).show()
+        return
+    }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        putExtra(android.content.Intent.EXTRA_SUBJECT, file.name)
+        clipData = android.content.ClipData.newRawUri(null, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = android.content.Intent.createChooser(send, context.getString(R.string.debug_log_download))
+    // Application/Activity context: only an Activity context can start without NEW_TASK.
+    var host: Context = context
+    while (host is android.content.ContextWrapper && host !is android.app.Activity) host = host.baseContext
+    if (host !is android.app.Activity) chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(chooser)
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, R.string.debug_log_no_app, android.widget.Toast.LENGTH_LONG).show()
+    }
 }
 
 // Mirrors SettingsView.tsx's 'xbox' lane: SectionAccount (the Xbox account

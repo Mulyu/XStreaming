@@ -73,6 +73,7 @@ class XboxBrowseClient(
             val page = try {
                 post(url, body.toString(), headers)?.let(::parsePage)
             } catch (e: Exception) {
+                com.xstreaming.core.diag.Diagnostics.logError("chart xbox page", e)
                 null
             } ?: return@withContext XboxBrowsePage(emptyList())
             if (encodedCT == null && page.productIds.isNotEmpty()) save(sort, locale, page)

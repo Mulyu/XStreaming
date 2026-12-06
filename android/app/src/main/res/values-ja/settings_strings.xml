@@ -126,4 +126,9 @@
     <string name="fsr_sharpness_desc">鮮明度調整</string>
     <string name="fsr_sharpness_title">FSR鮮明度</string>
     <string name="resolutionTips">1080P(HQ)には高速な通信環境が必要です。コンソールは最大1080Pまで対応しています。</string>
+    <string name="debug_log_download">ログをダウンロード</string>
+    <string name="debug_log_download_desc">アプリのログ(クラッシュ・起動情報)を共有して不具合の調査に使えます</string>
+    <string name="debug_log_empty">まだログがありません</string>
+    <string name="debug_log_no_app">ログを共有できるアプリがありません</string>
+    <string name="debug_log_failed">ログを書き出せませんでした</string>
 </resources>

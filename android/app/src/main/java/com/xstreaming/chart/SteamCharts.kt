@@ -108,6 +108,7 @@ class SteamChartClient(
         val root = try {
             get(url)?.let { JsonParser.parseString(it) }?.takeIf { it.isJsonObject }?.asJsonObject
         } catch (e: Exception) {
+            com.xstreaming.core.diag.Diagnostics.logError("chart steam page", e)
             null
         } ?: return@withContext SteamChartPage(emptyList())
         val html = root.get("results_html")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString

@@ -551,6 +551,17 @@ private fun TitleGrid(
     onToggleSave: (LibraryItem) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
+    // Once per list build, and only logs when a key repeats (a Lazy list crashes on that).
+    // Checked during composition, before the grid measures: a duplicate key crashes it in
+    // that same frame, so a LaunchedEffect would run too late. The write itself is queued.
+    remember(items) {
+        val keys = items.map { it.key }
+        if (keys.size != keys.toSet().size) {
+            // Wishlist entries are user data: counts only for them.
+            val catalogKeys = items.filter { it.wishlistOnly == null }.map { it.key }
+            com.xstreaming.core.diag.Diagnostics.reportDuplicateKeys("library", keys, includeNames = catalogKeys.size == keys.size)
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = LibraryList.columns(
             widthDp = maxWidth.value,
