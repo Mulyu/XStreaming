@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S6 (gfn): GeForce NOW session texts. Same wording as the RN
+     app's GfnQueueNotifyPosition / GfnQueueKeepAlive / GfnReadyNotifyBody. -->
+<resources>
+    <string name="gfn_queue_notify_position">Queue position %1$d · ~%2$d min wait</string>
+    <string name="gfn_queue_keepalive">Waiting in the queue…</string>
+    <string name="gfn_ready_notify_body">Your session is ready — tap to start.</string>
+    <string name="gfn_disconnect">Disconnect</string>
+    <string name="gfn_sign_in_required">Sign in to GeForce NOW to play this game.</string>
+</resources>
