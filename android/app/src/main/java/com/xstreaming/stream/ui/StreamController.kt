@@ -18,6 +18,7 @@ import com.xstreaming.gamepad.model.ButtonConfig
 import com.xstreaming.gamepad.model.GamepadLayout
 import com.xstreaming.gamepad.model.GamepadProfileStore
 import com.xstreaming.gamepad.model.SwipeConfig
+import com.xstreaming.gamepad.ui.CoverDisplay
 import com.xstreaming.gamepad.ui.CoverGamepadBus
 import com.xstreaming.gamepad.ui.GamepadEditorResult
 import com.xstreaming.gamepad.ui.saveEditorResult
@@ -161,6 +162,22 @@ internal class StreamController(
         private set
     var padEditorOpen by mutableStateOf(false)
         private set
+
+    // ---- foldable cover screen (RN CoverDisplayManager + coverGamepadBus) ----
+
+    /** The cover display can show our buttons now (device unfolded): the rail offers the toggle. */
+    var coverAvailable by mutableStateOf(false)
+        private set
+
+    /** The cover buttons are on the outer display now. */
+    var coverPresented by mutableStateOf(false)
+        private set
+
+    /** The player turned the cover off from the rail: no auto-present until they turn it on. */
+    private var coverHidden = false
+
+    /** Cover buttons reach the game (a stream is connected). */
+    private var coverLive = false
     private var virtualFrame: GamepadFrame? = null
     private val padHandler = Handler(Looper.getMainLooper())
     private val pad = VirtualPadEngine(
@@ -170,7 +187,8 @@ internal class StreamController(
             PadCancellable { padHandler.removeCallbacks(runnable) }
         },
         onFrame = { frame ->
-            virtualFrame = if (inputMode == StreamInputMode.GAMEPAD && !padEditorOpen) frame else null
+            // Cover buttons press the same pad, also while the on-screen pad is hidden.
+            virtualFrame = if ((inputMode == StreamInputMode.GAMEPAD || coverPresented) && !padEditorOpen) frame else null
             flushPad(0)
         },
         haptic = { ms -> buzz(ms) },
@@ -196,6 +214,17 @@ internal class StreamController(
 
     fun start() {
         keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
+        if (!isTelevision) {
+            CoverDisplay.watch()
+            scope.launch { CoverDisplay.status.collect { onCoverStatus(it) } }
+            scope.launch {
+                CoverDisplay.presented.collect { shown ->
+                    coverPresented = shown
+                    // Held cover buttons must not stay down once the cover is gone.
+                    if (!shown && inputMode != StreamInputMode.GAMEPAD) pad.reset()
+                }
+            }
+        }
         scope.launch {
             while (true) {
                 delay(1_000)
@@ -283,8 +312,9 @@ internal class StreamController(
         keepAlive.arm()
         // Connected while in the background: no ON_STOP will come to promote the service.
         if (!inForeground) promoteBackground()
-        // Cover-screen buttons follow this game's profile (a cover renderer reads the bus).
+        // Cover-screen buttons follow this game's profile.
         if (first) runCatching { CoverGamepadBus.setLayout(padStore.coverLayout(padProfile)) }
+        startCover()
         if (first && !isTelevision && !batteryPromptShown) {
             batteryPromptShown = true
             if (!keepAlive.isIgnoringBatteryOptimizations() && notice == null) {
@@ -592,6 +622,47 @@ internal class StreamController(
         }
     }
 
+    // ---- foldable cover screen ----
+
+    /** Connected: cover touches drive the pad; show the cover now if unfolded and the profile wants it. */
+    private fun startCover() {
+        if (isTelevision || coverLive) return
+        coverLive = true
+        coverHidden = false
+        CoverGamepadBus.setHandlers(::padPressIn, ::padPressOut)
+        CoverGamepadBus.setActive(true)
+        onCoverStatus(CoverDisplay.status.value)
+    }
+
+    private fun stopCover() {
+        if (!coverLive) return
+        coverLive = false
+        CoverGamepadBus.clearHandlers()
+        CoverGamepadBus.setActive(false)
+        CoverDisplay.dismiss()
+    }
+
+    /** Device opened / closed: auto-present the cover controls when unfolded during a game. */
+    private fun onCoverStatus(status: CoverDisplay.Status) {
+        coverAvailable = status == CoverDisplay.Status.AVAILABLE || status == CoverDisplay.Status.ACTIVE
+        if (status == CoverDisplay.Status.AVAILABLE && coverLive && !coverHidden &&
+            runCatching { padStore.coverEnabled(padProfile) }.getOrDefault(false)
+        ) {
+            CoverDisplay.present(activity)
+        }
+    }
+
+    /** The rail's "Cover controls" toggle. */
+    fun setCoverControls(enabled: Boolean) {
+        if (enabled) {
+            coverHidden = false
+            CoverDisplay.present(activity)
+        } else {
+            coverHidden = true
+            CoverDisplay.dismiss()
+        }
+    }
+
     // ---- settings from the rail ----
 
     fun setVibration(enabled: Boolean) {
@@ -746,6 +817,7 @@ internal class StreamController(
     }
 
     private fun stopSession() {
+        stopCover()
         cancelPrompts()
         sessionJobs?.cancel()
         sessionJobs = null

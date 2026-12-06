@@ -57,4 +57,5 @@
     <string name="stream_bitrate">ビットレート</string>
     <string name="stream_decode_time">DT</string>
     <string name="stream_mic_failed">マイクを開けませんでした。マイクの権限を確認してください。</string>
+    <string name="stream_cover_controls">カバー操作</string>
 </resources>
