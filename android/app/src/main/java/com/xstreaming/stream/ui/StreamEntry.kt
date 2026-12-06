@@ -1,15 +1,15 @@
 package com.xstreaming.stream.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.xstreaming.app.AppContainer
-import com.xstreaming.core.ui.NotMigratedScreen
 import com.xstreaming.stream.StreamRequest
 
 /**
- * Owned by S7 (stream-ui). Port of src/pages/native-stream. Create the
- * session with `container.streams.create(request)` and talk to it only
+ * Owned by S7 (stream-ui). Port of src/pages/native-stream. Creates the
+ * session with `container.streams.create(request)` and talks to it only
  * through com.xstreaming.stream.StreamSession. [request] is null when the
- * route arguments were invalid.
+ * route arguments were invalid: then there is nothing to stream, so leave.
  */
 @Composable
 fun StreamEntry(
@@ -17,5 +17,9 @@ fun StreamEntry(
     request: StreamRequest?,
     onExit: () -> Unit,
 ) {
-    NotMigratedScreen("Stream: ${request?.title.orEmpty()}", onExit)
+    if (request == null) {
+        LaunchedEffect(Unit) { onExit() }
+        return
+    }
+    StreamScreen(container, request, onExit)
 }

@@ -48,6 +48,30 @@ public class StreamKeepAliveService extends Service {
     // what Android disallows once the app has left the foreground.
     private static StreamKeepAliveService instance;
 
+    // Kotlin stream screen (S7) hooks. The RN screen hears the Disconnect
+    // action through the JS event; the Kotlin screen sets this listener
+    // instead. Both are notified. Called on the main thread.
+    private static volatile Runnable disconnectListener;
+
+    // Which activity the notifications bring back. RN's MainActivity unless
+    // the Kotlin stream screen (NativeMainActivity) says otherwise.
+    private static volatile Class<?> launchActivity;
+
+    /** Set (or clear with null) the in-process listener for the Disconnect action. */
+    public static void setDisconnectListener(Runnable listener) {
+        disconnectListener = listener;
+    }
+
+    /** Set the activity the notifications open, or null for MainActivity. */
+    public static void setLaunchActivity(Class<?> activity) {
+        launchActivity = activity;
+    }
+
+    private static Class<?> launchActivityClass() {
+        Class<?> activity = launchActivity;
+        return activity != null ? activity : MainActivity.class;
+    }
+
     private PowerManager.WakeLock wakeLock;
 
     // Start the service as a plain (non-foreground, no notification) service
@@ -118,7 +142,7 @@ public class StreamKeepAliveService extends Service {
             nm.createNotificationChannel(channel);
         }
 
-        Intent launch = new Intent(context, MainActivity.class);
+        Intent launch = new Intent(context, launchActivityClass());
         launch.setFlags(
                 Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -232,6 +256,13 @@ public class StreamKeepAliveService extends Service {
     }
 
     private void emitDisconnect() {
+        Runnable listener = disconnectListener;
+        if (listener != null) {
+            try {
+                listener.run();
+            } catch (Exception ignored) {
+            }
+        }
         try {
             ReactContext reactContext = ((ReactApplication) getApplication())
                     .getReactNativeHost()
@@ -289,7 +320,7 @@ public class StreamKeepAliveService extends Service {
             String text,
             String disconnectLabel,
             long deadlineEpochMs) {
-        Intent launch = new Intent(context, MainActivity.class);
+        Intent launch = new Intent(context, launchActivityClass());
         launch.setFlags(
                 Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;

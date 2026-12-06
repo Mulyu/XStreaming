@@ -1,0 +1,633 @@
+package com.xstreaming.stream.ui
+
+import android.app.Activity
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.xstreaming.R
+import com.xstreaming.app.AppContainer
+import com.xstreaming.input.GamepadButtons
+import com.xstreaming.input.GamepadFrame
+import com.xstreaming.input.GamepadRumble
+import com.xstreaming.input.KeyInput
+import com.xstreaming.input.PointerInput
+import com.xstreaming.settings.Settings
+import com.xstreaming.stream.StreamPrompt
+import com.xstreaming.stream.StreamRequest
+import com.xstreaming.stream.StreamSession
+import com.xstreaming.stream.StreamState
+import com.xstreaming.stream.StreamStats
+import com.xstreaming.stream.TouchPointerEvent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** A dialog the screen shows that is not a service prompt. */
+sealed class StreamNotice {
+    /** The session could not start; [retryable] offers Retry next to leaving. */
+    data class ConnectFailed(val title: String, val message: String, val retryable: Boolean) : StreamNotice()
+
+    /** Simple notice with one button (e.g. the microphone could not open). */
+    data class Info(val title: String, val message: String) : StreamNotice()
+
+    /** Offer to exempt the app from battery optimisation (once per stream). */
+    object BatteryOptimization : StreamNotice()
+}
+
+/**
+ * Everything the stream screen does that is not drawing: the session's life,
+ * the keep-alive service, background muting and anti-idle, rumble, service
+ * prompts, game-time warnings and the settings the control rail changes.
+ * Port of the non-visual half of pages/native-stream/index.tsx.
+ *
+ * Owned by the composition (remember + DisposableEffect); main thread only.
+ * [activity] is used for strings and toasts in the user's locale.
+ */
+internal class StreamController(
+    private val container: AppContainer,
+    val request: StreamRequest,
+    private val activity: Activity,
+    private val isTelevision: Boolean,
+    private val onExit: () -> Unit,
+) {
+    val isGfn: Boolean = request is StreamRequest.Gfn
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val keepAlive = StreamKeepAliveBridge(activity)
+    private val wifiLock = StreamWifiLock(activity)
+    private val rumbleOut = GamepadRumble(activity)
+
+    var session by mutableStateOf<StreamSession?>(null)
+        private set
+    var state by mutableStateOf<StreamState>(StreamState.Idle)
+        private set
+    var stats by mutableStateOf<StreamStats?>(null)
+        private set
+    var micAvailable by mutableStateOf(false)
+        private set
+
+    /** True once the stream has been live; failures after that leave the screen. */
+    var everConnected by mutableStateOf(false)
+        private set
+
+    var railOpen by mutableStateOf(false)
+        private set
+
+    /** The rail was opened from a controller or keyboard: start D-pad focus on it. */
+    var railOpenedByKeys by mutableStateOf(false)
+        private set
+    var inputMode by mutableStateOf(StreamInputMode.OFF)
+    var showPerf by mutableStateOf(false)
+    var micOn by mutableStateOf(false)
+        private set
+
+    /** Service prompts waiting to be shown, the first one on screen. */
+    val prompts = mutableStateListOf<StreamPrompt>()
+    var notice by mutableStateOf<StreamNotice?>(null)
+        private set
+
+    /** Minutes left, while the game-time banner shows. */
+    var gameTimeBannerMinutes by mutableStateOf<Int?>(null)
+        private set
+
+    var inForeground by mutableStateOf(true)
+        private set
+    private var backgroundMuted = false
+    private var batteryPromptShown = false
+    private var exited = false
+
+    private var sessionJobs: Job? = null
+    private var antiIdleJob: Job? = null
+    private var bannerJob: Job? = null
+    private var menuJob: Job? = null
+    private val gameTime = GameTimeWarnings()
+    private val menuLongPress = MenuLongPress()
+    private var menuDown = false
+    private val lastSent = HashMap<Int, GamepadFrame>()
+
+    /** Called by the input router when the rail opens/closes so it can drop held input. */
+    var onInputReset: (() -> Unit)? = null
+
+    val settings: Settings get() = container.settings.settings.value
+
+    /** Whether game input should go to the session now. */
+    val inputActive: Boolean
+        get() = state == StreamState.Streaming && !railOpen && prompts.isEmpty() && notice == null && inForeground
+
+    fun start() {
+        keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                checkGameTime()
+            }
+        }
+        startSession()
+    }
+
+    private fun startSession() {
+        val created = try {
+            container.streams.create(request)
+        } catch (e: Exception) {
+            notice = StreamNotice.ConnectFailed(
+                activity.getString(R.string.stream_warning),
+                e.message ?: activity.getString(R.string.stream_failed_to_connect),
+                retryable = true,
+            )
+            return
+        }
+        session = created
+        val jobs = SupervisorJob(scope.coroutineContext[Job])
+        sessionJobs = jobs
+        val sessionScope = CoroutineScope(scope.coroutineContext + jobs)
+        sessionScope.launch { created.state.collect { onState(created, it) } }
+        sessionScope.launch { created.stats.collect { stats = it } }
+        sessionScope.launch { created.micAvailable.collect { micAvailable = it } }
+        sessionScope.launch { created.rumble.collect { onRumble(it) } }
+        sessionScope.launch { created.prompts.collect { onPrompt(it) } }
+        sessionScope.launch {
+            try {
+                created.start()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (state !is StreamState.Failed && state !is StreamState.Ended) {
+                    onState(created, StreamState.Failed(e.message ?: "", retryable = true))
+                }
+            }
+        }
+    }
+
+    private fun onState(owner: StreamSession, next: StreamState) {
+        if (owner !== session) return
+        val previous = state
+        state = next
+        when (next) {
+            is StreamState.Connecting -> if (!isGfn && previous !is StreamState.Connecting && !everConnected) {
+                // GFN runs its own queue keep-alive; xCloud's starts here (RN "Connecting...").
+                keepAlive.start(
+                    request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
+                    activity.getString(R.string.stream_connecting),
+                    activity.getString(R.string.stream_disconnect),
+                )
+            }
+            StreamState.Streaming -> if (previous != StreamState.Streaming) onConnected(owner)
+            is StreamState.Failed -> onFailed(next)
+            is StreamState.Ended -> onEnded()
+            else -> Unit
+        }
+    }
+
+    private fun onConnected(owner: StreamSession) {
+        val first = !everConnected
+        everConnected = true
+        wifiLock.acquire()
+        applyVolume()
+        if (first) {
+            toast(activity.getString(R.string.stream_connected))
+            if (settings.coop) {
+                scope.launch {
+                    delay(3_000)
+                    toast(activity.getString(R.string.stream_coop_tips))
+                }
+            }
+        }
+        // Clean slate for the in-stream keep-alive (GFN already stopped its queue one).
+        keepAlive.stop()
+        if (!isGfn && !inForeground) {
+            keepAlive.notifyReady(
+                request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
+                activity.getString(R.string.stream_ready_body),
+            )
+        }
+        keepAlive.arm()
+        if (first && !isTelevision && !batteryPromptShown) {
+            batteryPromptShown = true
+            if (!keepAlive.isIgnoringBatteryOptimizations() && notice == null) {
+                notice = StreamNotice.BatteryOptimization
+            }
+        }
+        owner.requestKeyframe()
+    }
+
+    private fun onFailed(failure: StreamState.Failed) {
+        tearDownBackground()
+        if (everConnected) {
+            toast(activity.getString(R.string.stream_reconnect_failed))
+            exit()
+            return
+        }
+        val base = when (request) {
+            is StreamRequest.Gfn -> activity.getString(R.string.stream_gfn_launch_failed)
+            is StreamRequest.XcloudHome -> activity.getString(R.string.stream_nat_failed)
+            is StreamRequest.XcloudCloud -> activity.getString(R.string.stream_failed_to_connect)
+        }
+        val message = if (failure.message.isBlank() || failure.message == base) base else "$base\n\n${failure.message}"
+        notice = StreamNotice.ConnectFailed(activity.getString(R.string.stream_warning), message, failure.retryable)
+    }
+
+    private fun onEnded() {
+        tearDownBackground()
+        if (notice is StreamNotice.ConnectFailed) return
+        exit()
+    }
+
+    private fun tearDownBackground() {
+        keepAlive.stop()
+        stopAntiIdle()
+        wifiLock.release()
+        rumbleOut.stop()
+    }
+
+    // ---- notices ----
+
+    fun dismissNotice() {
+        val current = notice
+        notice = null
+        if (current is StreamNotice.ConnectFailed) exit()
+    }
+
+    fun retry() {
+        notice = null
+        stopSession()
+        state = StreamState.Idle
+        startSession()
+    }
+
+    fun acceptBatteryPrompt() {
+        notice = null
+        keepAlive.requestDisableBatteryOptimization()
+    }
+
+    // ---- prompts ----
+
+    private fun onPrompt(prompt: StreamPrompt) {
+        when (prompt) {
+            is StreamPrompt.GameTime -> gameTime.onReport(prompt.secondsLeft, prompt.active, SystemClock.elapsedRealtime())
+            is StreamPrompt.MessageDialog, is StreamPrompt.TextInput -> {
+                if (prompts.isEmpty()) releaseGameInput()
+                prompts.add(prompt)
+            }
+        }
+    }
+
+    /** The player chose button [index] of the dialog on screen (or dismissed it: null). */
+    fun answerMessage(prompt: StreamPrompt.MessageDialog, button: StreamPrompt.MessageDialog.Button?) {
+        if (!prompts.remove(prompt)) return
+        val result = button?.result ?: if (prompt.buttons.isEmpty()) prompt.defaultIndex else prompt.cancelIndex
+        try {
+            prompt.respond(result)
+        } catch (_: Exception) {
+        }
+        if (button != null && button.label.uppercase().contains("QUIT")) {
+            scope.launch {
+                delay(500)
+                disconnect()
+            }
+        }
+    }
+
+    fun answerText(prompt: StreamPrompt.TextInput, text: String?) {
+        if (!prompts.remove(prompt)) return
+        try {
+            prompt.submit(text)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun cancelPrompts() {
+        val pending = prompts.toList()
+        prompts.clear()
+        pending.forEach { p ->
+            try {
+                when (p) {
+                    is StreamPrompt.MessageDialog -> p.respond(p.cancelIndex)
+                    is StreamPrompt.TextInput -> p.submit(null)
+                    is StreamPrompt.GameTime -> Unit
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun checkGameTime() {
+        val minutes = gameTime.check(SystemClock.elapsedRealtime()) ?: return
+        gameTimeBannerMinutes = minutes
+        bannerJob?.cancel()
+        bannerJob = scope.launch {
+            delay(GameTimeWarnings.VISIBLE_MS)
+            gameTimeBannerMinutes = null
+        }
+    }
+
+    // ---- input ----
+
+    /** Physical gamepad frames from the input router (all players). */
+    fun onGamepadFrames(frames: List<GamepadFrame>) {
+        val now = SystemClock.uptimeMillis()
+        val down = frames.any { it.isPressed(GamepadButtons.MENU) }
+        menuDown = down
+        if (menuLongPress.update(down, now)) openRail(byKeys = true)
+        if (down) {
+            if (menuJob == null && !menuLongPress.suppressMenu) {
+                menuJob = scope.launch {
+                    delay(MENU_HOLD_MS)
+                    menuJob = null
+                    if (menuLongPress.update(menuDown, SystemClock.uptimeMillis())) openRail(byKeys = true)
+                }
+            }
+        } else {
+            menuJob?.cancel()
+            menuJob = null
+        }
+        if (!inputActive) return
+        val s = session ?: return
+        for (frame in frames) {
+            val out = if (menuLongPress.suppressMenu) {
+                frame.copy(buttons = frame.buttons and GamepadButtons.MENU.inv())
+            } else {
+                frame
+            }
+            if (lastSent[out.index] != out) {
+                lastSent[out.index] = out
+                s.sendGamepad(out)
+            }
+        }
+    }
+
+    fun onKey(input: KeyInput) {
+        if (inputActive) session?.sendKey(input)
+    }
+
+    fun onPointer(input: PointerInput) {
+        if (inputActive) session?.sendPointer(input)
+    }
+
+    /** A held key is let go because input moved away from the game: always reaches the session. */
+    fun onKeyRelease(keyCode: Int) {
+        if (state == StreamState.Streaming) session?.sendKey(KeyInput(keyCode, false))
+    }
+
+    /** Mouse buttons let go for the same reason. */
+    fun onPointerRelease() {
+        if (state == StreamState.Streaming) session?.sendPointer(PointerInput(buttons = 0))
+    }
+
+    /** Trackpad / touch overlay clean-up, sent even while the rail is open. */
+    fun onPointerCleanup(input: PointerInput) {
+        if (state == StreamState.Streaming) session?.sendPointer(input)
+    }
+
+    fun onTouchCleanup(events: List<TouchPointerEvent>) {
+        if (events.isNotEmpty() && state == StreamState.Streaming) session?.sendTouch(events)
+    }
+
+    fun onTouch(events: List<TouchPointerEvent>) {
+        if (events.isNotEmpty() && inputActive) session?.sendTouch(events)
+    }
+
+    /** Lets go of every pad button the game sees (rail or dialog opened). */
+    private fun releaseGameInput() {
+        val s = session
+        if (s != null && state == StreamState.Streaming) {
+            for (index in lastSent.keys.toList()) {
+                val neutral = GamepadFrame(index = index)
+                if (lastSent[index] != neutral) s.sendGamepad(neutral)
+                lastSent[index] = neutral
+            }
+        }
+        onInputReset?.invoke()
+    }
+
+    fun openRail(byKeys: Boolean = false) {
+        if (railOpen) return
+        railOpenedByKeys = byKeys
+        railOpen = true
+        releaseGameInput()
+    }
+
+    fun closeRail() {
+        if (!railOpen) return
+        railOpen = false
+        menuLongPress.reset()
+        onInputReset?.invoke()
+    }
+
+    fun toggleRail() = if (railOpen) closeRail() else openRail()
+
+    fun pressNexus() {
+        closeRail()
+        val s = session ?: return
+        if (state != StreamState.Streaming) return
+        scope.launch {
+            val base = lastSent[0] ?: GamepadFrame(index = 0)
+            s.sendGamepad(base.copy(buttons = base.buttons or GamepadButtons.NEXUS))
+            delay(NEXUS_PRESS_MS)
+            s.sendGamepad(base)
+            lastSent[0] = base
+        }
+    }
+
+    // ---- settings from the rail ----
+
+    fun setVibration(enabled: Boolean) {
+        container.settings.update { it.copy(vibration = enabled) }
+        if (!enabled) rumbleOut.stop()
+    }
+
+    fun setVolume(value: Float) {
+        val volume = roundVolume(value)
+        container.settings.update { it.copy(audioGain = volume.toDouble()) }
+        applyVolume()
+    }
+
+    fun setMouseSensitivity(value: Float) {
+        val sensitivity = roundMouseSensitivity(value)
+        container.settings.update { it.copy(gfnMouseTrackpadSensitivity = sensitivity.toDouble()) }
+    }
+
+    fun setScreenPosition(position: ScreenPosition) {
+        container.settings.update { it.copy(screenPosition = position.key) }
+    }
+
+    fun cycleVideoFormat() {
+        container.settings.update { it.copy(videoFormat = VideoFormat.next(it.videoFormat)) }
+    }
+
+    fun setFsr(enabled: Boolean) {
+        container.settings.update { it.copy(fsr = enabled) }
+    }
+
+    private fun applyVolume() {
+        val gain = if (backgroundMuted) 0f else settings.audioGain.toFloat().coerceIn(0f, 1f)
+        session?.setAudioVolume(gain)
+    }
+
+    /** Turns the mic on/off; the screen asks for RECORD_AUDIO before turning it on. */
+    fun setMic(enabled: Boolean) {
+        val s = session ?: return
+        scope.launch {
+            val ok = try {
+                s.setMicEnabled(enabled)
+            } catch (_: Exception) {
+                false
+            }
+            if (enabled && !ok) {
+                micOn = false
+                showMicFailed()
+            } else {
+                micOn = enabled && ok
+            }
+        }
+    }
+
+    fun showMicFailed() {
+        notice = StreamNotice.Info(
+            activity.getString(R.string.stream_warning),
+            activity.getString(R.string.stream_mic_failed),
+        )
+    }
+
+    // ---- rumble ----
+
+    private fun onRumble(values: Map<Int, Pair<Float, Float>>) {
+        if (!settings.vibration) return
+        // Every pad's rumble goes to the connected controllers, as in the RN app.
+        val (strong, weak) = values.values.fold(0f to 0f) { acc, v ->
+            maxOf(acc.first, v.first) to maxOf(acc.second, v.second)
+        }
+        val strongPct = (strong.coerceIn(0f, 1f) * 100f).roundToInt()
+        val weakPct = (weak.coerceIn(0f, 1f) * 100f).roundToInt()
+        if (strongPct <= 0 && weakPct <= 0) {
+            rumbleOut.vibrate(0, 0, 0, 0, 0, 3)
+        } else {
+            // Held until the session reports the rumble over (it resets to 0).
+            rumbleOut.vibrate(RUMBLE_MAX_MS, weakPct, strongPct, 0, 0, 3)
+        }
+    }
+
+    // ---- foreground / background ----
+
+    fun onForeground() {
+        if (inForeground) return
+        inForeground = true
+        if (everConnected && state == StreamState.Streaming) keepAlive.demote()
+        stopAntiIdle()
+        if (backgroundMuted) {
+            backgroundMuted = false
+            applyVolume()
+        }
+        session?.requestKeyframe()
+    }
+
+    fun onBackground() {
+        if (!inForeground) return
+        inForeground = false
+        releaseGameInput()
+        if (state != StreamState.Streaming) return
+        if (settings.backgroundMute) {
+            backgroundMuted = true
+            applyVolume()
+        }
+        val minutes = settings.antiIdleMaxMinutes.toInt()
+        val deadline = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
+        keepAlive.promote(
+            activity.getString(R.string.stream_background_title),
+            activity.getString(if (deadline > 0) R.string.stream_background_anti_idle else R.string.stream_background_body),
+            activity.getString(R.string.stream_disconnect),
+            deadline,
+        )
+        if (deadline > 0) startAntiIdle(deadline)
+    }
+
+    private fun startAntiIdle(deadlineEpochMs: Long) {
+        if (antiIdleJob != null) return
+        antiIdleJob = scope.launch {
+            while (true) {
+                delay(ANTI_IDLE_INTERVAL_MS)
+                if (System.currentTimeMillis() >= deadlineEpochMs) break
+                antiIdleNudge(ANTI_IDLE_NUDGE)
+                delay(ANTI_IDLE_NUDGE_MS)
+                antiIdleNudge(0f)
+            }
+            antiIdleJob = null
+        }
+    }
+
+    private fun stopAntiIdle() {
+        val job = antiIdleJob ?: return
+        antiIdleJob = null
+        job.cancel()
+        antiIdleNudge(0f)
+    }
+
+    private fun antiIdleNudge(x: Float) {
+        if (state != StreamState.Streaming) return
+        val frame = GamepadFrame(index = 0, rightX = x)
+        session?.sendGamepad(frame)
+        lastSent[0] = frame
+    }
+
+    // ---- leaving ----
+
+    /** The player chose Disconnect (rail, notification, or a QUIT dialog button). */
+    fun disconnect() {
+        stopSession()
+        exit()
+    }
+
+    private fun stopSession() {
+        cancelPrompts()
+        sessionJobs?.cancel()
+        sessionJobs = null
+        val s = session ?: return
+        session = null
+        try {
+            s.stop()
+        } catch (_: Exception) {
+        }
+        lastSent.clear()
+        micOn = false
+    }
+
+    private fun exit() {
+        if (exited) return
+        exited = true
+        onExit()
+    }
+
+    /** The screen is going away: release everything. */
+    fun close() {
+        stopSession()
+        tearDownBackground()
+        keepAlive.attach(null, null)
+        bannerJob?.cancel()
+        menuJob?.cancel()
+        scope.cancel()
+    }
+
+    private fun toast(text: String) {
+        try {
+            Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+        }
+    }
+
+    companion object {
+        const val MENU_HOLD_MS = 2_000L
+        const val NEXUS_PRESS_MS = 150L
+        const val RUMBLE_MAX_MS = 10_000
+        const val ANTI_IDLE_INTERVAL_MS = 45_000L
+        const val ANTI_IDLE_NUDGE_MS = 250L
+        const val ANTI_IDLE_NUDGE = 0.12f
+    }
+}
