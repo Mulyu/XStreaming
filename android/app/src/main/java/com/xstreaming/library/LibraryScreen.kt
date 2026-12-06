@@ -165,6 +165,28 @@ internal fun LibraryScreen(
         if (before != after) library.changed()
     }
 
+    // Keep the prices of the wishlisted titles outside the catalogs current
+    // (the catalogs price the rest). Re-runs when that set of titles or their
+    // ids change, not on every snapshot write.
+    val wishlistOutside = remember(titles, wishlist) {
+        if (titles.isEmpty()) {
+            emptyList()
+        } else {
+            val inCatalog = titles.mapTo(HashSet()) { it.key }
+            wishlist.filter { it.key !in inCatalog && it.refs?.isEmpty == false }
+        }
+    }
+    val wishlistOutsideSig = wishlistOutside.joinToString("|") { "${it.key}:${it.refs?.xbox}:${it.refs?.steam}" }
+    LaunchedEffect(wishlistOutsideSig) {
+        if (wishlistOutside.isEmpty()) return@LaunchedEffect
+        val snapshots = library.extras.wishlistSnapshots(wishlistOutside)
+        if (snapshots.isEmpty()) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            store.saveWishlist(store.wishlist().map { e -> snapshots[e.key]?.let { e.copy(snapshot = it) } ?: e })
+        }
+        library.changed()
+    }
+
     val filters = LibraryFilters(
         mode = mode,
         keyword = keyword,

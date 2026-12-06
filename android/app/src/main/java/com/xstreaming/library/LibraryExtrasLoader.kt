@@ -79,6 +79,26 @@ class LibraryExtrasLoader(
         loadSteamPrices(steamIds)
     }
 
+    /**
+     * Fresh price snapshots for wishlisted titles the catalogs don't hold
+     * (the RN Library's refreshWishlistSnapshots effect): Xbox and Steam by
+     * the ids they were wishlisted with. Empty when nothing answered.
+     */
+    suspend fun wishlistSnapshots(entries: List<WishlistEntry>): Map<String, WishlistSnapshot> {
+        val xboxIds = entries.mapNotNull { it.refs?.xbox?.takeIf(String::isNotEmpty) }.distinct()
+        val steamIds = entries.mapNotNull { it.refs?.steam?.takeIf(String::isNotEmpty) }.distinct()
+        if (xboxIds.isEmpty() && steamIds.isEmpty()) return emptyMap()
+        val (market, language) = region()
+        val cc = deviceRegion()?.uppercase(Locale.ROOT) ?: "US"
+        val xbox = if (xboxIds.isEmpty()) emptyMap() else {
+            runCatching { priceClient.fetch(xboxIds, market, language).prices }.getOrDefault(emptyMap())
+        }
+        val steam = if (steamIds.isEmpty()) emptyMap() else {
+            runCatching { SteamPriceClient.fetchPrices(steamIds, cc) }.getOrDefault(emptyMap())
+        }
+        return WishlistLogic.snapshotsFrom(entries, xbox, steam)
+    }
+
     /** The rank orders the picked sort needs, fetched only once it is picked. */
     fun onSort(sort: SortMode) {
         when (sort) {
