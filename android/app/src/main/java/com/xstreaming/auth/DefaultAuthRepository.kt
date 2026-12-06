@@ -235,8 +235,13 @@ internal class DefaultAuthRepository(
             ?: ""
         return XboxAccountState.SignedIn(
             gamertag = gamertag,
-            // membership.ts: 'Silver' is a free account; unknown counts as active.
-            gamePassActive = profile?.accountTier != "Silver",
+            // The RN app never fed AccountTier to the catalog (its profile
+            // fetch had no caller after #502), so membership always counted
+            // as active. AccountTier can't tell Game Pass apart anyway: many
+            // Game Pass members read 'Silver' since Gold was retired, and
+            // that hid their Xbox titles as unowned. xCloud's own
+            // hasEntitlement already says what the account can play.
+            gamePassActive = true,
         )
     }
 

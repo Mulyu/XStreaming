@@ -48,8 +48,6 @@
     <string name="Completed">完了</string>
     <string name="Refresh">更新</string>
     <string name="MsalAuthTimeout">認証コードの期限が切れました。更新してください。</string>
-    <string name="GfnNativeWebRtcDesc">GeForce NOWの配信にKotlinネイティブのWebRTC実装を使用します。接続できない・黒画面などの問題が発生した場合は、このオプションを無効にして以前のJS実装に戻してください。</string>
-    <string name="GfnNativeWebRtcTitle">ネイティブWebRTC (GFN)</string>
     <string name="GfnPlaytimeLoading">残りプレイ時間を確認中…</string>
     <string name="GfnPlaytimeRemaining">今月の残り %1$s時間%2$s分</string>
     <string name="GfnPlaytimeSignedOutDesc">サインインすると、今の請求期間内の残りプレイ時間を確認できます。</string>
@@ -125,8 +123,6 @@
     <string name="XboxSettings">Xbox</string>
     <string name="XcloudAccountSignedInDesc">サインイン済み</string>
     <string name="XcloudAccountSignedOutDesc">未サインイン — タップしてサインイン</string>
-    <string name="XcloudNativeWebRtcDesc">Xbox/xCloudの配信にKotlinネイティブのWebRTC実装を使用します。接続できない・黒画面などの問題が発生した場合は、このオプションを無効にして以前のJS実装に戻してください。</string>
-    <string name="XcloudNativeWebRtcTitle">ネイティブWebRTC (Xbox/xCloud)</string>
     <string name="fsr_sharpness_desc">鮮明度調整</string>
     <string name="fsr_sharpness_title">FSR鮮明度</string>
     <string name="resolutionTips">1080P(HQ)には高速な通信環境が必要です。コンソールは最大1080Pまで対応しています。</string>

@@ -25,9 +25,12 @@ internal data class XboxSessionTokens(
  * xCloud) and the xboxlive.com web token.
  *
  * Differences from the RN flow, all on the safe side:
- * - A failure only signs the user out when the refresh-token grant itself is
- *   refused (HTTP 400/401). The RN flow wiped the token store on any error,
- *   offline included, which is why it had to skip the check while offline.
+ * - A failure only signs the user out when the account itself is refused:
+ *   the refresh-token grant answers HTTP 400/401, or XSTS / gssv still
+ *   answers 401/403 after the one refresh-and-retry below. The RN flow wiped
+ *   the token store on any error, offline included, which is why it had to
+ *   skip the check while offline. Network errors, 5xx and 429 keep the
+ *   tokens so the next try can succeed.
  * - A 401 from XSTS with a token that was not refreshed this run retries
  *   once after a refresh instead of signing out.
  * - The device-token retry on 400 is bounded (three tries) instead of endless.
@@ -48,10 +51,29 @@ internal class XboxTokenPipeline(
         msalUserXsts = null
     }
 
-    suspend fun run(stored: StoredXboxTokens, settings: AuthSettings): XboxSessionTokens = when (stored.method) {
-        XboxAuthMethod.XAL -> runXal(stored, settings)
-        XboxAuthMethod.MSAL -> runMsal(stored, settings)
-        XboxAuthMethod.NONE -> throw XboxSignInRequired("not signed in")
+    suspend fun run(stored: StoredXboxTokens, settings: AuthSettings): XboxSessionTokens = try {
+        when (stored.method) {
+            XboxAuthMethod.XAL -> runXal(stored, settings)
+            XboxAuthMethod.MSAL -> runMsal(stored, settings)
+            XboxAuthMethod.NONE -> throw XboxSignInRequired("not signed in")
+        }
+    } catch (e: XboxSignInRequired) {
+        throw e
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // runXal()/runMsal() already refreshed and retried once on a 401, so
+        // a 401/403 that still gets here won't go away by itself: sign out so
+        // the app asks for a new sign-in instead of failing on every stream.
+        if (httpStatus(e) in REJECTED) throw XboxSignInRequired("Xbox account refused: ${e.message}", e)
+        throw e
+    }
+
+    // XboxHttpException carries the status; XboxAuthClient's signed calls
+    // only put it at the end of the message ("XSTS authorize: HTTP 401").
+    private fun httpStatus(e: Throwable): Int? {
+        (e as? XboxHttpException)?.let { return it.code }
+        return e.message?.let { HTTP_STATUS.find(it)?.groupValues?.get(1)?.toIntOrNull() }
     }
 
     private suspend fun runXal(initial: StoredXboxTokens, settings: AuthSettings): XboxSessionTokens {
@@ -173,5 +195,8 @@ internal class XboxTokenPipeline(
         const val REFRESH_AFTER_MS = 23L * 60 * 60 * 1000
         const val GSSV_RELYING_PARTY = "http://gssv.xboxlive.com/"
         const val WEB_RELYING_PARTY = "http://xboxlive.com"
+
+        private val REJECTED = setOf(401, 403)
+        private val HTTP_STATUS = Regex("HTTP (\\d{3})$")
     }
 }

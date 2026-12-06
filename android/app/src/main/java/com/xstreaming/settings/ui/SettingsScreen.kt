@@ -67,8 +67,10 @@ private enum class SettingsLane { COMMON, XBOX, GFN }
  * RN Settings screen stay on the same live data.
  *
  * [initialSettings] is read once by the caller (platform/settings/
- * SettingsEntry.kt). "Key mapping" calls [onOpenInputMapping], and every
- * saved change is reported through [onSettingsChanged].
+ * SettingsEntry.kt). "Key mapping" calls [onOpenInputMapping], every
+ * saved change is reported through [onSettingsChanged], and a GFN sign-in or
+ * sign-out made here is reported through [onGfnAccountChanged], so the rest
+ * of the app re-reads the account instead of keeping the old state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +79,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenInputMapping: () -> Unit,
     onSettingsChanged: (Settings) -> Unit = {},
+    onGfnAccountChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(initialSettings) }
@@ -123,7 +126,7 @@ fun SettingsScreen(
                 when (lane) {
                     SettingsLane.COMMON -> CommonLane(settings, ::update, onBack, onOpenInputMapping)
                     SettingsLane.XBOX -> XboxLane(settings, ::update)
-                    SettingsLane.GFN -> GfnLane(settings, ::update)
+                    SettingsLane.GFN -> GfnLane(settings, ::update, onGfnAccountChanged)
                 }
             }
         }
@@ -259,8 +262,8 @@ private fun CommonLane(
 
 // Mirrors SettingsView.tsx's 'xbox' lane: SectionAccount (the Xbox account
 // row + its playtime row), SectionVideo (resolution/codec),
-// SectionRegionSignaling (force_region_ip/signaling_cloud/
-// xcloud_native_webrtc), SectionSignInLanguage (preferred_game_language).
+// SectionRegionSignaling (force_region_ip/signaling_cloud),
+// SectionSignInLanguage (preferred_game_language).
 @Composable
 private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
     val context = LocalContext.current
@@ -415,17 +418,9 @@ private fun XboxLane(settings: Settings, update: ((Settings) -> Settings) -> Uni
             onChange = { v -> update { it.copy(signalingCloudName = v) } },
         )
     }
-    // SettingsView.tsx renders this one as a SwitchRow (not the radio list
-    // its own config metadata's type: 'radio' would suggest) -- matching
-    // that, and the sibling SwitchRow this screen already uses one lane
-    // over for native_low_latency_decoder, rather than a heavier 2-option
-    // radio list for a plain boolean.
-    SwitchRow(
-        title = stringResource(R.string.XcloudNativeWebRtcTitle),
-        description = stringResource(R.string.XcloudNativeWebRtcDesc),
-        value = settings.xcloudNativeWebrtc,
-        onChange = { v -> update { it.copy(xcloudNativeWebrtc = v) } },
-    )
+    // No xcloud_native_webrtc switch: the RN app used it to fall back to its
+    // JS WebRTC client, which no longer exists, so every session uses the
+    // native client. The stored value is kept but nothing reads it.
 
     SectionLabel(stringResource(R.string.SectionSignInLanguage))
     ChoiceRow(
@@ -570,10 +565,13 @@ private val PREFERRED_GAME_LANGUAGE_OPTIONS = listOf(
 
 // Mirrors SettingsView.tsx's 'gfn' lane: SectionAccount (the GFN account
 // row + its playtime/queue figures + the resync-library row), SectionVideo
-// (gfn_resolution/gfn_fps/gfn_bitrate_mode/gfn_bitrate/gfn_region/
-// gfn_native_webrtc).
+// (gfn_resolution/gfn_fps/gfn_bitrate_mode/gfn_bitrate/gfn_region).
 @Composable
-private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit) {
+private fun GfnLane(
+    settings: Settings,
+    update: ((Settings) -> Settings) -> Unit,
+    onGfnAccountChanged: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var gfnStatus by remember { mutableStateOf(getGfnAccountStatus(context)) }
@@ -659,7 +657,13 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
     }
 
     SectionLabel(stringResource(R.string.SectionAccount))
-    GfnAccountRow(status = gfnStatus, onStatusChanged = { gfnStatus = it })
+    GfnAccountRow(
+        status = gfnStatus,
+        onStatusChanged = {
+            gfnStatus = it
+            onGfnAccountChanged()
+        },
+    )
     InfoRow(
         title = stringResource(R.string.GfnPlaytimeTitle),
         value = gfnPlaytimeText(gfnStatus.signedIn, gfnPlaytimeLoading, gfnSubscription, gfnPlaytimeFailed),
@@ -752,13 +756,7 @@ private fun GfnLane(settings: Settings, update: ((Settings) -> Settings) -> Unit
         onChange = { v -> update { it.copy(gfnRegion = v) } },
         accent = GfnAccent,
     )
-    SwitchRow(
-        title = stringResource(R.string.GfnNativeWebRtcTitle),
-        description = stringResource(R.string.GfnNativeWebRtcDesc),
-        value = settings.gfnNativeWebrtc,
-        onChange = { v -> update { it.copy(gfnNativeWebrtc = v) } },
-        accent = GfnAccent,
-    )
+    // No gfn_native_webrtc switch, for the same reason as xcloud_native_webrtc.
 }
 
 // Mirrors useSettingsScreen.ts's gfnPlaytimeDescription().
