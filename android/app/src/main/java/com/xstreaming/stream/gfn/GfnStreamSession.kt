@@ -336,8 +336,9 @@ class GfnStreamSession(
     }
 
     override fun sendGamepad(frame: GamepadFrame) {
-        // GFN's WebRTC input is a single XInput pad (controller 0), as in the RN app.
-        if (frame.index != 0) return
+        // GFN's WebRTC input is a single XInput pad (controller 0). As in the
+        // RN app, every pad is sent as controller 0 (the last one that changed
+        // wins), so a pad that isn't index 0 (e.g. a remote took index 0) still works.
         lastFrame = frame
         // Send now for latency; the loop resends periodically.
         client?.sendGamepad(GfnInputMapping.toGfn(frame))
@@ -348,6 +349,11 @@ class GfnStreamSession(
         val mask = modifiers.onKey(vk, input.down)
         val c = client ?: return
         if (input.down) c.sendKeyDown(vk, mask) else c.sendKeyUp(vk, mask)
+    }
+
+    override fun sendVirtualKey(vk: Int, modifiers: Int, down: Boolean) {
+        val c = client ?: return
+        if (down) c.sendKeyDown(vk, modifiers) else c.sendKeyUp(vk, modifiers)
     }
 
     override fun sendPointer(input: PointerInput) {
@@ -363,7 +369,8 @@ class GfnStreamSession(
         down.forEach { c.sendMouseButtonDown(it) }
         up.forEach { c.sendMouseButtonUp(it) }
         val wheel = input.wheel.roundToInt()
-        if (wheel != 0) c.sendMouseWheel(wheel)
+        val wheelX = input.wheelX.roundToInt()
+        if (wheel != 0 || wheelX != 0) c.sendMouseWheel(wheel, wheelX)
     }
 
     override fun sendTouch(events: List<TouchPointerEvent>) {

@@ -250,7 +250,7 @@ internal class StreamInputRouter(
                 updateCapture()
             }
             if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
-                controller.onPointer(PointerInput(buttons = mouseButtons, wheel = wheelUnits(event)))
+                controller.onPointer(PointerInput(buttons = mouseButtons, wheel = wheelUnits(event), wheelX = wheelUnitsX(event)))
                 return true
             }
         }
@@ -262,7 +262,7 @@ internal class StreamInputRouter(
         if (!event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) return true
         if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
             flushMove()
-            controller.onPointer(PointerInput(buttons = mouseButtons, wheel = wheelUnits(event)))
+            controller.onPointer(PointerInput(buttons = mouseButtons, wheel = wheelUnits(event), wheelX = wheelUnitsX(event)))
             return true
         }
         // Each sample is its own delta: sum the batched history too.
@@ -356,6 +356,10 @@ internal class StreamInputRouter(
         /** One wheel notch is 120 units, as on Windows (RN handlePhysicalMouseWheel). */
         fun wheelUnits(event: MotionEvent): Float =
             (event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120f).roundToInt().toFloat()
+
+        /** Horizontal wheel; positive to the right on both Android and Windows. */
+        fun wheelUnitsX(event: MotionEvent): Float =
+            (event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120f).roundToInt().toFloat()
 
         fun domButtons(state: Int): Int {
             var bits = 0

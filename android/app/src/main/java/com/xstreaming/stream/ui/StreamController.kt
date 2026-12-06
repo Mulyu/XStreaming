@@ -100,6 +100,12 @@ internal class StreamController(
     var inputMode by mutableStateOf(StreamInputMode.OFF)
         private set
     var showPerf by mutableStateOf(false)
+
+    /** GFN on-screen keyboard shown (Native touch only). */
+    var gfnKeyboardOpen by mutableStateOf(false)
+
+    /** Shift/Ctrl/Alt/Win latch shared by the GFN keyboard and the profile's key buttons. */
+    val gfnKeys = GfnKeyLatch { vk, modifiers, down -> sendVirtualKey(vk, modifiers, down) }
     var micOn by mutableStateOf(false)
         private set
 
@@ -447,6 +453,11 @@ internal class StreamController(
     fun switchInputMode(mode: StreamInputMode) {
         if (mode == inputMode) return
         if (inputMode == StreamInputMode.GAMEPAD) pad.reset()
+        if (inputMode == StreamInputMode.TOUCH) {
+            // As the RN app: no latched Shift survives into another input mode.
+            gfnKeyboardOpen = false
+            gfnKeys.releaseAll()
+        }
         inputMode = mode
         if (mode == StreamInputMode.GAMEPAD) refreshPadConfig()
     }
@@ -520,6 +531,12 @@ internal class StreamController(
 
     fun onPointer(input: PointerInput) {
         if (inputActive) session?.sendPointer(input)
+    }
+
+    /** On-screen key (GFN): presses only while input goes to the game, releases always reach it. */
+    private fun sendVirtualKey(vk: Int, modifiers: Int, down: Boolean) {
+        if (down && !inputActive) return
+        if (state == StreamState.Streaming) session?.sendVirtualKey(vk, modifiers, down)
     }
 
     /** A held key is let go because input moved away from the game: always reaches the session. */
@@ -769,6 +786,7 @@ internal class StreamController(
     /** The screen is going away: release everything. */
     fun close() {
         pad.reset()
+        gfnKeys.releaseAll()
         padHandler.removeCallbacksAndMessages(null)
         stopSession()
         tearDownBackground()

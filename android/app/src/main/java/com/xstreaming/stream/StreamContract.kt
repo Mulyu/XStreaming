@@ -127,6 +127,9 @@ interface StreamSession {
     fun sendKey(input: KeyInput) = Unit
     fun sendPointer(input: PointerInput) = Unit
 
+    /** A Windows virtual-key packet with its modifier mask (GFN on-screen keyboard). Default: ignored. */
+    fun sendVirtualKey(vk: Int, modifiers: Int, down: Boolean) = Unit
+
     /** Raw finger events over the video (absolute touch). Default: ignored. */
     fun sendTouch(events: List<TouchPointerEvent>) = Unit
 

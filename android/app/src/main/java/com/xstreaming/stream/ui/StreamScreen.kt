@@ -181,6 +181,18 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             VirtualPadLayer(controller)
         }
 
+        // GFN Native touch: the profile's key buttons and the on-screen keyboard over the picture.
+        if (streaming && touchMode && !controller.padEditorOpen) {
+            GfnKeyButtonsForProfile(controller)
+            if (controller.gfnKeyboardOpen) {
+                GfnVirtualKeyboard(
+                    latch = controller.gfnKeys,
+                    onClose = { controller.gfnKeyboardOpen = false },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
+
         if (controller.showPerf && streaming) {
             StreamPerfPanel(
                 request = request,
@@ -205,6 +217,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     connected = streaming,
                     isGfn = controller.isGfn,
                     inputMode = controller.inputMode,
+                    keyboardOpen = controller.gfnKeyboardOpen,
                     mouseSensitivity = settings.gfnMouseTrackpadSensitivity.toFloat(),
                     vibration = settings.vibration,
                     showMic = !controller.isGfn || controller.micAvailable,
@@ -286,6 +299,9 @@ private class ControllerRailActions(
     override fun setInputMode(mode: StreamInputMode) = controller.switchInputMode(mode)
     override fun editVirtualGamepad() = controller.openPadEditor()
     override fun setMouseSensitivity(value: Float) = controller.setMouseSensitivity(value)
+    override fun setKeyboard(open: Boolean) {
+        controller.gfnKeyboardOpen = open
+    }
     override fun setVibration(enabled: Boolean) = controller.setVibration(enabled)
     override fun setMic(enabled: Boolean) = toggleMic(enabled)
     override fun setVolume(value: Float) = controller.setVolume(value)
