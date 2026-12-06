@@ -76,6 +76,7 @@ class GfnStreamSession(
 
     @Volatile private var client: GfnWebRtcClient? = null
     @Volatile private var cloudSession: GfnCloudMatchSession? = null
+    private val cloudSessionLock = Any()
     @Volatile private var token: String? = null
     @Volatile private var regionLabel: String = ""
 
@@ -156,11 +157,11 @@ class GfnStreamSession(
                 token = jwt,
                 settings = GfnSettingsMapping.streamSettings(settings),
                 regionOverrideUrl = settings.gfnRegion.takeIf { it.isNotBlank() },
-                onCreated = { cloudSession = it },
+                onCreated = { recordCloudSession(it) },
                 onProgress = { onQueueProgress(it) },
             )
+            recordCloudSession(ready)
             if (stopped.get()) return
-            cloudSession = ready
             regionLabel = GfnCloudMatchCodec.regionLabel(ready.streamingBaseUrl)
 
             // Seat is ready. If the user left the app during the queue, tell them.
@@ -178,6 +179,10 @@ class GfnStreamSession(
         } catch (e: Exception) {
             stopKeepAlive()
             cancelReadyNotification()
+            val c = client
+            client = null
+            safe { c?.dispose() }
+            releaseCloudSession()
             setState(StreamState.Failed(e.message ?: e.toString()))
         }
     }
@@ -474,11 +479,26 @@ class GfnStreamSession(
         scope.cancel()
         safe { c?.dispose() }
         // Free the seat on NVIDIA's side, also when cancelled mid-queue.
-        val session = cloudSession
-        val jwt = token
-        if (session != null && jwt != null) {
-            CoroutineScope(Dispatchers.IO + NonCancellable).launch { cloudMatch.stop(session, jwt) }
+        releaseCloudSession()
+    }
+
+    // A session created after stop() began is released at once.
+    private fun recordCloudSession(session: GfnCloudMatchSession) {
+        synchronized(cloudSessionLock) { cloudSession = session }
+        if (stopped.get()) releaseCloudSession()
+    }
+
+    // Deletes the CloudMatch session once (stop() and a failed launch both
+    // land here), so a failed or abandoned launch doesn't keep a seat or a
+    // queue slot on NVIDIA's side.
+    private fun releaseCloudSession() {
+        val session: GfnCloudMatchSession
+        synchronized(cloudSessionLock) {
+            session = cloudSession ?: return
+            cloudSession = null
         }
+        val jwt = token ?: return
+        CoroutineScope(Dispatchers.IO + NonCancellable).launch { cloudMatch.stop(session, jwt) }
     }
 
     private inline fun safe(block: () -> Unit) {
