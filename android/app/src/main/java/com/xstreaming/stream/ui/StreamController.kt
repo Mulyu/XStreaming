@@ -538,7 +538,8 @@ internal class StreamController(
             }
         }
         gyroSource = source
-        source.start()
+        // In the background the source waits for onForeground to start it.
+        if (inForeground) source.start()
     }
 
     private fun stopGyro() {

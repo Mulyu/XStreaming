@@ -66,6 +66,14 @@ class GyroAimModelTest {
     }
 
     @Test
+    fun releasedTriggerIsOffWithZeroDeadZone() {
+        val m = GyroAimModel(SensorConfig(mode = 1, activation = 1), deadZone = 0f)
+        m.onSample(5f, 0f)
+        assertEquals(0f, m.apply(GamepadFrame(), false).rightX, 0f)
+        assertEquals(1.5f, m.apply(GamepadFrame(leftTrigger = 0.01f), false).rightX, 1e-6f)
+    }
+
+    @Test
     fun rightStickWins() {
         val m = model(SensorConfig(mode = 1, activation = 4))
         m.onSample(5f, 5f)

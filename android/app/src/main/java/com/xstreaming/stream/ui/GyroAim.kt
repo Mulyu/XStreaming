@@ -87,7 +87,8 @@ class GyroAimModel(private val cfg: SensorConfig, var deadZone: Float) {
         stickY = 0f
     }
 
-    private fun lt(frame: GamepadFrame) = frame.leftTrigger >= deadZone
+    /** A released trigger (0) never counts, also with a dead zone of 0. */
+    private fun lt(frame: GamepadFrame) = frame.leftTrigger > 0f && frame.leftTrigger >= deadZone
     private fun lb(frame: GamepadFrame) = frame.isPressed(GamepadButtons.LEFT_SHOULDER)
 
     companion object {
