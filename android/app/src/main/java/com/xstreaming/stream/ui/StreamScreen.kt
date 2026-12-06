@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.xstreaming.app.AppContainer
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.rememberIsTelevision
+import com.xstreaming.gamepad.ui.VirtualGamepadEditor
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamState
@@ -98,6 +100,8 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
 
     // Back opens / closes the control rail instead of leaving the stream.
     BackHandler { controller.toggleRail() }
+    // Declared later, so it wins while the editor is open: Back leaves the editor unsaved.
+    BackHandler(enabled = controller.padEditorOpen) { controller.closePadEditor() }
 
     // Android 13+: the background keep-alive notification needs this.
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -173,6 +177,10 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             }
         }
 
+        if (streaming && controller.inputMode == StreamInputMode.GAMEPAD && !controller.padEditorOpen) {
+            VirtualPadLayer(controller)
+        }
+
         if (controller.showPerf && streaming) {
             StreamPerfPanel(
                 request = request,
@@ -226,6 +234,46 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                 onAcceptBattery = controller::acceptBatteryPrompt,
             )
         }
+
+        if (controller.padEditorOpen) {
+            VirtualGamepadEditor(
+                store = controller.padProfileStore,
+                profileName = controller.padProfile,
+                profileLabel = request.title.ifEmpty { null },
+                onSave = controller::savePadEditor,
+                onCancel = controller::closePadEditor,
+                onResetToDefault = if (controller.gameProfileKey.isNotEmpty()) controller::resetPadProfile else null,
+            )
+        }
+    }
+}
+
+/**
+ * The on-screen pad for this game's profile, laid out for the whole screen
+ * (RN Dimensions 'window'); reloaded when the screen size changes or the
+ * profile is saved.
+ */
+@Composable
+private fun VirtualPadLayer(controller: StreamController) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth.value.toDouble()
+        val height = maxHeight.value.toDouble()
+        val version = controller.padVersion
+        val layout = remember(width, height, version) { controller.padLayout(width, height) }
+        LaunchedEffect(layout) { controller.usePadLayout(layout) }
+        val swipe = controller.padSwipe
+        VirtualPadOverlay(
+            layout = layout,
+            joystickMode = controller.padJoystickMode,
+            looping = controller.padLooping,
+            swipeAim = swipe.sensitivity > 0 && controller.swipeAimGate,
+            onPressIn = controller::padPressIn,
+            onPressOut = controller::padPressOut,
+            onStick = controller::padStick,
+            onStickPress = controller::padStickPress,
+            onSwipe = controller::padSwipeMove,
+            onSwipeEnd = controller::padSwipeEnd,
+        )
     }
 }
 
@@ -235,9 +283,8 @@ private class ControllerRailActions(
     private val toggleMic: (Boolean) -> Unit,
 ) : RailActions {
     override fun close() = controller.closeRail()
-    override fun setInputMode(mode: StreamInputMode) {
-        controller.inputMode = mode
-    }
+    override fun setInputMode(mode: StreamInputMode) = controller.setInputMode(mode)
+    override fun editVirtualGamepad() = controller.openPadEditor()
     override fun setMouseSensitivity(value: Float) = controller.setMouseSensitivity(value)
     override fun setVibration(enabled: Boolean) = controller.setVibration(enabled)
     override fun setMic(enabled: Boolean) = toggleMic(enabled)

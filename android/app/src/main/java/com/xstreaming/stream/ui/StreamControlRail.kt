@@ -61,6 +61,7 @@ internal data class RailState(
 internal interface RailActions {
     fun close()
     fun setInputMode(mode: StreamInputMode)
+    fun editVirtualGamepad()
     fun setMouseSensitivity(value: Float)
     fun setVibration(enabled: Boolean)
     fun setMic(enabled: Boolean)
@@ -104,6 +105,9 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
                     selected = state.inputMode == StreamInputMode.OFF,
                     modifier = Modifier.focusRequester(firstFocus),
                 ) { actions.setInputMode(StreamInputMode.OFF) }
+                RailRow(stringResource(R.string.stream_input_gamepad), selected = state.inputMode == StreamInputMode.GAMEPAD) {
+                    actions.setInputMode(StreamInputMode.GAMEPAD)
+                }
                 if (state.isGfn) {
                     RailRow(stringResource(R.string.stream_input_mouse), selected = state.inputMode == StreamInputMode.MOUSE) {
                         actions.setInputMode(StreamInputMode.MOUSE)
@@ -121,6 +125,9 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
                             onChange = actions::setMouseSensitivity,
                         )
                     }
+                }
+                if (state.inputMode == StreamInputMode.GAMEPAD) {
+                    RailRow(stringResource(R.string.stream_edit_gamepad), selected = false) { actions.editVirtualGamepad() }
                 }
                 RailToggle(stringResource(R.string.stream_vibration), state.vibration, actions::setVibration)
 

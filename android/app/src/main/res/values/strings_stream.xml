@@ -15,6 +15,8 @@
     <string name="stream_text_hint">Text</string>
     <string name="stream_group_input">Input</string>
     <string name="stream_input_off">Off</string>
+    <string name="stream_input_gamepad">Virtual gamepad</string>
+    <string name="stream_edit_gamepad">Edit Virtual Gamepad</string>
     <string name="stream_input_mouse">Mouse trackpad</string>
     <string name="stream_input_touch">Native touch (experimental)</string>
     <string name="stream_mouse_sensitivity">Mouse sensitivity</string>

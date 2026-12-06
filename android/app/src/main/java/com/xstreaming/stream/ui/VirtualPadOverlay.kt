@@ -1,0 +1,404 @@
+package com.xstreaming.stream.ui
+
+import android.view.ViewConfiguration
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.xstreaming.R
+import com.xstreaming.core.ui.Palette
+import com.xstreaming.gamepad.model.ButtonConfig
+import com.xstreaming.gamepad.model.GamepadLayout
+import com.xstreaming.gamepad.ui.GamepadArt
+import com.xstreaming.gamepad.ui.PadButtonFace
+
+/** What a finger did on one on-screen control, in that control's own px coordinates. */
+private interface PadTouchHandler {
+    fun down(id: Long, x: Float, y: Float, timeMs: Long)
+    fun move(id: Long, x: Float, y: Float)
+    fun up(id: Long, timeMs: Long)
+
+    /** The control left the screen with fingers still on it. */
+    fun cancel()
+}
+
+/**
+ * Each control takes only the fingers that landed on it, as Android's own
+ * per-view pointer splitting does for the RN ButtonView / AnalogStickView /
+ * SwipeAimView, so a stick, a button and the aim pad each follow their own
+ * finger at the same time.
+ */
+private fun Modifier.padTouches(handler: PadTouchHandler): Modifier = pointerInput(handler) {
+    try {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                for (change in event.changes) {
+                    val id = change.id.value
+                    when {
+                        change.changedToDownIgnoreConsumed() ->
+                            handler.down(id, change.position.x, change.position.y, change.uptimeMillis)
+                        change.changedToUpIgnoreConsumed() -> handler.up(id, change.uptimeMillis)
+                        change.pressed && change.position != change.previousPosition ->
+                            handler.move(id, change.position.x, change.position.y)
+                    }
+                    change.consume()
+                }
+            }
+        }
+    } finally {
+        handler.cancel()
+    }
+}
+
+/**
+ * Port of CustomVirtualGamepad: the active profile's touch controller over
+ * the picture. [layout] is resolved for this surface (dp, top-left). Sticks
+ * are "free" (a touch anywhere in that half of the screen sets the stick's
+ * centre) or "fixed" (a round pad at the stick's place), per [joystickMode]
+ * (0 fixed, 1 free). The swipe-aim pad, when [swipeAim] is on, sits above
+ * the free-stick areas and below the buttons.
+ */
+@Composable
+internal fun VirtualPadOverlay(
+    layout: List<ButtonConfig>,
+    joystickMode: Int,
+    looping: Set<String>,
+    swipeAim: Boolean,
+    onPressIn: (String) -> Unit,
+    onPressOut: (String) -> Unit,
+    onStick: (right: Boolean, x: Float, y: Float) -> Unit,
+    onStickPress: (right: Boolean, pressed: Boolean) -> Unit,
+    onSwipe: (dx: Float, dy: Float) -> Unit,
+    onSwipeEnd: () -> Unit,
+    opacity: Float = DEFAULT_OPACITY,
+) {
+    val free = joystickMode != 0
+    val shown = layout.filter { it.isShown && !it.isKey }
+    Box(Modifier.fillMaxSize()) {
+        if (free) {
+            shown.firstOrNull { it.name == ButtonConfig.LEFT_STICK }?.let {
+                VirtualStick(
+                    right = false,
+                    radiusPx = FREE_LEFT_RADIUS,
+                    handleRadiusPx = FREE_LEFT_HANDLE,
+                    onStick = onStick,
+                    onStickPress = onStickPress,
+                    modifier = Modifier.fillMaxWidth(0.5f).fillMaxHeight().align(Alignment.TopStart),
+                )
+            }
+            shown.firstOrNull { it.name == ButtonConfig.RIGHT_STICK }?.let {
+                VirtualStick(
+                    right = true,
+                    radiusPx = FREE_RIGHT_RADIUS,
+                    handleRadiusPx = FREE_RIGHT_HANDLE,
+                    onStick = onStick,
+                    onStickPress = onStickPress,
+                    modifier = Modifier.fillMaxWidth(0.5f).fillMaxHeight().align(Alignment.TopEnd),
+                )
+            }
+        }
+        if (swipeAim) {
+            shown.firstOrNull { it.name == GamepadLayout.SWIPE_AIM_NAME }?.let { pad ->
+                SwipeAimPad(
+                    modifier = Modifier
+                        .offset(pad.x.dp, pad.y.dp)
+                        .size((pad.width ?: DEFAULT_SWIPE_W).dp, (pad.height ?: DEFAULT_SWIPE_H).dp),
+                    onSwipe = onSwipe,
+                    onSwipeEnd = onSwipeEnd,
+                )
+            }
+        }
+        for (button in shown) {
+            when {
+                button.name == GamepadLayout.SWIPE_AIM_NAME -> Unit
+                button.isStick -> if (!free) {
+                    Box(
+                        Modifier
+                            .offset(button.x.dp, button.y.dp)
+                            .size(FIXED_STICK_DP.dp)
+                            .alpha(opacity)
+                            .clip(CircleShape)
+                            .background(Palette.white.copy(alpha = 0.5f)),
+                    ) {
+                        VirtualStick(
+                            right = button.name == ButtonConfig.RIGHT_STICK,
+                            radiusPx = FIXED_RADIUS,
+                            handleRadiusPx = FIXED_HANDLE,
+                            onStick = onStick,
+                            onStickPress = onStickPress,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                else -> PadButton(
+                    button = button,
+                    looping = button.name in looping,
+                    opacity = opacity,
+                    onPressIn = onPressIn,
+                    onPressOut = onPressOut,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PadButton(
+    button: ButtonConfig,
+    looping: Boolean,
+    opacity: Float,
+    onPressIn: (String) -> Unit,
+    onPressOut: (String) -> Unit,
+) {
+    val name = button.name
+    val scale = button.scale ?: 1.0
+    val (w, h) = GamepadLayout.baseSize(name)
+    var pressed by remember(name) { mutableStateOf(false) }
+    val pressIn by rememberUpdatedState(onPressIn)
+    val pressOut by rememberUpdatedState(onPressOut)
+    val handler = remember(name) {
+        object : PadTouchHandler {
+            private val fingers = HashSet<Long>()
+
+            override fun down(id: Long, x: Float, y: Float, timeMs: Long) {
+                if (fingers.add(id) && fingers.size == 1) {
+                    pressed = true
+                    pressIn(name)
+                }
+            }
+
+            override fun move(id: Long, x: Float, y: Float) = Unit
+
+            override fun up(id: Long, timeMs: Long) {
+                if (fingers.remove(id) && fingers.isEmpty()) {
+                    pressed = false
+                    pressOut(name)
+                }
+            }
+
+            override fun cancel() {
+                if (fingers.isEmpty()) return
+                fingers.clear()
+                pressed = false
+                pressOut(name)
+            }
+        }
+    }
+    Box(
+        Modifier
+            .offset(button.x.dp, button.y.dp)
+            .size((w * scale).dp, (h * scale).dp)
+            .alpha(opacity)
+            .padTouches(handler),
+    ) {
+        val pressedArt = pressedDrawable(name)
+        if (pressed && pressedArt != null) {
+            Image(painter = painterResource(pressedArt), contentDescription = name, modifier = Modifier.fillMaxSize())
+        } else {
+            PadButtonFace(name = name, scale = scale, pressed = pressed)
+        }
+        if (looping && GamepadLayout.isMacroButtonName(name)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .border(3.dp, GamepadArt.macroColor(name), CircleShape),
+            )
+        }
+    }
+}
+
+/** Port of touchcontrols/AnalogStickView: drawn where the finger landed while it is down. */
+@Composable
+private fun VirtualStick(
+    right: Boolean,
+    radiusPx: Float,
+    handleRadiusPx: Float,
+    onStick: (right: Boolean, x: Float, y: Float) -> Unit,
+    onStickPress: (right: Boolean, pressed: Boolean) -> Unit,
+    modifier: Modifier,
+) {
+    val config = ViewConfiguration.get(LocalContext.current)
+    val stick by rememberUpdatedState(onStick)
+    val press by rememberUpdatedState(onStickPress)
+    var drawn by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
+    val handler = remember(right, radiusPx) {
+        val tracker = StickTracker(radiusPx)
+        val doubleTap = DoubleTapDetector(
+            touchSlop = config.scaledTouchSlop.toFloat(),
+            doubleTapSlop = config.scaledDoubleTapSlop.toFloat(),
+            timeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
+            longPressMs = ViewConfiguration.getLongPressTimeout().toLong(),
+        )
+        object : PadTouchHandler {
+            private var stickPressed = false
+            private var completedDouble = false
+
+            private fun show(state: StickState) {
+                val c = Offset(tracker.centerX, tracker.centerY)
+                drawn = c to Offset(state.handleX, state.handleY)
+                stick(right, state.x, state.y)
+            }
+
+            override fun down(id: Long, x: Float, y: Float, timeMs: Long) {
+                val state = tracker.down(id, x, y) ?: return
+                completedDouble = doubleTap.down(x, y, timeMs)
+                show(state)
+                if (completedDouble) {
+                    stickPressed = true
+                    press(right, true)
+                }
+            }
+
+            override fun move(id: Long, x: Float, y: Float) {
+                val state = tracker.move(id, x, y) ?: return
+                doubleTap.move(x, y)
+                show(state)
+            }
+
+            override fun up(id: Long, timeMs: Long) {
+                if (!tracker.up(id)) return
+                doubleTap.up(timeMs, completedDouble)
+                release()
+            }
+
+            override fun cancel() {
+                if (tracker.cancel()) release()
+            }
+
+            private fun release() {
+                drawn = null
+                stick(right, 0f, 0f)
+                if (stickPressed) {
+                    stickPressed = false
+                    press(right, false)
+                }
+            }
+        }
+    }
+    val base = painterResource(R.drawable.control_analog_stick_base)
+    val knob = painterResource(R.drawable.control_analog_stick_handle)
+    Box(modifier.padTouches(handler)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val (center, handle) = drawn ?: return@Canvas
+            val outer = radiusPx + handleRadiusPx
+            drawPainterAt(base, center, outer)
+            drawPainterAt(knob, Offset(center.x + handle.x * radiusPx, center.y + handle.y * radiusPx), handleRadiusPx)
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPainterAt(
+    painter: Painter,
+    center: Offset,
+    radius: Float,
+) {
+    translate(center.x - radius, center.y - radius) {
+        with(painter) { draw(Size(radius * 2, radius * 2)) }
+    }
+}
+
+/** Port of touchcontrols/SwipeAimView: the first finger in the pad aims; deltas in px. */
+@Composable
+private fun SwipeAimPad(modifier: Modifier, onSwipe: (Float, Float) -> Unit, onSwipeEnd: () -> Unit) {
+    val swipe by rememberUpdatedState(onSwipe)
+    val end by rememberUpdatedState(onSwipeEnd)
+    val handler = remember {
+        object : PadTouchHandler {
+            private var pointer: Long? = null
+            private var lastX = 0f
+            private var lastY = 0f
+
+            override fun down(id: Long, x: Float, y: Float, timeMs: Long) {
+                if (pointer != null) return
+                pointer = id
+                lastX = x
+                lastY = y
+            }
+
+            override fun move(id: Long, x: Float, y: Float) {
+                if (pointer != id) return
+                val dx = x - lastX
+                val dy = y - lastY
+                lastX = x
+                lastY = y
+                if (dx != 0f || dy != 0f) swipe(dx, dy)
+            }
+
+            override fun up(id: Long, timeMs: Long) {
+                if (pointer != id) return
+                pointer = null
+                end()
+            }
+
+            override fun cancel() {
+                if (pointer == null) return
+                pointer = null
+                end()
+            }
+        }
+    }
+    Box(modifier.padTouches(handler))
+}
+
+/** The touchcontrols ButtonView "_pressed" art of a pad button. */
+private fun pressedDrawable(name: String): Int? = when (name) {
+    "LeftTrigger" -> R.drawable.control_button_lt_pressed
+    "RightTrigger" -> R.drawable.control_button_rt_pressed
+    "LeftShoulder" -> R.drawable.control_button_lb_pressed
+    "RightShoulder" -> R.drawable.control_button_rb_pressed
+    "A" -> R.drawable.control_button_a_pressed
+    "B" -> R.drawable.control_button_b_pressed
+    "X" -> R.drawable.control_button_x_pressed
+    "Y" -> R.drawable.control_button_y_pressed
+    "LeftThumb" -> R.drawable.control_button_left_joystick_down_pressed
+    "RightThumb" -> R.drawable.control_button_right_joystick_down_pressed
+    "View" -> R.drawable.control_button_view_pressed
+    "Nexus" -> R.drawable.control_button_xbox_pressed
+    "Menu" -> R.drawable.control_button_menu_pressed
+    "DPadUp" -> R.drawable.control_button_up_pressed
+    "DPadLeft" -> R.drawable.control_button_left_pressed
+    "DPadDown" -> R.drawable.control_button_down_pressed
+    "DPadRight" -> R.drawable.control_button_right_pressed
+    else -> null
+}
+
+private const val DEFAULT_OPACITY = 0.7f
+private const val DEFAULT_SWIPE_W = 300.0
+private const val DEFAULT_SWIPE_H = 260.0
+private const val FIXED_STICK_DP = 120
+
+// RN passes these straight to the native view, which reads them as px.
+private const val FREE_LEFT_RADIUS = 140f
+private const val FREE_LEFT_HANDLE = 80f
+private const val FREE_RIGHT_RADIUS = 150f
+private const val FREE_RIGHT_HANDLE = 100f
+private const val FIXED_RADIUS = 140f
+private const val FIXED_HANDLE = 80f

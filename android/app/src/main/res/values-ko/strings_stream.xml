@@ -4,6 +4,8 @@
     <string name="stream_cancel">취소</string>
     <string name="stream_confirm">확인</string>
     <string name="stream_input_off">꺼짐</string>
+    <string name="stream_input_gamepad">가상 패드</string>
+    <string name="stream_edit_gamepad">가상 패드 편집</string>
     <string name="stream_input_touch">네이티브 터치</string>
     <string name="stream_vibration">진동</string>
     <string name="stream_volume">볼륨</string>

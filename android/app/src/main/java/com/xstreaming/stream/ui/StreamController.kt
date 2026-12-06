@@ -1,7 +1,12 @@
 package com.xstreaming.stream.ui
 
 import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -9,6 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xstreaming.R
 import com.xstreaming.app.AppContainer
+import com.xstreaming.gamepad.model.ButtonConfig
+import com.xstreaming.gamepad.model.GamepadLayout
+import com.xstreaming.gamepad.model.GamepadProfileStore
+import com.xstreaming.gamepad.model.SwipeConfig
+import com.xstreaming.gamepad.ui.CoverGamepadBus
+import com.xstreaming.gamepad.ui.GamepadEditorResult
+import com.xstreaming.gamepad.ui.saveEditorResult
 import com.xstreaming.input.GamepadButtons
 import com.xstreaming.input.GamepadFrame
 import com.xstreaming.input.GamepadRumble
@@ -86,6 +98,7 @@ internal class StreamController(
     var railOpenedByKeys by mutableStateOf(false)
         private set
     var inputMode by mutableStateOf(StreamInputMode.OFF)
+        private set
     var showPerf by mutableStateOf(false)
     var micOn by mutableStateOf(false)
         private set
@@ -114,6 +127,59 @@ internal class StreamController(
     private var menuDown = false
     private val lastSent = HashMap<Int, GamepadFrame>()
 
+    /** The latest frame of each physical controller (merged with the on-screen pad for pad 0). */
+    private val physical = HashMap<Int, GamepadFrame>()
+
+    // ---- on-screen virtual gamepad (S9's profiles and editor) ----
+
+    private val padStore = GamepadProfileStore(container.keyValueStore)
+
+    /** RN gameProfileKey: per game and per service; '' means the default profile. */
+    val gameProfileKey: String = when (request) {
+        is StreamRequest.Gfn -> if (request.appId.isNotEmpty()) "gfn:${request.appId}" else ""
+        is StreamRequest.XcloudCloud -> if (request.titleId.isNotEmpty()) "xcloud:${request.titleId}" else ""
+        is StreamRequest.XcloudHome -> if (request.serverId.isNotEmpty()) "xcloud:${request.serverId}" else ""
+    }
+
+    /** This game's own touch-controller profile, made from the default on its first launch. */
+    val padProfile: String = runCatching { padStore.ensureGameProfile(gameProfileKey) }
+        .getOrDefault(GamepadProfileStore.DEFAULT_PROFILE)
+    val padProfileStore: GamepadProfileStore get() = padStore
+
+    /** Bumped whenever the profile's layout is saved or reset, so the overlay reloads it. */
+    var padVersion by mutableStateOf(0)
+        private set
+    var padJoystickMode by mutableStateOf(1)
+        private set
+    var padSwipe by mutableStateOf(SwipeConfig())
+        private set
+    var padLooping by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    /** Swipe-aim's activation (always / while LT or LB held) is met now. */
+    var swipeAimGate by mutableStateOf(false)
+        private set
+    var padEditorOpen by mutableStateOf(false)
+        private set
+    private var virtualFrame: GamepadFrame? = null
+    private val padHandler = Handler(Looper.getMainLooper())
+    private val pad = VirtualPadEngine(
+        timers = { delayMs, block ->
+            val runnable = Runnable(block)
+            padHandler.postDelayed(runnable, delayMs)
+            PadCancellable { padHandler.removeCallbacks(runnable) }
+        },
+        onFrame = { frame ->
+            virtualFrame = if (inputMode == StreamInputMode.GAMEPAD && !padEditorOpen) frame else null
+            flushPad(0)
+        },
+        haptic = { ms -> buzz(ms) },
+    ).also {
+        it.vibration = true
+        it.onLooping = { names -> padLooping = names }
+        it.onSwipeGate = { gate -> swipeAimGate = gate }
+    }
+
     /** Called by the input router when the rail opens/closes so it can drop held input. */
     var onInputReset: (() -> Unit)? = null
 
@@ -121,7 +187,12 @@ internal class StreamController(
 
     /** Whether game input should go to the session now. */
     val inputActive: Boolean
-        get() = state == StreamState.Streaming && !railOpen && prompts.isEmpty() && notice == null && inForeground
+        get() = state == StreamState.Streaming && !railOpen && prompts.isEmpty() && notice == null &&
+            inForeground && !padEditorOpen
+
+    init {
+        refreshPadConfig()
+    }
 
     fun start() {
         keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
@@ -210,6 +281,8 @@ internal class StreamController(
             )
         }
         keepAlive.arm()
+        // Cover-screen buttons follow this game's profile (a cover renderer reads the bus).
+        if (first) runCatching { CoverGamepadBus.setLayout(padStore.coverLayout(padProfile)) }
         if (first && !isTelevision && !batteryPromptShown) {
             batteryPromptShown = true
             if (!keepAlive.isIgnoringBatteryOptimizations() && notice == null) {
@@ -349,18 +422,93 @@ internal class StreamController(
             menuJob?.cancel()
             menuJob = null
         }
+        for (frame in frames) physical[frame.index] = frame
+        for (frame in frames) flushPad(frame.index)
+    }
+
+    /** Sends pad [index] as the game should see it now, if it changed. */
+    private fun flushPad(index: Int) {
         if (!inputActive) return
         val s = session ?: return
-        for (frame in frames) {
-            val out = if (menuLongPress.suppressMenu) {
-                frame.copy(buttons = frame.buttons and GamepadButtons.MENU.inv())
-            } else {
-                frame
-            }
-            if (lastSent[out.index] != out) {
-                lastSent[out.index] = out
-                s.sendGamepad(out)
-            }
+        var out = physical[index] ?: GamepadFrame(index = index)
+        if (menuLongPress.suppressMenu) out = out.copy(buttons = out.buttons and GamepadButtons.MENU.inv())
+        val virtual = virtualFrame
+        if (index == 0 && virtual != null) out = mergeFrames(out, virtual)
+        if (lastSent[index] != out) {
+            lastSent[index] = out
+            s.sendGamepad(out)
+        }
+    }
+
+    // ---- virtual gamepad ----
+
+    fun setInputMode(mode: StreamInputMode) {
+        if (mode == inputMode) return
+        if (inputMode == StreamInputMode.GAMEPAD) pad.reset()
+        inputMode = mode
+        if (mode == StreamInputMode.GAMEPAD) refreshPadConfig()
+    }
+
+    /** The profile's layout for a play surface of [width] x [height] dp (RN Dimensions 'window'). */
+    fun padLayout(width: Double, height: Double): List<ButtonConfig> =
+        runCatching { GamepadLayout.resolve(padStore.layout(padProfile), width, height) }
+            .getOrElse { GamepadLayout.buildDefault(width, height) }
+
+    /** The layout on screen now: which buttons turbo, toggle-hold and run macros. */
+    fun usePadLayout(layout: List<ButtonConfig>) = pad.setLayout(layout)
+
+    fun padPressIn(name: String) = pad.pressIn(name)
+    fun padPressOut(name: String) = pad.pressOut(name)
+    fun padStick(right: Boolean, x: Float, y: Float) = pad.stick(right, x, y)
+    fun padStickPress(right: Boolean, pressed: Boolean) = pad.stickPress(right, pressed)
+    fun padSwipeMove(dx: Float, dy: Float) = pad.swipeMove(dx, dy)
+    fun padSwipeEnd() = pad.swipeEnd()
+
+    fun openPadEditor() {
+        closeRail()
+        pad.reset()
+        padEditorOpen = true
+    }
+
+    fun closePadEditor() {
+        padEditorOpen = false
+    }
+
+    fun savePadEditor(result: GamepadEditorResult) {
+        runCatching { padStore.saveEditorResult(padProfile, result) }
+        padSaved()
+    }
+
+    /** Throws away this game's customizations: its profile is made again from the default. */
+    fun resetPadProfile() {
+        if (gameProfileKey.isEmpty()) return
+        runCatching {
+            padStore.resetGameProfile(gameProfileKey)
+            CoverGamepadBus.setLayout(padStore.coverLayout(padProfile))
+        }
+        padSaved()
+    }
+
+    private fun padSaved() {
+        refreshPadConfig()
+        padVersion++
+        padEditorOpen = false
+        inputMode = StreamInputMode.GAMEPAD
+    }
+
+    private fun refreshPadConfig() {
+        padJoystickMode = runCatching { if (padStore.joystickMode(padProfile) == 0) 0 else 1 }.getOrDefault(1)
+        padSwipe = runCatching { padStore.swipeConfig(padProfile) }.getOrDefault(SwipeConfig())
+        pad.deadZone = settings.deadZone
+        pad.swipe = padSwipe
+    }
+
+    private fun buzz(ms: Long) {
+        if (!settings.vibration) return
+        try {
+            val vibrator = activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (_: Exception) {
         }
     }
 
@@ -397,6 +545,7 @@ internal class StreamController(
 
     /** Lets go of every pad button the game sees (rail or dialog opened). */
     private fun releaseGameInput() {
+        pad.reset()
         val s = session
         if (s != null && state == StreamState.Streaming) {
             for (index in lastSent.keys.toList()) {
@@ -596,6 +745,7 @@ internal class StreamController(
         } catch (_: Exception) {
         }
         lastSent.clear()
+        physical.clear()
         micOn = false
     }
 
@@ -607,6 +757,8 @@ internal class StreamController(
 
     /** The screen is going away: release everything. */
     fun close() {
+        pad.reset()
+        padHandler.removeCallbacksAndMessages(null)
         stopSession()
         tearDownBackground()
         keepAlive.attach(null, null)
