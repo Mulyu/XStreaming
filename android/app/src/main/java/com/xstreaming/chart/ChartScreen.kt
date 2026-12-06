@@ -135,7 +135,7 @@ fun ChartScreen(container: AppContainer, onOpenTitle: (key: String) -> Unit) {
                 ) {
                     items(rows, key = { it.id }) { row ->
                         val key = StoreLogic.rowKey(row)
-                        val owned = row.catalogTitle?.isOwned == true
+                        val owned = controller.resolve(row)?.isOwned == true
                         val saved = if (owned) key in state.favoriteKeys else key in state.wishlistKeys
                         ChartRow(
                             row = row,
@@ -410,7 +410,7 @@ private fun RatingLine(rating: StoreRating) {
         when (rating) {
             is StoreRating.Stars -> {
                 Icon(Icons.Filled.Star, contentDescription = null, tint = Palette.warning, modifier = Modifier.size(13.dp))
-                Text(String.format("%.1f", rating.average), color = Palette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(String.format(java.util.Locale.ROOT, "%.1f", rating.average), color = Palette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             is StoreRating.Review -> {
                 val color = when (rating.sentiment) {
