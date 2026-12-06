@@ -244,4 +244,60 @@ class VirtualPadModelTest {
         // The previous touch was a drag, not a tap.
         assertFalse(taps.down(20f, 20f, 900))
     }
+
+    @Test
+    fun doubleTapMustLandWithinTheTimeoutOfTheFirstDown() {
+        val taps = DoubleTapDetector(touchSlop = 8f, doubleTapSlop = 100f)
+        // A 250 ms first tap, then a second down 100 ms after it lifted:
+        // 350 ms after the first down, past GestureDetector's 300 ms TAP message.
+        assertFalse(taps.down(10f, 10f, 0))
+        taps.up(250, completedDouble = false)
+        assertFalse(taps.down(10f, 10f, 350))
+        taps.up(400, completedDouble = false)
+        // Quick taps still count.
+        assertFalse(taps.down(10f, 10f, 1_000))
+        taps.up(1_050, completedDouble = false)
+        assertTrue(taps.down(10f, 10f, 1_150))
+    }
+
+    @Test
+    fun releaseHeldKeepsToggleLatchesAndLoopsButDropsFingers() {
+        val steps = listOf(MacroStep(buttons = listOf("B"), durationMs = 50))
+        pad.setLayout(
+            listOf(
+                ButtonConfig("LeftTrigger", 0.0, 0.0, holdToggle = true),
+                ButtonConfig("X", 0.0, 0.0, turbo = true),
+                ButtonConfig("Macro2", 0.0, 0.0, macroSteps = steps, macroLoopEnabled = true, macroLoopIntervalMs = 100),
+            ),
+        )
+        pad.pressIn("LeftTrigger")
+        pad.pressOut("LeftTrigger")
+        pad.pressIn("A")
+        pad.pressIn("X")
+        pad.stick(right = false, x = 1f, y = 0f)
+        pad.pressIn("Macro2")
+        pad.pressOut("Macro2")
+        timers.advance(0)
+        assertTrue(pressed(GamepadButtons.B))
+
+        pad.releaseHeld()
+        assertEquals(1f, last.leftTrigger)
+        assertTrue(pressed(GamepadButtons.B))
+        assertFalse(pressed(GamepadButtons.A))
+        assertFalse(pressed(GamepadButtons.X))
+        assertEquals(0f, last.leftX)
+        // The loop keeps going.
+        timers.advance(50)
+        assertFalse(pressed(GamepadButtons.B))
+        timers.advance(100)
+        assertTrue(pressed(GamepadButtons.B))
+        // The turbo button's timer is gone.
+        val xFrames = frames.size
+        timers.advance(10)
+        assertEquals(xFrames, frames.size)
+
+        pad.reset()
+        assertEquals(0f, last.leftTrigger)
+        assertFalse(pressed(GamepadButtons.B))
+    }
 }

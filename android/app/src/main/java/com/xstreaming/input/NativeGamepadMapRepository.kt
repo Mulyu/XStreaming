@@ -59,6 +59,24 @@ class NativeGamepadBindingsRepository(
         commit(LinkedHashMap(GamepadMapping.DEFAULT_NATIVE_MAP))
     }
 
+    /**
+     * Stores [map] as a whole, in the RN table's key order (GAMEPAD_MAPING:
+     * ..., LeftThumb, RightThumb, LeftTrigger, RightTrigger, Menu, View, ...),
+     * so a key shared by two buttons goes to the same one RN picked. Names the
+     * draft lacks but storage has ("Touchpad") are kept.
+     */
+    @Synchronized
+    override fun replaceAll(map: Map<String, Int>) {
+        val next = LinkedHashMap<String, Int>()
+        for (name in GamepadMapping.DEFAULT_NATIVE_MAP.keys) {
+            val keyCode = map[name] ?: stored[name] ?: continue
+            next[name] = keyCode
+        }
+        for ((name, keyCode) in stored) if (name !in next && name !in map) next[name] = keyCode
+        for ((name, keyCode) in map) if (name !in next) next[name] = keyCode
+        commit(next)
+    }
+
     override fun keyCodeFor(control: GamepadControl): Int? =
         synchronized(this) { stored[GamepadMapping.nameOf(control)] }
 

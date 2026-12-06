@@ -72,4 +72,28 @@ class NativeGamepadBindingsRepositoryTest {
         repo.reload()
         assertEquals(mapOf(7 to GamepadControl.A), repo.bindings.value)
     }
+
+    @Test
+    fun replaceAllKeepsDuplicatesAndTheRnOrderPicksTheWinner() {
+        val store = MapStore()
+        val repo = NativeGamepadBindingsRepository(store)
+        // LT given L3's code (106), L3 left alone: RN stored LeftThumb before
+        // LeftTrigger, so LT won and the edit took effect.
+        val draft = linkedMapOf<String, Int>()
+        for (control in GamepadMapping.GAME_MAP_ORDER) draft[GamepadMapping.nameOf(control)] = repo.keyCodeFor(control)!!
+        draft["LeftTrigger"] = 106
+        repo.replaceAll(draft)
+        assertEquals(GamepadControl.LEFT_TRIGGER, repo.bindings.value[106])
+        assertNull(repo.bindings.value[104])
+        val stored = store.value!!
+        assertEquals(106, stored["LeftTrigger"])
+        assertEquals(106, stored["LeftThumb"])
+        assertEquals(98, stored["Touchpad"])
+        assertEquals(GamepadMapping.DEFAULT_NATIVE_MAP.keys.toList(), stored.keys.toList())
+        // Both buttons still show their code on the map screen.
+        assertEquals(106, repo.keyCodeFor(GamepadControl.LEFT_THUMB))
+        // View and Menu: Menu comes first in RN's table, so View wins.
+        repo.replaceAll(stored + ("Menu" to 109))
+        assertEquals(GamepadControl.VIEW, repo.bindings.value[109])
+    }
 }
