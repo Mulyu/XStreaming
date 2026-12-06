@@ -224,6 +224,8 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     micOn = controller.micOn,
                     volume = settings.audioGain.toFloat().coerceIn(0f, 1f),
                     showPerf = controller.showPerf,
+                    coverAvailable = controller.coverAvailable,
+                    coverOn = controller.coverPresented,
                     screenPosition = position,
                     videoFormat = videoFormat,
                     fsr = settings.fsr,
@@ -308,6 +310,7 @@ private class ControllerRailActions(
     override fun setShowPerf(enabled: Boolean) {
         controller.showPerf = enabled
     }
+    override fun setCoverControls(enabled: Boolean) = controller.setCoverControls(enabled)
     override fun setScreenPosition(position: ScreenPosition) = controller.setScreenPosition(position)
     override fun cycleVideoFormat() = controller.cycleVideoFormat()
     override fun setFsr(enabled: Boolean) = controller.setFsr(enabled)

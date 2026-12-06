@@ -54,6 +54,9 @@ internal data class RailState(
     val micOn: Boolean,
     val volume: Float,
     val showPerf: Boolean,
+    /** The foldable's cover display can show the cover buttons now. */
+    val coverAvailable: Boolean = false,
+    val coverOn: Boolean = false,
     val screenPosition: ScreenPosition,
     val videoFormat: String,
     val fsr: Boolean,
@@ -69,6 +72,7 @@ internal interface RailActions {
     fun setMic(enabled: Boolean)
     fun setVolume(value: Float)
     fun setShowPerf(enabled: Boolean)
+    fun setCoverControls(enabled: Boolean)
     fun setScreenPosition(position: ScreenPosition)
     fun cycleVideoFormat()
     fun setFsr(enabled: Boolean)
@@ -154,6 +158,9 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
 
                 Group(stringResource(R.string.stream_group_display))
                 RailToggle(stringResource(R.string.stream_perf_stats), state.showPerf, actions::setShowPerf)
+                if (state.coverAvailable) {
+                    RailToggle(stringResource(R.string.stream_cover_controls), state.coverOn, actions::setCoverControls)
+                }
                 Text(
                     stringResource(R.string.stream_screen_position),
                     color = Palette.textSoft,

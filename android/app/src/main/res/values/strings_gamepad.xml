@@ -130,4 +130,5 @@
     <string name="gamepad_grid">Grid</string>
     <string name="gamepad_gyro_aim">Gyro aim</string>
     <string name="gamepad_cover">Cover screen</string>
+    <string name="gamepad_cover_idle">Start a game to use cover controls</string>
 </resources>

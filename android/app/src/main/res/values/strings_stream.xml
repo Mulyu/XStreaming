@@ -60,4 +60,5 @@
     <string name="stream_bitrate">Bitrate</string>
     <string name="stream_decode_time">DT</string>
     <string name="stream_mic_failed">Failed to open microphone. Please check microphone permission.</string>
+    <string name="stream_cover_controls">Cover controls</string>
 </resources>
