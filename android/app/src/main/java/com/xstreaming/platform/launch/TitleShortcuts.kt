@@ -7,7 +7,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
-import com.xstreaming.MainActivity
+import com.xstreaming.app.NativeMainActivity
 import com.xstreaming.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,7 +44,7 @@ class TitleShortcuts(
 
     suspend fun requestPin(
         launch: TitleLaunch,
-        target: Class<out Activity> = MainActivity::class.java,
+        target: Class<out Activity> = NativeMainActivity::class.java,
     ): Result {
         val manager = appContext.getSystemService(ShortcutManager::class.java)
         if (manager == null || !manager.isRequestPinShortcutSupported) return Result.Unsupported

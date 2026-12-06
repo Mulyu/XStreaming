@@ -1,6 +1,7 @@
 package com.xstreaming.settings
 
 import android.content.Context
+import com.xstreaming.core.data.MmkvDefault
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -205,37 +206,11 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
     )
 }
 
-// Matches MmkvModule.java's install()'s own default when JS doesn't
-// override it: getFilesDir() + "/mmkv". Must stay byte-for-byte identical --
-// it's the root directory shared/lib/mmkv.ts's `new MMKV()` initializes
-// MMKV with whenever JS does start, so whichever side gets there first,
-// the other's later call is a no-op against the exact same path, not a
-// second, divergent store.
-private fun defaultMmkvRootDirectory(context: Context): String =
-    "${context.filesDir.absolutePath}/mmkv"
-
-// Once true for this process, MMKV is initialized for good (its root
-// directory never changes afterward) -- cached here so every settings
-// read/write after the first doesn't pay a JNI round-trip (into a call
-// that would otherwise immediately no-op) just to find that out again.
-@Volatile
-private var mmkvInitialized = false
-
-// Safe to call before every read/write: past the first call in this
-// process, a cheap no-op (see mmkvInitialized above). The only way this
-// native-only settings UI stays correct when Android recreates this
-// Activity directly after the whole process was killed in the background --
-// SettingsActivity can then become the very first code to run in the new
-// process, with RN/JS never starting at all. Without this, getSettings()
-// would silently fall back to defaultSettings and saveSettings()'s writes
-// would be silently dropped until JS eventually initializes MMKV itself.
+// Opens the app's MMKV store if nothing has yet (MainApplication normally
+// has). Kept so every settings read/write stays safe on its own.
 // internal (not private) so AccountStatus.kt's reads can call it too.
 internal fun ensureMmkvInitialized(context: Context) {
-    if (mmkvInitialized) {
-        return
-    }
-    NativeSettingsStore.nativeEnsureMmkvInitialized(defaultMmkvRootDirectory(context))
-    mmkvInitialized = true
+    MmkvDefault.initialize(context)
 }
 
 // Mirrors getSettings() exactly, including its locale_follow_system

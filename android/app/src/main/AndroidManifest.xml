@@ -52,16 +52,12 @@
       android:allowBackup="false"
       android:hardwareAccelerated="true"
       android:allowAudioPlaybackCapture="true"
-      android:theme="@style/Theme.AppCompat.NoActionBar">
+      android:theme="@style/AppTheme">
 
       <!-- Game Mode configuration -->
       <meta-data
             android:name="android.game_mode_config"
             android:resource="@xml/game_mode_config" />
-
-      <service
-        android:name=".input.UsbDriverService"
-        android:label="Usb Driver Service" />
 
       <service
         android:name=".StreamKeepAliveService"
@@ -90,34 +86,31 @@
           android:resource="@xml/filepaths" />
       </provider>
 
+      <!-- The app's single Activity (Jetpack Compose). -->
       <activity
-        android:name=".MainActivity"
+        android:name=".app.NativeMainActivity"
         android:label="@string/app_name"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+        android:theme="@style/AppTheme"
+        android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density"
         android:launchMode="singleTask"
         android:windowSoftInputMode="adjustResize"
         android:hardwareAccelerated="true"
+        android:exported="true" />
+
+      <!-- The React Native app's component name, kept as an alias so the
+           launcher entry, pinned shortcuts and widget tiles made by older
+           versions (which name .MainActivity) keep working. -->
+      <activity-alias
+        android:name=".MainActivity"
+        android:targetActivity=".app.NativeMainActivity"
+        android:label="@string/app_name"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
-            <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             <category android:name="android.intent.category.LAUNCHER" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             <category android:name="android.intent.category.GAME" />
         </intent-filter>
-      </activity>
-
-      <!-- Own theme (not react-native-edge-to-edge's AppTheme, whose
-           window-inset behavior is tuned for the RN-hosted MainActivity):
-           plain AppCompat NoActionBar plus the Tokyo Night window ground and
-           fade transition. singleTop: the Settings tab's tabPress launches
-           this on every tap, so a rapid double-tap must not stack two
-           instances (the redundant Intent hits the no-op onNewIntent()). -->
-      <activity
-        android:name=".settings.SettingsActivity"
-        android:theme="@style/SettingsActivityTheme"
-        android:label="@string/app_name"
-        android:launchMode="singleTop"
-        android:exported="false" />
+      </activity-alias>
     </application>
 </manifest>

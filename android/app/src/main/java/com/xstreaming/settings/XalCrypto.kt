@@ -1,6 +1,5 @@
 package com.xstreaming.settings
 
-import com.google.common.primitives.Longs
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonParser
 import com.xstreaming.JoseStuff
@@ -92,7 +91,7 @@ class XalCrypto {
         val currentTime = windowsTimestamp()
         val bytesToSign = ByteArrayOutputStream()
         bytesToSign.write(byteArrayOf(0, 0, 0, 1, 0))
-        bytesToSign.write(Longs.toByteArray(currentTime))
+        bytesToSign.write(longToBytes(currentTime))
         bytesToSign.write(byteArrayOf(0))
 
         bytesToSign.write("POST".toByteArray())
@@ -123,7 +122,7 @@ class XalCrypto {
 
         val result = ByteArrayOutputStream()
         result.write(byteArrayOf(0, 0, 0, 1))
-        result.write(Longs.toByteArray(currentTime))
+        result.write(longToBytes(currentTime))
         result.write(signatureBytes)
         return Base64.getEncoder().encodeToString(result.toByteArray())
     }
@@ -143,3 +142,7 @@ class XalCrypto {
         return base64UrlNoPadding(randomBytes)
     }
 }
+
+/** Big-endian bytes of [value] (what Guava's Longs.toByteArray returned). */
+private fun longToBytes(value: Long): ByteArray =
+    java.nio.ByteBuffer.allocate(java.lang.Long.BYTES).putLong(value).array()

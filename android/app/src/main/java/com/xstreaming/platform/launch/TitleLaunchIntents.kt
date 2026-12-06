@@ -3,26 +3,25 @@ package com.xstreaming.platform.launch
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import com.xstreaming.MainActivity
-import com.xstreaming.TitleShortcutManagerModule
+import com.xstreaming.app.NativeMainActivity
 
 /**
  * The intent a pinned shortcut or a widget tile fires, and its parser. The
- * action and extras are exactly TitleShortcutManagerModule's, so shortcuts
- * pinned by the RN app keep working once the native app handles them.
+ * action and extras are the ones the RN app's TitleShortcutManagerModule
+ * used, so shortcuts and widget tiles pinned by the RN app keep working: they
+ * name the old .MainActivity component, which the manifest keeps as an alias
+ * of [NativeMainActivity].
  */
 object TitleLaunchIntents {
-    const val ACTION_OPEN_TITLE = TitleShortcutManagerModule.ACTION_OPEN_TITLE_DETAIL
+    const val ACTION_OPEN_TITLE = "com.xstreaming.OPEN_TITLE_DETAIL"
 
-    /**
-     * [target] is MainActivity (the RN app) until cutover (S12), which passes
-     * NativeMainActivity once that Activity handles [ACTION_OPEN_TITLE] (read
-     * it with [parse] in onCreate/onNewIntent).
-     */
+    /** NativeMainActivity reads it back with [parse] in onCreate/onNewIntent. */
+    @JvmStatic
+    @JvmOverloads
     fun build(
         context: Context,
         launch: TitleLaunch,
-        target: Class<out Activity> = MainActivity::class.java,
+        target: Class<out Activity> = NativeMainActivity::class.java,
     ): Intent = Intent(context, target).apply {
         action = ACTION_OPEN_TITLE
         putExtra(EXTRA_PROVIDER, launch.provider)

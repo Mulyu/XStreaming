@@ -1,16 +1,17 @@
 package com.xstreaming.app.navigation
 
 import android.net.Uri
+import com.xstreaming.platform.PlatformNavigation
 import com.xstreaming.stream.StreamRequest
 
 /**
- * Every native route, mapped from the RN screens in src/App.tsx. Owned by
- * S0: the route list and arguments are the cross-stream contract. Features
- * navigate only through these builders.
+ * Every route of the app shell. The route list and arguments are the
+ * contract between features: they navigate only through these builders.
  */
 object Routes {
-    // Tabs (RN MainTab)
+    // Tabs. Library and Store are the owned / not owned halves of the library.
     const val LIBRARY = "library"
+    const val STORE = "store"
     const val CHART = "chart"
 
     // RN LibraryTitleDetail {catalogTitle} -> by CatalogTitle.key
@@ -33,5 +34,5 @@ object Routes {
     const val GAME_MAP_DETAIL = "gamepad/map/{button}"
     fun gameMapDetail(button: String) = "gamepad/map/${Uri.encode(button)}"
 
-    val tabs = listOf(LIBRARY, CHART)
+    val tabs = listOf(LIBRARY, STORE, CHART, PlatformNavigation.SETTINGS_ROUTE)
 }

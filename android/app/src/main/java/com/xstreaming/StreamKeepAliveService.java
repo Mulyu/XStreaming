@@ -12,14 +12,12 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 
-import com.facebook.react.ReactApplication;
-import com.facebook.react.bridge.ReactContext;
-import com.facebook.react.modules.core.DeviceEventManagerModule;
+import com.xstreaming.app.NativeMainActivity;
 
 /**
  * A foreground service that keeps the app process (and therefore the WebRTC
  * stream + xCloud keepalive) alive while the app is backgrounded without PiP.
- * Tapping its ongoing notification brings the (singleTask) MainActivity back to
+ * Tapping its ongoing notification brings the (singleTask) NativeMainActivity back to
  * the front, resuming the live game; its Disconnect action ends the session.
  */
 public class StreamKeepAliveService extends Service {
@@ -38,7 +36,6 @@ public class StreamKeepAliveService extends Service {
     public static final String ACTION_DISCONNECT = "com.xstreaming.action.KEEPALIVE_DISCONNECT";
     // Start the service without promoting it to foreground yet -- see arm().
     public static final String ACTION_ARM = "com.xstreaming.action.KEEPALIVE_ARM";
-    public static final String JS_EVENT_DISCONNECT = "StreamKeepAliveDisconnect";
     // 3h cap so a stranded service can't hold the CPU forever.
     private static final long WAKELOCK_TIMEOUT_MS = 3 * 60 * 60 * 1000L;
 
@@ -53,8 +50,8 @@ public class StreamKeepAliveService extends Service {
     // instead. Both are notified. Called on the main thread.
     private static volatile Runnable disconnectListener;
 
-    // Which activity the notifications bring back. RN's MainActivity unless
-    // the Kotlin stream screen (NativeMainActivity) says otherwise.
+    // Which activity the notifications bring back: NativeMainActivity unless
+    // the stream screen says otherwise.
     private static volatile Class<?> launchActivity;
 
     /** Set (or clear with null) the in-process listener for the Disconnect action. */
@@ -62,14 +59,14 @@ public class StreamKeepAliveService extends Service {
         disconnectListener = listener;
     }
 
-    /** Set the activity the notifications open, or null for MainActivity. */
+    /** Set the activity the notifications open, or null for NativeMainActivity. */
     public static void setLaunchActivity(Class<?> activity) {
         launchActivity = activity;
     }
 
     private static Class<?> launchActivityClass() {
         Class<?> activity = launchActivity;
-        return activity != null ? activity : MainActivity.class;
+        return activity != null ? activity : NativeMainActivity.class;
     }
 
     private PowerManager.WakeLock wakeLock;
@@ -118,7 +115,7 @@ public class StreamKeepAliveService extends Service {
     /**
      * Post a one-off, high-importance heads-up notification. Used to alert the
      * user that something is ready (e.g. a GeForce NOW queue seat) while the app
-     * is backgrounded. Tapping it brings the (singleTask) MainActivity forward,
+     * is backgrounded. Tapping it brings the (singleTask) NativeMainActivity forward,
      * where the pending stream screen resumes and connects.
      */
     public static void notifyReady(Context context, String title, String text) {
@@ -262,18 +259,6 @@ public class StreamKeepAliveService extends Service {
                 listener.run();
             } catch (Exception ignored) {
             }
-        }
-        try {
-            ReactContext reactContext = ((ReactApplication) getApplication())
-                    .getReactNativeHost()
-                    .getReactInstanceManager()
-                    .getCurrentReactContext();
-            if (reactContext != null) {
-                reactContext
-                        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
-                        .emit(JS_EVENT_DISCONNECT, null);
-            }
-        } catch (Exception ignored) {
         }
     }
 

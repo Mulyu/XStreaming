@@ -12,30 +12,19 @@ An Android (and Android TV) client for cloud and console game streaming: Xbox Cl
 - GeForce NOW
 - One library across services: ownership, Game Pass catalog marks, store prices and sales
 - Android TV support (D-pad navigation, long-press OK for details)
-- Virtual, USB, and Bluetooth gamepads, rumble, physical keyboard and mouse
+- Virtual and Bluetooth/USB (Android input) gamepads, rumble, physical keyboard and mouse
 
 ## Build
 
-Requirements: [Node.js](https://nodejs.org/) 20 or later, [Yarn](https://yarnpkg.com/) 1.22 or later, and the Android SDK (React Native 0.72).
+Requirements: JDK 17 and the Android SDK (platform 34, build-tools 34.0.0). The app is Kotlin with Jetpack Compose.
 
 ```
 git clone https://github.com/Mulyu/XStreaming
-cd XStreaming
-yarn
-npm run android
+cd XStreaming/android
+./gradlew assembleProdRelease
 ```
 
-Checks that CI and contributors run:
-
-```
-npx tsc --noEmit
-npx eslint .
-npx jest
-node scripts/check-tv-focus.js
-node scripts/check-palette.js
-```
-
-All colours come from [`src/shared/config/palette.ts`](./src/shared/config/palette.ts); `check-palette.js` fails if a colour literal appears anywhere else in `src/`.
+APKs land in `android/app/build/outputs/apk/prod/release/`, one per ABI (`-Pxstreaming.abis=arm64-v8a` builds just one). CI (`.github/workflows/build-android.yml`) builds every pull request and reports the APK sizes.
 
 Architecture notes are in [`.claude/knowledge/architecture.md`](./.claude/knowledge/architecture.md). Protocol notes inherited from the original project are in [`docs/`](./docs).
 

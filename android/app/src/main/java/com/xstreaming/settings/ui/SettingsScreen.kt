@@ -1,7 +1,6 @@
 package com.xstreaming.settings.ui
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.xstreaming.MainActivity
 import com.xstreaming.R
 import com.xstreaming.settings.GfnAccountLinkingApi
 import com.xstreaming.settings.GfnCatalogCache
@@ -41,7 +39,6 @@ import com.xstreaming.settings.GfnQueueStatusApi
 import com.xstreaming.settings.GfnRegionOption
 import com.xstreaming.settings.GfnSubscriptionInfo
 import com.xstreaming.settings.GfnTokenRefresh
-import com.xstreaming.settings.InputMappingLauncherModule
 import com.xstreaming.settings.Settings
 import com.xstreaming.settings.XboxContentAccessApi
 import com.xstreaming.settings.clearXcloudData
@@ -69,20 +66,16 @@ private enum class SettingsLane { COMMON, XBOX, GFN }
  * same MMKV-backed Settings AppSettings.kt already exposes, so this and the
  * RN Settings screen stay on the same live data.
  *
- * [initialSettings] is read once by the caller (SettingsActivity), not here
- * -- see that file's own comment for why.
- *
- * [onOpenInputMapping] and [onSettingsChanged] are for the Kotlin app's
- * NavHost route (platform/settings/SettingsEntry.kt). Left at their
- * defaults, as SettingsActivity does, the screen behaves exactly as before:
- * "Key mapping" hands back to the RN MainActivity.
+ * [initialSettings] is read once by the caller (platform/settings/
+ * SettingsEntry.kt). "Key mapping" calls [onOpenInputMapping], and every
+ * saved change is reported through [onSettingsChanged].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     initialSettings: Settings,
     onBack: () -> Unit,
-    onOpenInputMapping: (() -> Unit)? = null,
+    onOpenInputMapping: () -> Unit,
     onSettingsChanged: (Settings) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -170,7 +163,7 @@ private fun CommonLane(
     settings: Settings,
     update: ((Settings) -> Settings) -> Unit,
     onBack: () -> Unit,
-    onOpenInputMapping: (() -> Unit)?,
+    onOpenInputMapping: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -213,39 +206,7 @@ private fun CommonLane(
     SectionLabel(stringResource(R.string.GamepadSettings))
     ActionRow(
         title = stringResource(R.string.key_mapping),
-        onClick = onClick@{
-            // Inside the Kotlin app (platform/settings/SettingsEntry.kt) the
-            // input mapping screen is a NavHost route: navigate there.
-            if (onOpenInputMapping != null) {
-                onOpenInputMapping()
-                return@onClick
-            }
-            // Mirrors onNavigateInputMapping(): a plain Android Intent back
-            // to MainActivity (android:launchMode="singleTask" there brings
-            // the already-running instance to the front via CLEAR_TOP), not
-            // a bridge call -- see InputMappingLauncherModule's own doc
-            // comment for the other half (how MainActivity tells JS to
-            // actually navigate once it's back on screen). Uses onBack()
-            // to finish this Activity, not a context-to-Activity cast:
-            // LocalContext.current here is SettingsActivity.kt's own
-            // localizedContext (a createConfigurationContext() result, not
-            // a ContextWrapper around the Activity), so that cast would
-            // always silently fail. FLAG_ACTIVITY_NEW_TASK is required for
-            // that same reason: starting an Activity from a Context that
-            // isn't itself an Activity instance throws
-            // AndroidRuntimeException without it, regardless of this
-            // context's own activity token.
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = InputMappingLauncherModule.ACTION_OPEN_INPUT_MAPPING
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                )
-            }
-            context.startActivity(intent)
-            onBack()
-        },
+        onClick = onOpenInputMapping,
     )
     ChoiceRow(
         title = stringResource(R.string.polling_rate),

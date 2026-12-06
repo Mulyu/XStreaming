@@ -5,15 +5,13 @@ name: Build Android APK
 # (e.g. when a PR is merged) and can also be started manually from the Actions
 # tab ("Run workflow"). No repository secrets are required: the release variant
 # is signed with the committed android/app/debug.keystore via -P properties, so
-# the APK is a standalone build (JS bundled into Hermes bytecode, no Metro
-# needed) suitable for sideloading onto a device for testing.
+# the APK is a standalone build suitable for sideloading onto a device.
 on:
   push:
     branches: [main]
-  # Pre-merge compile check for every PR (the Kotlin migration runs several
-  # sessions in parallel, see docs/kotlin-migration-plan.md). PR builds take
-  # the arm64-v8a-only path below and never publish: the release steps are
-  # gated on refs/heads/main, and a PR's ref is refs/pull/<n>/merge.
+  # Pre-merge compile check for every PR. PR builds take the arm64-v8a-only
+  # path below and never publish: the release steps are gated on
+  # refs/heads/main, and a PR's ref is refs/pull/<n>/merge.
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -71,14 +69,6 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Enable Corepack (Yarn 4)
-        run: corepack enable
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -86,38 +76,27 @@ jobs:
           # standalone "tools" package has been removed from Google's SDK
           # repository, so installing it now fails every run with "Failed to
           # find package 'tools'". We only ever need platform-tools here --
-          # the specific platform/build-tools/NDK versions are installed
-          # explicitly in the next step.
+          # the platform and build-tools are installed in the next step.
           packages: 'platform-tools'
 
-      - name: Install Android SDK packages (NDK 23.1.7779620)
+      - name: Install Android SDK packages
         run: |
           sdkmanager --install \
             "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "ndk;23.1.7779620" \
-            "cmake;3.30.5"
+            "build-tools;34.0.0"
 
-      - name: Install JS dependencies
-        run: yarn install --immutable
-
-      # Stamp the CI run number into the bundle so the in-app updater can tell
-      # whether the rolling "latest" release (named "Latest APK (build <n>)")
-      # is newer than the installed build.
-      # The Kotlin app reads the same number from the platform_build_number
-      # resource (S10, platform/update/AppUpdater); stamp it once that file
-      # exists, and fail if the file is there but the entry can't be found.
+      # Stamp the CI run number into the platform_build_number resource so
+      # the in-app updater (platform/update/AppUpdater) can tell whether the
+      # rolling "latest" release (named "Latest APK (build <n>)") is newer
+      # than the installed build.
       - name: Stamp CI build number
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          echo "export const BUILD_NUMBER = ${BUILD_NUMBER};" > src/shared/lib/buildInfo.ts
           res=android/app/src/main/res/values/strings_platform.xml
-          if [ -f "$res" ]; then
-            sed -i -E "s#(<integer name=\"platform_build_number\">)[0-9]+(</integer>)#\1${BUILD_NUMBER}\2#" "$res"
-            grep -q "<integer name=\"platform_build_number\">${BUILD_NUMBER}</integer>" "$res" || {
-              echo "::error::platform_build_number not found in $res"; exit 1; }
-          fi
+          sed -i -E "s#(<integer name=\"platform_build_number\">)[0-9]+(</integer>)#\1${BUILD_NUMBER}\2#" "$res"
+          grep -q "<integer name=\"platform_build_number\">${BUILD_NUMBER}</integer>" "$res" || {
+            echo "::error::platform_build_number not found in $res"; exit 1; }
 
       - name: Build release APK (debug-signed)
         working-directory: android
@@ -131,17 +110,14 @@ jobs:
           # arm64-v8a-only APK fails to install on those with a bare "this app
           # isn't compatible with your device" and no further explanation.
           TARGET_ABI: ${{ github.event_name == 'push' && 'armeabi-v7a,arm64-v8a,x86,x86_64' || (inputs.abi || 'arm64-v8a') }}
-        # android/build.gradle's Aliyun mirrors (ahead of Maven Central, for
-        # faster resolution from some networks) occasionally answer a
-        # transient 502 during the very first dependency-resolution pass,
-        # which fails the whole build before a single module compiles even
-        # though the mirror is back within seconds. Retry a couple of times
-        # rather than losing the entire (otherwise successful) build to one
-        # flaky resolve.
+        # Maven repositories occasionally answer a transient 502/429 during the
+        # first dependency-resolution pass. Retry a couple of times rather
+        # than losing the entire (otherwise successful) build to one flaky
+        # resolve.
         run: |
           for attempt in 1 2 3; do
             if ./gradlew assembleProdRelease --no-daemon \
-              -PreactNativeArchitectures="${TARGET_ABI}" \
+              -Pxstreaming.abis="${TARGET_ABI}" \
               -PXSTREAMING_RELEASE_STORE_FILE=debug.keystore \
               -PXSTREAMING_RELEASE_STORE_PASSWORD=android \
               -PXSTREAMING_RELEASE_KEY_ALIAS=androiddebugkey \
@@ -200,12 +176,8 @@ jobs:
                   return name.split("/")[1] + " (.so)"
               if name.endswith(".dex"):
                   return "dex"
-              if name.startswith("assets/fonts/"):
-                  return "assets/fonts"
-              if name == "assets/index.android.bundle":
-                  return "JS bundle"
               if name.startswith("assets/"):
-                  return "assets (other)"
+                  return "assets"
               if name == "resources.arsc":
                   return "resources.arsc"
               if name.startswith("res/"):
