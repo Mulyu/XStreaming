@@ -68,6 +68,10 @@ android {
     kotlinOptions {
         jvmTarget = "1.8"
     }
+    testOptions {
+        // Robolectric (e2e tier, see docs/e2e-testing.md) needs the merged resources.
+        unitTests.includeAndroidResources = true
+    }
     buildFeatures {
         compose true
     }
@@ -110,6 +114,9 @@ dependencies {
 
     // JVM unit tests (src/test).
     testImplementation "junit:junit:4.13.2"
+    // JVM e2e tier: Compose UI tests on Robolectric, no emulator (docs/e2e-testing.md).
+    testImplementation "org.robolectric:robolectric:4.10.3"
+    testImplementation "androidx.compose.ui:ui-test-junit4"
 }
 
 // APK size settings. Keep this last: it adjusts the android block above.

@@ -21,17 +21,27 @@ import okhttp3.OkHttpClient
  * never edits this file; a new top-level dependency is added here in the PR
  * that introduces it.
  */
-class AppContainer private constructor(context: Context) {
+class AppContainer private constructor(context: Context, private val overrides: Overrides?) {
+    /**
+     * Test seam (docs/e2e-testing.md): what the e2e tests replace. Anything
+     * left null is built the normal way. Never set in the app.
+     */
+    internal class Overrides(
+        val keyValueStore: KeyValueStore? = null,
+        val auth: AuthRepository? = null,
+        val streams: StreamSessionFactory? = null,
+    )
+
     val appContext: Context = context.applicationContext
 
-    val keyValueStore: KeyValueStore by lazy { MmkvKeyValueStore(appContext) }
+    val keyValueStore: KeyValueStore by lazy { overrides?.keyValueStore ?: MmkvKeyValueStore(appContext) }
     val http: OkHttpClient get() = CoreHttp.client
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
 
-    val auth: AuthRepository by lazy { AuthModule.create(this) }
+    val auth: AuthRepository by lazy { overrides?.auth ?: AuthModule.create(this) }
     val catalog: CatalogRepository by lazy { CatalogModule.create(this) }
     val inputBindings: InputBindingsRepository by lazy { InputModule.create(this) }
-    val streams: StreamSessionFactory by lazy { StreamModule.create(this) }
+    val streams: StreamSessionFactory by lazy { overrides?.streams ?: StreamModule.create(this) }
 
     companion object {
         @Volatile
@@ -39,7 +49,11 @@ class AppContainer private constructor(context: Context) {
 
         fun get(context: Context): AppContainer =
             instance ?: synchronized(this) {
-                instance ?: AppContainer(context).also { instance = it }
+                instance ?: AppContainer(context, null).also { instance = it }
             }
+
+        /** Test seam: replaces the process-wide container. */
+        internal fun installForTest(context: Context, overrides: Overrides): AppContainer =
+            synchronized(this) { AppContainer(context, overrides).also { instance = it } }
     }
 }

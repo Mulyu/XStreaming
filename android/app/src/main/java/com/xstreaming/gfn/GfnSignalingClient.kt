@@ -3,6 +3,7 @@ package com.xstreaming.gfn
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.xstreaming.core.data.HttpStubHook
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -73,6 +74,7 @@ class GfnSignalingClient(
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(HttpStubHook.interceptor)
             // GFN's own JSON {hb:1} heartbeat (below) keeps the connection alive;
             // no need for OkHttp's own ping frames too.
             .pingInterval(0, TimeUnit.SECONDS)

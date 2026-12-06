@@ -58,10 +58,20 @@ object MmkvDefault {
     @Volatile
     private var instance: MMKV? = null
 
+    // Test seam (docs/e2e-testing.md): the MMKV JNI library cannot load on the
+    // JVM, so e2e tests route every read/write to an in-memory store. Always
+    // null in the app.
+    @Volatile
+    private var testBackend: KeyValueStore? = null
+
+    internal fun useBackendForTest(backend: KeyValueStore?) {
+        testBackend = backend
+    }
+
     fun rootDirectory(context: Context): String = context.filesDir.absolutePath + "/mmkv"
 
     fun initialize(context: Context) {
-        if (instance != null) return
+        if (testBackend != null || instance != null) return
         synchronized(this) {
             if (instance != null) return
             MMKV.initialize(context.applicationContext, rootDirectory(context), MMKVLogLevel.LevelError)
@@ -72,23 +82,30 @@ object MmkvDefault {
     private fun mmkv(): MMKV = instance
         ?: error("MMKV is not initialized: MainApplication.onCreate opens it")
 
-    fun getString(key: String): String? = mmkv().decodeBytes(key)?.toString(Charsets.UTF_8)
+    fun getString(key: String): String? {
+        testBackend?.let { return it.getString(key) }
+        return mmkv().decodeBytes(key)?.toString(Charsets.UTF_8)
+    }
 
     fun putString(key: String, value: String) {
+        testBackend?.let { return it.putString(key, value) }
         mmkv().encode(key, value.toByteArray(Charsets.UTF_8))
     }
 
     fun remove(key: String) {
+        testBackend?.let { return it.remove(key) }
         mmkv().removeValueForKey(key)
     }
 
     /** react-native-mmkv's getBoolean(): MMKV's own bool encoding. */
     fun getBoolean(key: String): Boolean? {
+        testBackend?.let { return it.getBoolean(key) }
         val m = mmkv()
         return if (m.containsKey(key)) m.decodeBool(key, false) else null
     }
 
     fun putBoolean(key: String, value: Boolean) {
+        testBackend?.let { return it.putBoolean(key, value) }
         mmkv().encode(key, value)
     }
 }
