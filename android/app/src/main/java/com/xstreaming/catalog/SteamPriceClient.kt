@@ -1,9 +1,11 @@
 package com.xstreaming.catalog
 
 import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import java.io.IOException
@@ -41,16 +43,18 @@ object SteamPriceClient {
 
     // Fetch Steam store prices for a batch of app ids. Never throws -- a
     // failed batch, or a free-to-play/unlisted app within an otherwise
-    // successful one, is simply omitted from the result.
+    // successful one, is simply omitted from the result. Runs on the IO
+    // dispatcher itself: the chunks use OkHttp's blocking execute(), which
+    // throws NetworkOnMainThreadException when a Compose effect calls this.
     suspend fun fetchPrices(
         appIds: List<String>,
         cc: String = "US",
         language: String = "english",
-    ): Map<String, SteamPriceInfo> {
+    ): Map<String, SteamPriceInfo> = withContext(Dispatchers.IO) {
         val ids = appIds.filter { it.isNotEmpty() }.distinct()
         val result = ConcurrentHashMap<String, SteamPriceInfo>()
         if (ids.isEmpty()) {
-            return result
+            return@withContext result
         }
 
         val chunks = ids.chunked(BATCH_SIZE)
@@ -71,7 +75,7 @@ object SteamPriceClient {
             }
             jobs.forEach { it.join() }
         }
-        return result
+        result
     }
 
     private fun fetchChunk(
