@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S4 (chart). -->
+<resources>
+    <string name="chart_title">チャート</string>
+    <string name="chart_tab_xbox">Xbox</string>
+    <string name="chart_tab_steam">Steam</string>
+    <string name="chart_best_sellers">売り上げ順</string>
+    <string name="chart_new_releases">新着順</string>
+    <string name="chart_on_sale">セール中</string>
+    <string name="chart_available_only">利用可能</string>
+    <string name="chart_refresh">更新</string>
+    <string name="chart_filtered_note">このサービスでプレイできるタイトルのみ表示しています</string>
+    <string name="chart_loading">読み込み中...</string>
+    <string name="chart_empty">該当するタイトルが見つかりません</string>
+    <string name="chart_favorite_add">お気に入りに追加</string>
+    <string name="chart_favorite_remove">お気に入りから外す</string>
+    <string name="chart_wishlist_add">ウィッシュリストに追加</string>
+    <string name="chart_wishlist_remove">ウィッシュリストから外す</string>
+    <string name="chart_genre_action_adventure">アクション・アドベンチャー</string>
+    <string name="chart_genre_card_board">カード・ボード</string>
+    <string name="chart_genre_classics">クラシック</string>
+    <string name="chart_genre_family_kids">ファミリー・キッズ</string>
+    <string name="chart_genre_fighting">格闘</string>
+    <string name="chart_genre_moba">MOBA</string>
+    <string name="chart_genre_music">音楽</string>
+    <string name="chart_genre_platformer">プラットフォーマー</string>
+    <string name="chart_genre_puzzle_trivia">パズル・クイズ</string>
+    <string name="chart_genre_racing_flying">レース・フライト</string>
+    <string name="chart_genre_role_playing">RPG</string>
+    <string name="chart_genre_shooter">シューティング</string>
+    <string name="chart_genre_simulation">シミュレーション</string>
+    <string name="chart_genre_sports">スポーツ</string>
+    <string name="chart_genre_strategy">ストラテジー</string>
+</resources>

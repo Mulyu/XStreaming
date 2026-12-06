@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S4 (chart). -->
+<resources>
+    <string name="chart_title">Charts</string>
+    <string name="chart_tab_xbox">Xbox</string>
+    <string name="chart_tab_steam">Steam</string>
+    <string name="chart_best_sellers">Best Sellers</string>
+    <string name="chart_new_releases">New Releases</string>
+    <string name="chart_on_sale">On Sale</string>
+    <string name="chart_available_only">Available</string>
+    <string name="chart_refresh">새로고침</string>
+    <string name="chart_filtered_note">Showing only titles playable on this service</string>
+    <string name="chart_loading">로딩 중...</string>
+    <string name="chart_empty">No matching titles found</string>
+    <string name="chart_favorite_add">Add to favorites</string>
+    <string name="chart_favorite_remove">Remove from favorites</string>
+    <string name="chart_wishlist_add">Add to wishlist</string>
+    <string name="chart_wishlist_remove">Remove from wishlist</string>
+    <string name="chart_genre_action_adventure">Action &amp; adventure</string>
+    <string name="chart_genre_card_board">Card &amp; board</string>
+    <string name="chart_genre_classics">Classics</string>
+    <string name="chart_genre_family_kids">Family &amp; kids</string>
+    <string name="chart_genre_fighting">Fighting</string>
+    <string name="chart_genre_moba">MOBA</string>
+    <string name="chart_genre_music">Music</string>
+    <string name="chart_genre_platformer">Platformer</string>
+    <string name="chart_genre_puzzle_trivia">Puzzle &amp; trivia</string>
+    <string name="chart_genre_racing_flying">Racing &amp; flying</string>
+    <string name="chart_genre_role_playing">Role playing</string>
+    <string name="chart_genre_shooter">Shooter</string>
+    <string name="chart_genre_simulation">Simulation</string>
+    <string name="chart_genre_sports">Sports</string>
+    <string name="chart_genre_strategy">Strategy</string>
+</resources>
