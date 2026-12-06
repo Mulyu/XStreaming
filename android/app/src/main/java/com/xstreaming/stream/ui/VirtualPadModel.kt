@@ -400,6 +400,40 @@ class VirtualPadEngine(
 
     // ---- everything ----
 
+    /**
+     * The control rail or a dialog opened, or the window lost focus: lets go
+     * of what fingers hold, since their release may never come, but keeps
+     * toggle-hold latches and running loop / one-shot macros. RN left its
+     * gpState alone when the rail opened, so an auto-run LT latch or a loop
+     * macro carried on once the rail closed.
+     */
+    fun releaseHeld() {
+        turboTimers.values.forEach { it.cancel() }
+        turboTimers.clear()
+        for (name in turboMacros.toList()) clearMacro(name)
+        swipeReset?.cancel()
+        swipeReset = null
+        leftThumbRelease?.cancel()
+        leftThumbRelease = null
+        val keep = HashSet<String>()
+        holdNames.filterTo(keep) { isOn(it) }
+        macroButtons.values.forEach { keep.addAll(it) }
+        var kept = 0
+        for (name in keep) {
+            if (name == "LeftTrigger" || name == "RightTrigger" || name == LEFT_THUMB) continue
+            kept = kept or VirtualPadButtons.bit(name)
+        }
+        buttons = buttons and kept
+        if ("LeftTrigger" !in keep) leftTrigger = 0f
+        if ("RightTrigger" !in keep) rightTrigger = 0f
+        if (LEFT_THUMB !in keep) manualLeftThumb = false
+        val macroStickKeys = macroSticks.values.flatten().toSet()
+        if ("left" !in macroStickKeys) setStick(false, 0f, 0f)
+        if ("right" !in macroStickKeys) setStick(true, 0f, 0f)
+        emit()
+        notifyGate()
+    }
+
     /** Lets go of everything (pad hidden, editor opened, screen closed). */
     fun reset() {
         turboTimers.values.forEach { it.cancel() }
@@ -569,8 +603,9 @@ class StickTracker(var radius: Float) {
 
 /**
  * android.view.GestureDetector's double-tap test: the second finger lands
- * 40..[timeoutMs] ms after the first lifted, within [doubleTapSlop] px of it,
- * and the first was a tap (short, and never moved past [touchSlop]).
+ * 40..[timeoutMs] ms after the first lifted and within [timeoutMs] ms of the
+ * first landing, within [doubleTapSlop] px of it, and the first was a tap
+ * (short, and never moved past [touchSlop]).
  */
 class DoubleTapDetector(
     private val touchSlop: Float,
@@ -586,13 +621,17 @@ class DoubleTapDetector(
     private var lastTapX = 0f
     private var lastTapY = 0f
     private var lastUpTime = -1L
+    private var lastTapDownTime = -1L
     private var lastWasTap = false
 
     /** A finger landed; true when it completes a double tap. */
     fun down(x: Float, y: Float, timeMs: Long): Boolean {
         val gap = timeMs - lastUpTime
         val near = hypot(x - lastTapX, y - lastTapY) < doubleTapSlop
-        val isDouble = lastWasTap && lastUpTime >= 0 && gap in minTimeMs..timeoutMs && near
+        // GestureDetector posts its TAP message [timeoutMs] after the first DOWN:
+        // a second DOWN after that is a new first tap, however short the gap.
+        val inWindow = lastTapDownTime >= 0 && timeMs - lastTapDownTime <= timeoutMs
+        val isDouble = lastWasTap && lastUpTime >= 0 && gap in minTimeMs..timeoutMs && near && inWindow
         downX = x
         downY = y
         downTime = timeMs
@@ -609,6 +648,7 @@ class DoubleTapDetector(
         lastWasTap = !completedDouble && stillTap && downTime >= 0 && timeMs - downTime <= longPressMs
         lastTapX = downX
         lastTapY = downY
+        lastTapDownTime = downTime
         lastUpTime = timeMs
     }
 }

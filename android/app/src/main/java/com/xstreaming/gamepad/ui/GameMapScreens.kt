@@ -47,6 +47,7 @@ import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.core.ui.tvFocusRing
 import com.xstreaming.input.AndroidGamepadReader
 import com.xstreaming.input.GamepadMapping
+import com.xstreaming.input.JoyConRemap
 
 /**
  * Port of pages/native-game-map: which Android key code each gamepad button
@@ -160,8 +161,14 @@ fun GameMapDetailScreen(button: String, onMapped: (button: String, keyCode: Int)
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 val native = e.nativeKeyEvent
-                if (!isControllerKey(native)) return@onPreviewKeyEvent false
-                if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) mapped.invoke(native.keyCode)
+                // Joy-Con report some buttons by scan code only. The stream remaps
+                // them (JoyConRemap), so store the remapped code, as RN did by
+                // running handleRemapping() before it reported the key.
+                val joyCon = JoyConRemap.remap(native.device, native.scanCode)
+                if (joyCon == null && !isControllerKey(native)) return@onPreviewKeyEvent false
+                if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                    mapped.invoke(joyCon?.keyCode ?: native.keyCode)
+                }
                 true
             }
             .focusable(),

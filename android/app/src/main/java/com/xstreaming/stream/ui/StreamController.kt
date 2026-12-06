@@ -403,6 +403,7 @@ internal class StreamController(
     /** The player chose button [index] of the dialog on screen (or dismissed it: null). */
     fun answerMessage(prompt: StreamPrompt.MessageDialog, button: StreamPrompt.MessageDialog.Button?) {
         if (!prompts.remove(prompt)) return
+        resumeGameInput()
         val result = button?.result ?: if (prompt.buttons.isEmpty()) prompt.defaultIndex else prompt.cancelIndex
         try {
             prompt.respond(result)
@@ -418,6 +419,7 @@ internal class StreamController(
 
     fun answerText(prompt: StreamPrompt.TextInput, text: String?) {
         if (!prompts.remove(prompt)) return
+        resumeGameInput()
         try {
             prompt.submit(text)
         } catch (_: Exception) {
@@ -636,9 +638,13 @@ internal class StreamController(
         if (events.isNotEmpty() && inputActive) session?.sendTouch(events)
     }
 
-    /** Lets go of every pad button the game sees (rail or dialog opened). */
-    private fun releaseGameInput() {
-        pad.reset()
+    /**
+     * Lets go of every pad button the game sees (rail or dialog opened, focus
+     * lost). The on-screen pad keeps its toggle-hold latches and loop macros
+     * unless [keepLatches] is false; they reach the game again on [resumeGameInput].
+     */
+    private fun releaseGameInput(keepLatches: Boolean = true) {
+        if (keepLatches) pad.releaseHeld() else pad.reset()
         physical.clear()
         val s = session
         if (s != null && state == StreamState.Streaming) {
@@ -663,7 +669,16 @@ internal class StreamController(
         railOpen = false
         menuLongPress.reset()
         onInputReset?.invoke()
+        resumeGameInput()
     }
+
+    /** Input is the game's again: send what the on-screen pad still holds (latches, loops). */
+    private fun resumeGameInput() {
+        if (inputActive) flushPad(0)
+    }
+
+    /** The window got focus back. */
+    fun onFocusGained() = resumeGameInput()
 
     /** The window lost focus (a system dialog or shade): the release of held controls may never come. */
     fun onFocusLost() = releaseGameInput()
@@ -828,7 +843,7 @@ internal class StreamController(
         inForeground = false
         gyroSource?.stop()
         gyro?.reset()
-        releaseGameInput()
+        releaseGameInput(keepLatches = false)
         promoteBackground()
     }
 

@@ -71,6 +71,19 @@ interface InputBindingsRepository {
     fun setBinding(keyCode: Int, control: GamepadControl?)
     fun resetToDefaults()
 
+    /**
+     * Writes a whole game-map draft (button name -> key code) at once, as the
+     * RN screen's Save did. Duplicate key codes are kept in storage and the
+     * later entry in stored order wins at runtime (RN `sweap()`). The default
+     * sets each button in turn, for test doubles.
+     */
+    fun replaceAll(map: Map<String, Int>) {
+        for ((name, keyCode) in map) {
+            val control = GamepadMapping.controlForName(name) ?: continue
+            setBinding(keyCode, control)
+        }
+    }
+
     /** The key code currently mapped to [control], if any (game-map editor rows). */
     fun keyCodeFor(control: GamepadControl): Int? =
         bindings.value.entries.firstOrNull { it.value == control }?.key

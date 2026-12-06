@@ -345,7 +345,7 @@ internal class StreamInputRouter(
 
         override fun onWindowFocusChanged(hasFocus: Boolean) {
             delegate.onWindowFocusChanged(hasFocus)
-            if (!hasFocus) controller.onFocusLost()
+            if (hasFocus) controller.onFocusGained() else controller.onFocusLost()
             updateCapture()
         }
     }

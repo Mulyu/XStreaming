@@ -45,23 +45,16 @@ object GameMapDraft {
     fun defaults(): Map<String, Int> = LinkedHashMap(GamepadMapping.DEFAULT_NATIVE_MAP)
 
     /**
-     * Writes [map] through the repository. The default table is written as a
-     * whole (like RN's Reset then Save); otherwise each button's key is set,
-     * which also moves a key off any other button that had it.
+     * Writes [map] through the repository as a whole, like RN's Save wrote the
+     * draft object into "native_gamepad_maping". The default table is written
+     * as is (RN's Reset then Save).
      */
     fun save(bindings: InputBindingsRepository, map: Map<String, Int>) {
         if (map == defaults()) {
             bindings.resetToDefaults()
             return
         }
-        val current = fromRepository(bindings)
-        for (control in GamepadMapping.GAME_MAP_ORDER) {
-            val name = GamepadMapping.nameOf(control)
-            val keyCode = map[name] ?: continue
-            if (current[name] != keyCode || bindings.bindings.value[keyCode] != control) {
-                bindings.setBinding(keyCode, control)
-            }
-        }
+        bindings.replaceAll(map)
     }
 
     fun controlForName(name: String): GamepadControl? = GamepadMapping.controlForName(name)
