@@ -205,6 +205,12 @@ internal class StreamController(
         it.onSwipeGate = { gate -> swipeAimGate = gate }
     }
 
+    // ---- gyro aim (RN SensorModule / GamepadSensorModule) ----
+
+    private var gyro: GyroAimModel? = null
+    private var gyroSource: GyroSensorSource? = null
+    private var lastGyroFlush = 0L
+
     /** Called by the input router when the rail opens/closes so it can drop held input. */
     var onInputReset: (() -> Unit)? = null
 
@@ -319,6 +325,7 @@ internal class StreamController(
         keepAlive.arm()
         // Connected while in the background: no ON_STOP will come to promote the service.
         if (!inForeground) promoteBackground()
+        if (gyroSource == null) startGyro()
         // Cover-screen buttons follow this game's profile.
         if (first) runCatching { CoverGamepadBus.setLayout(padStore.coverLayout(padProfile)) }
         startCover()
@@ -354,6 +361,7 @@ internal class StreamController(
     }
 
     private fun tearDownBackground() {
+        stopGyro()
         keepAlive.stop()
         stopAntiIdle()
         wifiLock.release()
@@ -473,6 +481,13 @@ internal class StreamController(
         if (menuLongPress.suppressMenu) out = out.copy(buttons = out.buttons and GamepadButtons.MENU.inv())
         val virtual = virtualFrame
         if (index == 0 && virtual != null) out = mergeFrames(out, virtual)
+        val g = gyro
+        if (index == 0 && g != null) {
+            val p = physical[0]
+            val moving = (p != null && GyroAimModel.isMoving(p.rightX, p.rightY)) ||
+                (virtual != null && (virtual.rightX != 0f || virtual.rightY != 0f))
+            out = g.apply(out, moving)
+        }
         if (lastSent[index] != out) {
             lastSent[index] = out
             s.sendGamepad(out)
@@ -535,6 +550,8 @@ internal class StreamController(
 
     private fun padSaved() {
         refreshPadConfig()
+        // The editor may have changed gyro aim: pick it up without a reconnect.
+        if (state == StreamState.Streaming) startGyro()
         padVersion++
         padEditorOpen = false
         inputMode = StreamInputMode.GAMEPAD
@@ -545,6 +562,32 @@ internal class StreamController(
         padSwipe = runCatching { padStore.swipeConfig(padProfile) }.getOrDefault(SwipeConfig())
         pad.deadZone = settings.deadZone
         pad.swipe = padSwipe
+    }
+
+    /** Starts gyro aim if this game's profile has it on (read when the stream connects). */
+    private fun startGyro() {
+        stopGyro()
+        val cfg = runCatching { padStore.sensorConfig(padProfile) }.getOrNull() ?: return
+        if (cfg.mode == 0) return
+        val model = GyroAimModel(cfg, settings.deadZone.toFloat())
+        gyro = model
+        val source = GyroSensorSource(activity, cfg.mode) { x, y ->
+            model.onSample(x, y)
+            val now = SystemClock.uptimeMillis()
+            if (now - lastGyroFlush >= GYRO_FLUSH_MS) {
+                lastGyroFlush = now
+                flushPad(0)
+            }
+        }
+        gyroSource = source
+        // In the background the source waits for onForeground to start it.
+        if (inForeground) source.start()
+    }
+
+    private fun stopGyro() {
+        gyroSource?.stop()
+        gyroSource = null
+        gyro = null
     }
 
     private fun buzz(ms: Long) {
@@ -771,6 +814,7 @@ internal class StreamController(
         if (inForeground) return
         inForeground = true
         if (everConnected && state == StreamState.Streaming) keepAlive.demote()
+        gyroSource?.start()
         stopAntiIdle()
         if (backgroundMuted) {
             backgroundMuted = false
@@ -782,6 +826,8 @@ internal class StreamController(
     fun onBackground() {
         if (!inForeground) return
         inForeground = false
+        gyroSource?.stop()
+        gyro?.reset()
         releaseGameInput()
         promoteBackground()
     }
@@ -853,6 +899,7 @@ internal class StreamController(
         }
         lastSent.clear()
         physical.clear()
+        stopGyro()
         micOn = false
     }
 
@@ -889,5 +936,8 @@ internal class StreamController(
         const val ANTI_IDLE_INTERVAL_MS = 45_000L
         const val ANTI_IDLE_NUDGE_MS = 250L
         const val ANTI_IDLE_NUDGE = 0.12f
+
+        /** Gyro samples come at the sensor's fastest rate; send at most this often. */
+        const val GYRO_FLUSH_MS = 4L
     }
 }
