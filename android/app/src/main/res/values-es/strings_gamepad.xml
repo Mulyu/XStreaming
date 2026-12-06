@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S9 (gamepad-editor). See values/strings_gamepad.xml. -->
+<resources>
+    <string name="gamepad_title_game_map">Asignación del mando</string>
+    <string name="gamepad_title_virtual_gamepad">Mando virtual</string>
+    <string name="gamepad_action_type">Tipo de acción</string>
+    <string name="gamepad_add_action">Añadir acción</string>
+    <string name="gamepad_back">Atrás</string>
+    <string name="gamepad_button_macro">Macro de botón</string>
+    <string name="gamepad_buttons">Grupo de botones</string>
+    <string name="gamepad_cancel">Cancelar</string>
+    <string name="gamepad_close">Cerrar</string>
+    <string name="gamepad_confirm">Confirmar</string>
+    <string name="gamepad_default_profile">Predeterminado</string>
+    <string name="gamepad_delete">Eliminar</string>
+    <string name="gamepad_disable">Desactivar</string>
+    <string name="gamepad_enable">Activar</string>
+    <string name="gamepad_edit_action">Editar acción</string>
+    <string name="gamepad_fixed">Fijo</string>
+    <string name="gamepad_free">Libre</string>
+    <string name="gamepad_hide">Ocultar</string>
+    <string name="gamepad_hold_duration">Duración</string>
+    <string name="gamepad_hold">Mantener</string>
+    <string name="gamepad_left_stick">Stick izquierdo</string>
+    <string name="gamepad_right_stick">Stick derecho</string>
+    <string name="gamepad_loop_interval">Intervalo de bucle</string>
+    <string name="gamepad_loop_macro">Bucle de macro</string>
+    <string name="gamepad_macro_sequence">Secuencia de macro</string>
+    <string name="gamepad_move_duration">Duración del movimiento</string>
+    <string name="gamepad_move">Mover</string>
+    <string name="gamepad_no_action_steps">Sin pasos, pulsa +.</string>
+    <string name="gamepad_off">Desactivado</string>
+    <string name="gamepad_reset">Restablecer</string>
+    <string name="gamepad_save_mapping">Guardar asignación</string>
+    <string name="gamepad_save">Guardar</string>
+    <string name="gamepad_show">Mostrar</string>
+    <string name="gamepad_show_title">Mostrar título</string>
+    <string name="gamepad_size">Tamaño</string>
+    <string name="gamepad_stick_macro">Macro de stick</string>
+    <string name="gamepad_stick">Stick</string>
+    <string name="gamepad_wait_after">Esperar después</string>
+    <string name="gamepad_wait">Esperar</string>
+    <string name="gamepad_warning">Aviso</string>
+    <string name="gamepad_joystick_title">Diseño de joystick virtual</string>
+    <string name="gamepad_grid">Cuadrícula</string>
+    <string name="gamepad_gyro_aim">Apuntado giroscópico</string>
+    <string name="gamepad_cover">Pantalla exterior</string>
+</resources>
