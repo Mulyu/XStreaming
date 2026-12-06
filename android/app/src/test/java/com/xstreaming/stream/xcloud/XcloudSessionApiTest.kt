@@ -193,6 +193,11 @@ class XcloudSessionApiTest {
         xal.fetch()
         assertTrue(requests[1].body!!.contains("client_id=${XcloudTransferToken.XAL_APP_ID}"))
 
+        // The XAL client's response carries the token as "lpt", not access_token.
+        val lptHttp = XcloudHttp { ok("""{"token_type":"bearer","lpt":"xal-lpt","refresh_token":"rt2"}""") }
+        val xalLpt = XcloudTransferToken(lptHttp, { XboxRefreshGrant(msal = false, refreshToken = "rt") })
+        assertEquals("xal-lpt", xalLpt.fetch())
+
         val signedOut = XcloudTransferToken(http, { null })
         try {
             signedOut.fetch()

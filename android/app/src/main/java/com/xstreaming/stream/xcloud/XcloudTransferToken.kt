@@ -10,8 +10,8 @@ data class XboxRefreshGrant(val msal: Boolean, val refreshToken: String)
  * {userToken}`): a login.live.com refresh-token grant for the
  * PURPOSE_XBOX_CLOUD_CONSOLE_TRANSFER_TOKEN scope. Port of xal.ts's
  * exchangeRefreshTokenForXcloudTransferToken() and msal.ts's
- * getMsalToken(); the token is the response's access_token (msal.ts's
- * "lpt").
+ * getMsalToken(); the token is the response's "lpt" (XAL client) or
+ * access_token (MSAL client).
  *
  * AuthRepository has no call for this yet, so it lives here; it belongs in
  * auth/ once S1 or the cutover moves it.
@@ -48,8 +48,13 @@ class XcloudTransferToken(
         if (response.code !in 200..299) {
             throw XcloudHttpException("transfer token", response.code, response.body)
         }
-        return parseJson(response.body)?.asObjectOrNull()?.string("access_token")?.takeIf { it.isNotEmpty() }
-            ?: throw XcloudSessionException("transfer token: no access_token")
+        // The Xbox app's (XAL) client gets the token back as "lpt" with no
+        // access_token (xal.ts kept res.data and read .lpt); the MSAL client
+        // gets access_token (msal.ts copied it into lpt). Accept either.
+        val json = parseJson(response.body)?.asObjectOrNull()
+        return json?.string("lpt")?.takeIf { it.isNotEmpty() }
+            ?: json?.string("access_token")?.takeIf { it.isNotEmpty() }
+            ?: throw XcloudSessionException("transfer token: no lpt or access_token")
     }
 
     companion object {
