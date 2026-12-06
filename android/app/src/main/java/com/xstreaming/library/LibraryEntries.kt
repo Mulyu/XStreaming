@@ -16,8 +16,9 @@ fun LibraryEntry(
     container: AppContainer,
     onOpenTitle: (key: String) -> Unit,
     onPlay: (StreamRequest) -> Unit,
+    mode: LibraryMode = LibraryMode.OWNED,
 ) {
-    LibraryScreen(container, onOpenTitle, onPlay)
+    LibraryScreen(container, onOpenTitle, onPlay, mode)
 }
 
 @Composable

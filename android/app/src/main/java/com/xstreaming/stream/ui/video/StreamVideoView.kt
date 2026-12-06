@@ -7,7 +7,7 @@ import android.opengl.GLES20
 import android.util.Log
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
-import com.oney.WebRTCModule.EglUtils
+import com.xstreaming.webrtc.EglUtils
 import com.xstreaming.fsr.FsrVideoProcessor
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.ui.ScreenPosition

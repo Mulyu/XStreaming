@@ -1,5 +1,6 @@
 package com.xstreaming.app.navigation
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -16,6 +18,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,54 +42,77 @@ import com.xstreaming.gamepad.GameMapDetailEntry
 import com.xstreaming.gamepad.GameMapEntry
 import com.xstreaming.gamepad.InputMappingEntry
 import com.xstreaming.library.LibraryEntry
+import com.xstreaming.library.LibraryMode
 import com.xstreaming.library.TitleDetailEntry
 import com.xstreaming.platform.PlatformNavigation
+import com.xstreaming.platform.launch.TitleLaunch
+import com.xstreaming.platform.platformGraph
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.ui.StreamEntry
 
 /**
- * App shell: tab bar on phones, side rail on TV (RN HubTabBar), and the
- * NavHost that maps every [Routes] entry to its feature's `XxxEntry`
- * composable. Owned by S0. Features change only their own Entry files.
+ * App shell: tab bar on phones, side rail on TV, the NavHost that maps every
+ * [Routes] entry to its feature's `XxxEntry` composable, and the app-wide
+ * overlays (updater). [pendingLaunch] is a pinned shortcut or widget tile
+ * the Activity was opened with; [onLaunchHandled] clears it once handled.
  */
 @Composable
-fun XsApp(container: AppContainer) {
+fun XsApp(
+    container: AppContainer,
+    pendingLaunch: TitleLaunch? = null,
+    onLaunchHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showTabs = currentRoute == null || currentRoute in Routes.tabs
     val isTv = rememberIsTelevision()
+    val context = LocalContext.current
+    val expiredMessage = stringResource(R.string.app_title_shortcut_expired)
 
-    if (isTv) {
-        Row(Modifier.fillMaxSize().background(Palette.bg)) {
-            if (showTabs) TabRail(currentRoute, navController)
-            Box(Modifier.weight(1f)) { XsNavHost(container, navController) }
+    LaunchedEffect(pendingLaunch) {
+        val launch = pendingLaunch ?: return@LaunchedEffect
+        when (val target = TitleLaunchRouter.resolve(container, launch)) {
+            is TitleLaunchRouter.Target.Stream -> navController.navigate(Routes.stream(target.request))
+            is TitleLaunchRouter.Target.Detail -> navController.navigate(Routes.titleDetail(target.key))
+            TitleLaunchRouter.Target.Expired -> Toast.makeText(context, expiredMessage, Toast.LENGTH_LONG).show()
+            null -> Unit
         }
-    } else {
-        Column(Modifier.fillMaxSize().background(Palette.bg)) {
-            Box(Modifier.weight(1f)) { XsNavHost(container, navController) }
-            if (showTabs) TabBar(currentRoute, navController)
+        onLaunchHandled()
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (isTv) {
+            Row(Modifier.fillMaxSize().background(Palette.bg)) {
+                if (showTabs) TabRail(currentRoute, navController)
+                Box(Modifier.weight(1f)) { XsNavHost(container, navController) }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().background(Palette.bg)) {
+                Box(Modifier.weight(1f)) { XsNavHost(container, navController) }
+                if (showTabs) TabBar(currentRoute, navController)
+            }
         }
+        PlatformNavigation.Overlays(container)
     }
 }
 
-private data class Tab(val route: String?, val labelRes: Int, val icon: ImageVector)
+private data class Tab(val route: String, val labelRes: Int, val icon: ImageVector)
 
-/** route == null: Settings, which still opens its own Activity (S10 embeds it). */
 private val TABS = listOf(
     Tab(Routes.LIBRARY, R.string.app_tab_library, Icons.Filled.Home),
-    Tab(Routes.CHART, R.string.app_tab_chart, Icons.Filled.ShoppingCart),
-    Tab(null, R.string.app_tab_settings, Icons.Filled.Settings),
+    Tab(Routes.STORE, R.string.app_tab_store, Icons.Filled.ShoppingCart),
+    Tab(Routes.CHART, R.string.app_tab_chart, Icons.Filled.Star),
+    Tab(PlatformNavigation.SETTINGS_ROUTE, R.string.app_tab_settings, Icons.Filled.Settings),
 )
 
 @Composable
 private fun TabBar(currentRoute: String?, navController: NavHostController) {
-    val context = LocalContext.current
     NavigationBar(containerColor = Palette.surface) {
         TABS.forEach { tab ->
             NavigationBarItem(
-                selected = tab.route != null && tab.route == currentRoute,
-                onClick = { onTab(tab, navController) { PlatformNavigation.openSettings(context) } },
+                selected = tab.route == currentRoute,
+                onClick = { onTab(tab, navController) },
                 icon = { Icon(tab.icon, contentDescription = null) },
                 label = { Text(stringResource(tab.labelRes)) },
             )
@@ -96,13 +122,12 @@ private fun TabBar(currentRoute: String?, navController: NavHostController) {
 
 @Composable
 private fun TabRail(currentRoute: String?, navController: NavHostController) {
-    val context = LocalContext.current
     NavigationRail(containerColor = Palette.surface) {
         TABS.forEach { tab ->
             NavigationRailItem(
                 modifier = Modifier.tvFocusRing(),
-                selected = tab.route != null && tab.route == currentRoute,
-                onClick = { onTab(tab, navController) { PlatformNavigation.openSettings(context) } },
+                selected = tab.route == currentRoute,
+                onClick = { onTab(tab, navController) },
                 icon = { Icon(tab.icon, contentDescription = null) },
                 label = { Text(stringResource(tab.labelRes)) },
             )
@@ -110,9 +135,8 @@ private fun TabRail(currentRoute: String?, navController: NavHostController) {
     }
 }
 
-private fun onTab(tab: Tab, navController: NavHostController, openSettings: () -> Unit) {
-    val route = tab.route ?: return openSettings()
-    navController.navigate(route) {
+private fun onTab(tab: Tab, navController: NavHostController) {
+    navController.navigate(tab.route) {
         popUpTo(Routes.LIBRARY) { saveState = true }
         launchSingleTop = true
         restoreState = true
@@ -130,6 +154,15 @@ private fun XsNavHost(container: AppContainer, navController: NavHostController)
                 container = container,
                 onOpenTitle = { key -> navController.navigate(Routes.titleDetail(key)) },
                 onPlay = play,
+                mode = LibraryMode.OWNED,
+            )
+        }
+        composable(Routes.STORE) {
+            LibraryEntry(
+                container = container,
+                onOpenTitle = { key -> navController.navigate(Routes.titleDetail(key)) },
+                onPlay = play,
+                mode = LibraryMode.STORE,
             )
         }
         composable(Routes.CHART) {
@@ -168,6 +201,11 @@ private fun XsNavHost(container: AppContainer, navController: NavHostController)
             )
             StreamEntry(container = container, request = request, onExit = back)
         }
+        platformGraph(
+            container = container,
+            onBack = back,
+            onOpenInputMapping = { navController.navigate(Routes.INPUT_MAPPING) },
+        )
         composable(Routes.CUSTOM_GAMEPAD) {
             CustomGamepadEntry(container = container, onBack = back)
         }

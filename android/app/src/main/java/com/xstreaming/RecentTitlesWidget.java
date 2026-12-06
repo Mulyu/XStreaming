@@ -22,6 +22,9 @@ import android.text.TextUtils;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import com.xstreaming.platform.launch.TitleLaunch;
+import com.xstreaming.platform.launch.TitleLaunchIntents;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -296,15 +299,17 @@ public final class RecentTitlesWidget {
             JSONObject item = items.optJSONObject(i);
             Intent intent = null;
             if (item != null) {
-                intent = TitleShortcutManagerModule.buildOpenTitleIntent(
+                intent = TitleLaunchIntents.build(
                         context,
-                        item.optString("provider", "xcloud"),
-                        item.optString("productId", ""),
-                        item.optString("titleId", ""),
-                        item.optString("xCloudTitleId", ""),
-                        item.optString("gfnAppId", ""),
-                        item.optString("gfnStore", ""),
-                        item.optString("titleName", ""));
+                        new TitleLaunch(
+                                item.optString("provider", "xcloud"),
+                                item.optString("titleName", ""),
+                                "",
+                                item.optString("productId", ""),
+                                item.optString("titleId", ""),
+                                item.optString("xCloudTitleId", ""),
+                                item.optString("gfnAppId", ""),
+                                item.optString("gfnStore", "")));
                 views.setContentDescription(tileId, item.optString("titleName", ""));
             } else {
                 intent = openApp;

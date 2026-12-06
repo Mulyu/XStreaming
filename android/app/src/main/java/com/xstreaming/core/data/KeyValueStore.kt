@@ -1,21 +1,14 @@
 package com.xstreaming.core.data
 
 import android.content.Context
-import com.xstreaming.settings.NativeSettingsStore
-import com.xstreaming.settings.ensureMmkvInitialized
+import com.tencent.mmkv.MMKV
+import com.tencent.mmkv.MMKVLogLevel
 
 /**
- * String key/value storage shared with the RN app.
- *
- * While RN is still the prod UI, both sides must read and write the *same*
- * MMKV instance ("mmkv.default" under filesDir/mmkv) through the one
- * reactnativemmkv.so already in the process -- see NativeSettingsStore.kt for
- * why a second, independent MMKV dependency would not be safe. So the only
- * implementation for now goes through that JNI bridge.
- *
- * At cutover (S12) the implementation switches to com.tencent:mmkv on the
- * same root directory and instance id; callers don't change. Never change a
- * key name or the JSON shape stored under it: existing users' data lives there.
+ * String key/value storage: the MMKV store the React Native app wrote
+ * ("mmkv.default" under filesDir/mmkv), now opened with com.tencent:mmkv.
+ * Existing users' data lives there, so never change a key name or the JSON
+ * shape stored under it.
  */
 interface KeyValueStore {
     fun getString(key: String): String?
@@ -24,23 +17,61 @@ interface KeyValueStore {
 }
 
 class MmkvKeyValueStore(context: Context) : KeyValueStore {
-    private val appContext = context.applicationContext
-
-    private fun ready() = ensureMmkvInitialized(appContext)
-
-    override fun getString(key: String): String? {
-        ready()
-        return NativeSettingsStore.nativeGetMmkvString(key)
+    init {
+        initialize(context)
     }
 
-    override fun putString(key: String, value: String) {
-        ready()
-        NativeSettingsStore.nativeSetMmkvString(key, value)
+    override fun getString(key: String): String? = MmkvDefault.getString(key)
+
+    override fun putString(key: String, value: String) = MmkvDefault.putString(key, value)
+
+    override fun remove(key: String) = MmkvDefault.remove(key)
+
+    companion object {
+        /** Opens the store; cheap after the first call in the process. */
+        @JvmStatic
+        fun initialize(context: Context) = MmkvDefault.initialize(context)
+    }
+}
+
+/**
+ * The one MMKV instance the app uses, opened exactly as react-native-mmkv
+ * 2.12.2 opened it: root `filesDir/mmkv`, id "mmkv.default", single-process.
+ *
+ * Values go through MMKV's byte API, not encode(String)/decodeString():
+ * react-native-mmkv wrote real UTF-8 through its C++ core, and MMKV stores a
+ * string and a byte array the same way (length + raw bytes), so reading the
+ * bytes and decoding them as UTF-8 gives back exactly what JS stored, emoji
+ * included. (MMKV's String API converts through JNI's modified UTF-8.)
+ */
+object MmkvDefault {
+    const val ID = "mmkv.default"
+
+    @Volatile
+    private var instance: MMKV? = null
+
+    fun rootDirectory(context: Context): String = context.filesDir.absolutePath + "/mmkv"
+
+    fun initialize(context: Context) {
+        if (instance != null) return
+        synchronized(this) {
+            if (instance != null) return
+            MMKV.initialize(context.applicationContext, rootDirectory(context), MMKVLogLevel.LevelError)
+            instance = MMKV.mmkvWithID(ID, MMKV.SINGLE_PROCESS_MODE)
+        }
     }
 
-    override fun remove(key: String) {
-        ready()
-        NativeSettingsStore.nativeRemoveMmkvKey(key)
+    private fun mmkv(): MMKV = instance
+        ?: error("MMKV is not initialized: MainApplication.onCreate opens it")
+
+    fun getString(key: String): String? = mmkv().decodeBytes(key)?.toString(Charsets.UTF_8)
+
+    fun putString(key: String, value: String) {
+        mmkv().encode(key, value.toByteArray(Charsets.UTF_8))
+    }
+
+    fun remove(key: String) {
+        mmkv().removeValueForKey(key)
     }
 }
 

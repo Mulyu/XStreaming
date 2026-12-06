@@ -87,7 +87,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Port of src/pages/library: xCloud and GeForce NOW titles merged by name
- * into one grid, in two halves (Library: owned / Store: not owned). A tap
+ * into one grid, in two halves (Library: owned / Store: not owned), one
+ * per tab. A tap
  * launches on the remembered provider or opens the detail; a long press (or
  * a held OK on TV) always opens the detail.
  */
@@ -96,6 +97,7 @@ internal fun LibraryScreen(
     container: AppContainer,
     onOpenTitle: (key: String) -> Unit,
     onPlay: (StreamRequest) -> Unit,
+    mode: LibraryMode = LibraryMode.OWNED,
 ) {
     val library = remember(container) { LibraryModule.get(container) }
     val store = library.store
@@ -109,8 +111,6 @@ internal fun LibraryScreen(
     // The repository paints its caches on its own; fetch what is stale once per process.
     LaunchedEffect(library) { library.refreshOnce(container) }
 
-    var modeName by rememberSaveable { mutableStateOf(LibraryMode.OWNED.name) }
-    val mode = LibraryMode.valueOf(modeName)
     var keyword by rememberSaveable { mutableStateOf("") }
     var filterXcloud by rememberSaveable { mutableStateOf(false) }
     var filterGfn by rememberSaveable { mutableStateOf(false) }
@@ -201,7 +201,6 @@ internal fun LibraryScreen(
     ) {
         Header(
             mode = mode,
-            onMode = { modeName = it.name; sortMenuOpen = false },
             count = if (titles.isNotEmpty()) "${items.size}/${titles.size}" else null,
             refreshing = refreshing,
             keywordActive = keyword.isNotEmpty(),
@@ -353,7 +352,6 @@ private fun sortLabel(sort: SortMode): String = stringResource(
 @Composable
 private fun Header(
     mode: LibraryMode,
-    onMode: (LibraryMode) -> Unit,
     count: String?,
     refreshing: Boolean,
     keywordActive: Boolean,
@@ -368,22 +366,15 @@ private fun Header(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // The RN app has Library and Store as two tabs of one screen; the
-        // Kotlin shell has one Library tab, so the halves switch here.
-        LibraryMode.values().forEach { option ->
-            val selected = option == mode
-            Text(
-                text = stringResource(if (option == LibraryMode.OWNED) R.string.library_title else R.string.library_store),
-                color = if (selected) Palette.text else Palette.textDim,
-                fontSize = if (isTv) 24.sp else 22.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                modifier = Modifier
-                    .tvFocusBold()
-                    .clip(RoundedCornerShape(8.dp))
-                    .combinedClickableCompat(onClick = { onMode(option) })
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        }
+        // Library and Store are separate tabs (RN HubTabBar), each its own
+        // instance of this screen over the shared catalog.
+        Text(
+            text = stringResource(if (mode == LibraryMode.OWNED) R.string.library_title else R.string.library_store),
+            color = Palette.text,
+            fontSize = if (isTv) 24.sp else 22.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        )
         if (count != null) Text(count, color = Palette.textSoft, fontSize = 13.sp)
         if (refreshing) CircularProgressIndicator(Modifier.size(12.dp), color = Palette.textSoft, strokeWidth = 2.dp)
         Spacer(Modifier.weight(1f))

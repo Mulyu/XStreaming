@@ -1,31 +1,30 @@
-# Feature-Sliced Design (FSD) reference
+# App architecture (Kotlin + Jetpack Compose)
 
-Layers, strictly one-way (higher imports lower only):
-app → pages → widgets → features → entities → shared
+One Activity (`app/NativeMainActivity`) hosts a Compose NavHost
+(`app/navigation/XsApp.kt`). Every screen is a route in
+`app/navigation/Routes.kt`; features navigate only through those builders.
 
-- app: global setup/providers/routing. No slices.
-- pages: full screens; compose widgets/features/entities.
-- widgets: large, self-contained composite UI blocks.
-- features: one user-facing action (e.g. add-to-favorites).
-- entities: business domain data + its own display (e.g. title, gfn-game).
-- shared: generic, domain-agnostic code (ui kit, api client, utils, config). No slices.
+Code lives in `android/app/src/main/java/com/xstreaming/`, one package per
+feature:
 
-Slices: one per domain/feature within a layer, and always a folder --
-`<layer>/<slice>/...`, never a loose file directly under a sliced layer
-(pages/widgets/features/entities; app and shared have no slices, so this
-doesn't apply to them). Same-layer slices never import each other directly.
+- `app/`: the Activity, the app shell (tabs, NavHost) and `AppContainer`, the
+  manual dependency container (no Hilt). A feature exposes its services
+  through its own `XxxModule.get(container)` / `XxxModule.create(container)`.
+- `core/`: shared, feature-agnostic code: `core/data` (MMKV key-value store,
+  HTTP client, settings repository), `core/ui` (theme, palette, TV focus).
+- Feature packages: `auth`, `catalog`, `library`, `chart`, `stream`,
+  `xcloud`, `gfn`, `webrtc` (codec factories), `fsr` (upscaling shaders),
+  `input`, `gamepad`, `platform` (settings route, updater,
+  shortcuts, widget), `settings`.
 
-Segments: inside a slice, split by purpose — ui / model / api / lib / config.
+Rules:
 
-Page slices specifically: `pages/<name>/index.tsx` is the slice's entry
-point. `ui/` holds pure components only -- they render
-whatever they're given as props and call no hooks (including presentational
-ones like a theme/translation hook), full stop. `model/` holds the custom
-hook(s) that own all of that page's state, data-fetching, and handlers, and
-never returns JSX. `index.tsx` composes the two -- call the model hook, pass
-its result to the ui component -- and stays thin; it's the only file in the
-slice allowed to do both.
-
-Public API: only import a slice/segment's index (barrel) file, never its internals directly.
-
-Goal: predictable placement, low coupling, high cohesion as features grow.
+- Each feature's screens are reached through its `XxxEntry` composable; the
+  shell never calls a feature's internal screens directly.
+- Features depend on each other only through the contract files
+  (`CatalogContract.kt`, `StreamContract.kt`, `InputContract.kt`, ...), not
+  each other's internals.
+- Colours come from `core/ui/Palette`; never write a colour literal in a
+  feature.
+- Stored data keeps the keys and JSON shapes users already have on their
+  devices (MMKV `mmkv.default`): never rename a stored key or field.

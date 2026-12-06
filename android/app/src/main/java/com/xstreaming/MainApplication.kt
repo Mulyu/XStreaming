@@ -1,0 +1,16 @@
+package com.xstreaming
+
+import android.app.Application
+import com.xstreaming.core.data.MmkvKeyValueStore
+
+/**
+ * The app process. Kept under its old name (manifest android:name
+ * ".MainApplication") from the React Native app it replaced.
+ */
+class MainApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Open the shared MMKV store before any screen, widget or service reads it.
+        MmkvKeyValueStore.initialize(this)
+    }
+}

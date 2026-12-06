@@ -1,8 +1,7 @@
-// APK size settings (Kotlin migration stream S11, docs/kotlin-migration-plan.md §4).
+// APK size settings (docs/kotlin-migration-plan.md §4).
 //
 // Applied at the very end of app/build.gradle so it can adjust what that file
-// set up. Everything here works while React Native is still in the app; the
-// bigger cuts (RN/Hermes .so, vector-icons fonts, Guava/Gson) come at cutover.
+// set up.
 //
 // Switches (all default to on; pass -P<name>=false to turn one off):
 //   xstreaming.minify    R8 code shrinking for release builds
@@ -15,34 +14,31 @@ def xsFlag = { String name ->
 }
 
 def xsAllAbis = ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"]
-def xsTargetAbis = (project.findProperty("reactNativeArchitectures") ?: "armeabi-v7a,arm64-v8a")
+def xsTargetAbis = (project.findProperty("xstreaming.abis") ?: "armeabi-v7a,arm64-v8a")
         .toString()
         .split(",")
         .collect { it.trim() }
         .findAll { it }
 
 // ---------------------------------------------------------------------------
-// 1. R8 (release only)
+// 1. R8 and resource shrinking (release only)
 //
 // Shrinking only: -dontobfuscate is set in proguard-rules.pro, and all of
-// com.xstreaming is kept there, so Gson field names, JNI entry points and RN
-// bridge classes keep working exactly as before. What R8 removes is unused
-// library code (Guava, Compose, androidx, Kotlin stdlib, ...).
-//
-// Resource shrinking stays off until cutover: RN loads images bundled from JS
-// by name through Resources.getIdentifier, which the resource shrinker cannot
-// see, so it would delete them.
+// com.xstreaming is kept there, so Gson field names and JNI entry points keep
+// working. What R8 removes is unused library code (Compose, androidx, Kotlin
+// stdlib, ...). The resource shrinker then drops resources nothing references;
+// the app reaches its drawables and strings through R, never by name.
 // ---------------------------------------------------------------------------
 if (xsFlag("xstreaming.minify")) {
     android.buildTypes.release.minifyEnabled true
-    android.buildTypes.release.shrinkResources false
+    android.buildTypes.release.shrinkResources true
 }
 
 // ---------------------------------------------------------------------------
 // 2. One APK per ABI
 //
 // Produces app-<flavor>-<abi>-release.apk for each ABI in
-// reactNativeArchitectures. When that list is all four ABIs (the main-branch
+// xstreaming.abis. When that list is all four ABIs (the main-branch
 // CI build that real users download), it also produces
 // app-<flavor>-universal-release.apk with every ABI, exactly like the single
 // APK before, so the in-app updater, which downloads the universal
@@ -50,10 +46,8 @@ if (xsFlag("xstreaming.minify")) {
 // APKs is S10's job.
 //
 // No universal APK for a partial ABI list: AGP packs every ABI that any AAR
-// ships into it (react-android ships all four), and packaging excludes can't
-// remove them because RN's Gradle plugin marks libhermes/libfbjni/libc++ as
-// pickFirst, which wins over excludes. A universal APK with x86 Hermes but no
-// x86 MMKV would install on an x86 TV box and crash on launch.
+// ships into it (libwebrtc and MMKV ship all four), so a "universal" APK of a
+// partial list would still carry every ABI.
 //
 // AGP refuses ndk.abiFilters together with splits.abi; the split list takes
 // over its job of choosing ABIs. CI checks every APK's ABIs

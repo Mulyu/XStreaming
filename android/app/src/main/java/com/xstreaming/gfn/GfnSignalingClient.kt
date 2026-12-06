@@ -16,10 +16,7 @@ import kotlin.random.Random
 
 /**
  * GeForce NOW "nvst" signaling client -- a Kotlin port of
- * features/gfn-session/lib/signaling.ts for OkHttp's WebSocket (already on
- * the app's classpath transitively via com.facebook.react:react-android,
- * which pulls in com.squareup.okhttp3:okhttp as an api dependency -- no new
- * Gradle dependency needed). Connects to the session's signaling WebSocket,
+ * features/gfn-session/lib/signaling.ts for OkHttp's WebSocket. Connects to the session's signaling WebSocket,
  * performs the peer sign-in handshake, and relays the server's WebRTC OFFER +
  * trickled ICE candidates to the WebRTC client, sending our ANSWER (+
  * nvstSdp) and local ICE back. The client is peer_role=1; the game server is
