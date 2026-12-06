@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
@@ -15,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -76,74 +79,83 @@ fun GfnSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = {
-            cancelled = true
-            onDismiss()
-        },
-        title = { Text(stringResource(R.string.GfnLoginTitle)) },
-        text = {
-            when (val state = uiState) {
-                is GfnSignInUiState.Starting -> CircularProgressIndicator()
-                is GfnSignInUiState.Waiting -> Column {
-                    Text(stringResource(R.string.GfnLoginInstruction))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    // Shown as plain text, not just inside the "Open in
-                    // browser" button below: some Android TV/kiosk-style
-                    // devices this app targets (see the manifest's
-                    // LEANBACK_LAUNCHER intent filter) have no app that
-                    // handles ACTION_VIEW for an https:// link at all, so
-                    // this is the only way to actually finish sign-in
-                    // there -- type this URL in on another device.
-                    Text(state.challenge.verificationUri, style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(state.challenge.userCode, style = MaterialTheme.typography.headlineMedium)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(onClick = {
-                        // FLAG_ACTIVITY_NEW_TASK: this context (LocalContext.
-                        // current, see SettingsActivity.kt's localizedContext)
-                        // isn't itself an Activity instance, and starting one
-                        // from it without that flag throws
-                        // AndroidRuntimeException regardless of its own
-                        // activity token.
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(state.challenge.verificationUriComplete)).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: ActivityNotFoundException) {
-                            // No browser to hand off to (see the comment on
-                            // verificationUri above) -- the URL/code shown
-                            // above is this dialog's only other way to
-                            // finish sign-in, so there's nothing more to do
-                            // here than not crash the Settings screen.
-                        }
-                    }) {
-                        Text(stringResource(R.string.GfnLoginOpen))
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(stringResource(R.string.GfnLoginWaiting))
-                }
-                GfnSignInUiState.Failed -> Column {
-                    Text(stringResource(R.string.GfnLoginFailed))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(onClick = {
-                        cancelled = false
-                        retryKey += 1
-                    }) {
-                        Text(stringResource(R.string.Retry))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = {
+    // key(): the Compose 2023.03 BOM's Dialog does not grow its window when
+    // the content grows after the first layout (reported on a phone: the
+    // window kept the Starting spinner's height, so the Waiting state's
+    // link/code/button were clipped away under the instruction text). A new
+    // key per state makes each state its own, freshly measured dialog window.
+    key(uiState::class) {
+        AlertDialog(
+            onDismissRequest = {
                 cancelled = true
                 onDismiss()
-            }) {
-                Text(stringResource(R.string.Cancel))
-            }
-        },
-    )
+            },
+            title = { Text(stringResource(R.string.GfnLoginTitle)) },
+            text = {
+                when (val state = uiState) {
+                    is GfnSignInUiState.Starting -> CircularProgressIndicator()
+                    // verticalScroll: on a short screen (landscape phone, TV)
+                    // the code and the button stay reachable instead of clipped.
+                    is GfnSignInUiState.Waiting -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(stringResource(R.string.GfnLoginInstruction))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // Shown as plain text, not just inside the "Open in
+                        // browser" button below: some Android TV/kiosk-style
+                        // devices this app targets (see the manifest's
+                        // LEANBACK_LAUNCHER intent filter) have no app that
+                        // handles ACTION_VIEW for an https:// link at all, so
+                        // this is the only way to actually finish sign-in
+                        // there -- type this URL in on another device.
+                        Text(state.challenge.verificationUri, style = MaterialTheme.typography.bodySmall)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(state.challenge.userCode, style = MaterialTheme.typography.headlineMedium)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(onClick = {
+                            // FLAG_ACTIVITY_NEW_TASK: this context (LocalContext.
+                            // current, see SettingsActivity.kt's localizedContext)
+                            // isn't itself an Activity instance, and starting one
+                            // from it without that flag throws
+                            // AndroidRuntimeException regardless of its own
+                            // activity token.
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(state.challenge.verificationUriComplete)).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: ActivityNotFoundException) {
+                                // No browser to hand off to (see the comment on
+                                // verificationUri above) -- the URL/code shown
+                                // above is this dialog's only other way to
+                                // finish sign-in, so there's nothing more to do
+                                // here than not crash the Settings screen.
+                            }
+                        }) {
+                            Text(stringResource(R.string.GfnLoginOpen))
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(stringResource(R.string.GfnLoginWaiting))
+                    }
+                    GfnSignInUiState.Failed -> Column {
+                        Text(stringResource(R.string.GfnLoginFailed))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(onClick = {
+                            cancelled = false
+                            retryKey += 1
+                        }) {
+                            Text(stringResource(R.string.Retry))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = {
+                    cancelled = true
+                    onDismiss()
+                }) {
+                    Text(stringResource(R.string.Cancel))
+                }
+            },
+        )
+    }
 }
