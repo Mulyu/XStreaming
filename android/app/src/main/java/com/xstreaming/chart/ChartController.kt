@@ -240,6 +240,9 @@ class ChartController internal constructor(
         feed.loadedKind = kind
         feed.hasMore = true
         feed.loading = true
+        // A page request of the old chart may still be running; it clears the
+        // flag only for its own generation, so the new chart starts without it.
+        feed.loadingMore = false
         if (provider == StoreProvider.XCLOUD) {
             xboxIds = emptyList()
             xboxNextCT = null
