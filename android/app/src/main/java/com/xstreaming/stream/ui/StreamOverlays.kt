@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -283,6 +284,7 @@ internal fun MessagePromptDialog(
 }
 
 /** The game's ShowVirtualKeyboard: a text field; Confirm submits, Cancel/dismiss sends null. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TextPromptDialog(
     prompt: StreamPrompt.TextInput,
