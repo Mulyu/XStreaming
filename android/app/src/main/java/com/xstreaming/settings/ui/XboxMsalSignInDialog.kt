@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
@@ -16,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -124,89 +127,96 @@ fun XboxMsalSignInDialog(onDismiss: () -> Unit, onSignedIn: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = {
-            cancelled = true
-            onDismiss()
-        },
-        title = { Text(stringResource(R.string.XboxAccountTitle)) },
-        text = {
-            when (val state = uiState) {
-                is XboxMsalSignInUiState.Starting -> CircularProgressIndicator()
-                is XboxMsalSignInUiState.Waiting -> Column {
-                    // Mirrors LinkText.tsx: a plain tappable, underlined
-                    // link (not a labeled button -- MsalAuth.tsx's own
-                    // design, unlike GfnSignInModal.tsx's, which does use
-                    // one).
-                    TextButton(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(state.challenge.verificationUri)).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: ActivityNotFoundException) {
-                            // No browser to hand off to -- the code below is
-                            // this dialog's only other way to finish sign-in.
-                        }
-                    }) {
-                        Text(
-                            state.challenge.verificationUri,
-                            style = TextStyle(
-                                color = MaterialTheme.colorScheme.primary,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(stringResource(R.string.msal_login_instruction))
-                    if (secondsLeft > 0) {
-                        // Mirrors the JS button's own onPress: copies the
-                        // code (Clipboard.setString()+Toast), the same as
-                        // tapping it is meant to let the user finish typing
-                        // it in on their other device.
-                        TextButton(onClick = {
-                            clipboard.setText(AnnotatedString(state.challenge.userCode))
-                            Toast.makeText(context, context.getString(R.string.Copied), Toast.LENGTH_SHORT).show()
-                        }) {
-                            Text(state.challenge.userCode, style = MaterialTheme.typography.headlineMedium)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(formatSeconds(secondsLeft), style = MaterialTheme.typography.labelSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(onClick = { /* cosmetic only -- see this dialog's own doc comment */ }) {
-                            Text(stringResource(R.string.Completed))
-                        }
-                    } else {
-                        Text(
-                            stringResource(R.string.MsalAuthTimeout),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(onClick = { retryKey += 1 }) {
-                            Text(stringResource(R.string.Refresh))
-                        }
-                    }
-                }
-                XboxMsalSignInUiState.Failed -> Column {
-                    Text(stringResource(R.string.AuthFailDesc))
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(onClick = {
-                        cancelled = false
-                        retryKey += 1
-                    }) {
-                        Text(stringResource(R.string.Retry))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = {
+    // key(): same fix as GfnSignInDialog -- the Compose 2023.03 BOM's Dialog
+    // keeps its first window height, so growing from the Starting spinner
+    // (or from the one-frame "expired" branch before secondsLeft is set) to
+    // the code/countdown clipped them. A new key per layout makes a freshly
+    // measured dialog window.
+    key(uiState::class, secondsLeft > 0) {
+        AlertDialog(
+            onDismissRequest = {
                 cancelled = true
                 onDismiss()
-            }) {
-                Text(stringResource(R.string.Cancel))
-            }
-        },
-    )
+            },
+            title = { Text(stringResource(R.string.XboxAccountTitle)) },
+            text = {
+                when (val state = uiState) {
+                    is XboxMsalSignInUiState.Starting -> CircularProgressIndicator()
+                    is XboxMsalSignInUiState.Waiting -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        // Mirrors LinkText.tsx: a plain tappable, underlined
+                        // link (not a labeled button -- MsalAuth.tsx's own
+                        // design, unlike GfnSignInModal.tsx's, which does use
+                        // one).
+                        TextButton(onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(state.challenge.verificationUri)).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: ActivityNotFoundException) {
+                                // No browser to hand off to -- the code below is
+                                // this dialog's only other way to finish sign-in.
+                            }
+                        }) {
+                            Text(
+                                state.challenge.verificationUri,
+                                style = TextStyle(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline,
+                                ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(R.string.msal_login_instruction))
+                        if (secondsLeft > 0) {
+                            // Mirrors the JS button's own onPress: copies the
+                            // code (Clipboard.setString()+Toast), the same as
+                            // tapping it is meant to let the user finish typing
+                            // it in on their other device.
+                            TextButton(onClick = {
+                                clipboard.setText(AnnotatedString(state.challenge.userCode))
+                                Toast.makeText(context, context.getString(R.string.Copied), Toast.LENGTH_SHORT).show()
+                            }) {
+                                Text(state.challenge.userCode, style = MaterialTheme.typography.headlineMedium)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(formatSeconds(secondsLeft), style = MaterialTheme.typography.labelSmall)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(onClick = { /* cosmetic only -- see this dialog's own doc comment */ }) {
+                                Text(stringResource(R.string.Completed))
+                            }
+                        } else {
+                            Text(
+                                stringResource(R.string.MsalAuthTimeout),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(onClick = { retryKey += 1 }) {
+                                Text(stringResource(R.string.Refresh))
+                            }
+                        }
+                    }
+                    XboxMsalSignInUiState.Failed -> Column {
+                        Text(stringResource(R.string.AuthFailDesc))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(onClick = {
+                            cancelled = false
+                            retryKey += 1
+                        }) {
+                            Text(stringResource(R.string.Retry))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = {
+                    cancelled = true
+                    onDismiss()
+                }) {
+                    Text(stringResource(R.string.Cancel))
+                }
+            },
+        )
+    }
 }
