@@ -27,6 +27,7 @@ import com.xstreaming.input.GamepadRumble
 import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
 import com.xstreaming.settings.Settings
+import com.xstreaming.stream.RumbleMotors
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
@@ -223,7 +224,7 @@ internal class StreamController(
         sessionScope.launch { created.state.collect { onState(created, it) } }
         sessionScope.launch { created.stats.collect { stats = it } }
         sessionScope.launch { created.micAvailable.collect { micAvailable = it } }
-        sessionScope.launch { created.rumble.collect { onRumble(it) } }
+        sessionScope.launch { created.rumbleMotors.collect { onRumble(it) } }
         sessionScope.launch { created.prompts.collect { onPrompt(it) } }
         sessionScope.launch {
             try {
@@ -654,19 +655,20 @@ internal class StreamController(
 
     // ---- rumble ----
 
-    private fun onRumble(values: Map<Int, Pair<Float, Float>>) {
+    private fun onRumble(values: Map<Int, RumbleMotors>) {
         if (!settings.vibration) return
         // Every pad's rumble goes to the connected controllers, as in the RN app.
-        val (strong, weak) = values.values.fold(0f to 0f) { acc, v ->
-            maxOf(acc.first, v.first) to maxOf(acc.second, v.second)
-        }
-        val strongPct = (strong.coerceIn(0f, 1f) * 100f).roundToInt()
-        val weakPct = (weak.coerceIn(0f, 1f) * 100f).roundToInt()
-        if (strongPct <= 0 && weakPct <= 0) {
+        fun pct(motor: (RumbleMotors) -> Float) =
+            ((values.values.maxOfOrNull(motor) ?: 0f).coerceIn(0f, 1f) * 100f).roundToInt()
+        val strongPct = pct { it.strong }
+        val weakPct = pct { it.weak }
+        val ltPct = pct { it.leftTrigger }
+        val rtPct = pct { it.rightTrigger }
+        if (strongPct <= 0 && weakPct <= 0 && ltPct <= 0 && rtPct <= 0) {
             rumbleOut.vibrate(0, 0, 0, 0, 0, 3)
         } else {
             // Held until the session reports the rumble over (it resets to 0).
-            rumbleOut.vibrate(RUMBLE_MAX_MS, weakPct, strongPct, 0, 0, 3)
+            rumbleOut.vibrate(RUMBLE_MAX_MS, weakPct, strongPct, ltPct, rtPct, 3)
         }
     }
 

@@ -112,9 +112,12 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
                     RailRow(stringResource(R.string.stream_input_mouse), selected = state.inputMode == StreamInputMode.MOUSE) {
                         actions.setInputMode(StreamInputMode.MOUSE)
                     }
-                    RailRow(stringResource(R.string.stream_input_touch), selected = state.inputMode == StreamInputMode.TOUCH) {
-                        actions.setInputMode(StreamInputMode.TOUCH)
-                    }
+                }
+                // Native touch: GFN and xCloud alike, as in the RN rail.
+                RailRow(stringResource(R.string.stream_input_touch), selected = state.inputMode == StreamInputMode.TOUCH) {
+                    actions.setInputMode(StreamInputMode.TOUCH)
+                }
+                if (state.isGfn) {
                     if (state.inputMode == StreamInputMode.MOUSE) {
                         RailSlider(
                             label = stringResource(R.string.stream_mouse_sensitivity),

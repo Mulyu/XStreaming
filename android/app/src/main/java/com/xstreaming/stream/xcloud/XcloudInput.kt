@@ -3,7 +3,10 @@ package com.xstreaming.stream.xcloud
 import com.xstreaming.input.GamepadButtons
 import com.xstreaming.input.GamepadControl
 import com.xstreaming.input.GamepadFrame
+import com.xstreaming.stream.TouchAction
+import com.xstreaming.stream.TouchPointerEvent
 import com.xstreaming.xcloud.XcloudGamepadFrame
+import com.xstreaming.xcloud.XcloudPointerEvent
 
 /**
  * [GamepadFrame] (the input contract) to the input channel's InputFrame.
@@ -71,6 +74,8 @@ internal class XcloudPadState {
     private var keyRightTrigger = 0f
     private var keyStickX = 0f
     private var keyStickY = 0f
+    private var aimX = 0f
+    private var aimY = 0f
 
     @Synchronized
     fun setPad(frame: GamepadFrame): List<XcloudGamepadFrame> {
@@ -95,6 +100,14 @@ internal class XcloudPadState {
         return snapshot()
     }
 
+    /** Mouse look: right stick of pad 0 while non-zero (RN applyAim wrote gpState's right stick). */
+    @Synchronized
+    fun aim(x: Float, y: Float): List<XcloudGamepadFrame> {
+        aimX = x
+        aimY = y
+        return snapshot()
+    }
+
     @Synchronized
     fun clearKeys(): List<XcloudGamepadFrame> {
         keyButtons = 0
@@ -102,13 +115,16 @@ internal class XcloudPadState {
         keyRightTrigger = 0f
         keyStickX = 0f
         keyStickY = 0f
+        aimX = 0f
+        aimY = 0f
         return snapshot()
     }
 
     @Synchronized
     fun snapshot(): List<XcloudGamepadFrame> {
+        val aiming = aimX != 0f || aimY != 0f
         val keysActive = keyButtons != 0 || keyLeftTrigger > 0f || keyRightTrigger > 0f ||
-            keyStickX != 0f || keyStickY != 0f
+            keyStickX != 0f || keyStickY != 0f || aiming
         val merged = LinkedHashMap(pads)
         if (keysActive || merged.isEmpty()) {
             val base = merged[0] ?: GamepadFrame(index = 0)
@@ -117,6 +133,8 @@ internal class XcloudPadState {
                 buttons = base.buttons or keyButtons,
                 leftX = if (keysOnStick) keyStickX else base.leftX,
                 leftY = if (keysOnStick) keyStickY else base.leftY,
+                rightX = if (aiming) aimX else base.rightX,
+                rightY = if (aiming) aimY else base.rightY,
                 leftTrigger = maxOf(base.leftTrigger, keyLeftTrigger),
                 rightTrigger = maxOf(base.rightTrigger, keyRightTrigger),
             )
@@ -124,3 +142,32 @@ internal class XcloudPadState {
         return merged.values.sortedBy { it.index }.map { it.toXcloud() }
     }
 }
+
+/**
+ * [com.xstreaming.input.PointerInput.buttons] bits (DOM MouseEvent.buttons:
+ * 1 left, 2 right, 4 middle, 8 back, 16 forward) to the DOM button numbers
+ * the key/mouse bindings use (MouseEvent.button: 0 left, 1 middle, 2 right,
+ * 3 back, 4 forward).
+ */
+internal val XCLOUD_MOUSE_BUTTONS: List<Pair<Int, Int>> = listOf(1 to 0, 2 to 2, 4 to 1, 8 to 3, 16 to 4)
+
+/** No contact size on Android touches: RN fell back to about one pixel of the picture. */
+internal const val XCLOUD_TOUCH_SIZE = 0.001
+
+/** RN NativeTouchOverlay's PointerWireData for one finger event (coordinates 0..1 of the picture). */
+internal fun TouchPointerEvent.toXcloud(): XcloudPointerEvent = XcloudPointerEvent(
+    height = XCLOUD_TOUCH_SIZE,
+    pressure = if (action == TouchAction.UP) 0.0 else 1.0,
+    twist = 0.0,
+    width = XCLOUD_TOUCH_SIZE,
+    pointerId = pointerId.coerceAtLeast(0).toDouble(),
+    x = x.coerceIn(0f, 1f).toDouble(),
+    y = y.coerceIn(0f, 1f).toDouble(),
+    type = when (action) {
+        TouchAction.DOWN -> "pointerdown"
+        TouchAction.MOVE -> "pointermove"
+        TouchAction.UP -> "pointerup"
+    },
+    clientHeight = 1.0,
+    clientWidth = 1.0,
+)

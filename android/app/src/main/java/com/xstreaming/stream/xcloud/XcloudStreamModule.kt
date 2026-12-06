@@ -3,7 +3,11 @@ package com.xstreaming.stream.xcloud
 import com.xstreaming.app.AppContainer
 import com.xstreaming.auth.XboxAuthMethod
 import com.xstreaming.auth.XboxTokenStorage
+import com.xstreaming.core.ui.isTelevision
+import com.xstreaming.gamepad.model.GamepadProfileStore
 import com.xstreaming.gfn.GfnWebRtcFactory
+import com.xstreaming.input.MouseAim
+import com.xstreaming.input.MouseLookStore
 import com.xstreaming.settings.getSettings
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSessionFactory
@@ -41,6 +45,7 @@ object XcloudStreamModule {
                 },
             ),
             keyMouseBindings = { container.inputBindings.keyMouse.bindings.value },
+            mouseAim = { request -> readMouseAim(container, request) },
         )
         return StreamSessionFactory { request ->
             when (request) {
@@ -60,6 +65,29 @@ object XcloudStreamModule {
             pollingRateHz = s.pollingRate,
             coop = s.coop,
             vibration = s.vibration,
+            touch = !runCatching { container.appContext.isTelevision() }.getOrDefault(false),
+        )
+    }
+
+    /** The game's swipe-aim profile (as StreamController picks it) and the mouse-look up/down choice. */
+    private fun readMouseAim(container: AppContainer, request: StreamRequest): MouseAim {
+        val store = container.keyValueStore
+        val gameKey = when (request) {
+            is StreamRequest.XcloudCloud -> if (request.titleId.isNotEmpty()) "xcloud:${request.titleId}" else ""
+            is StreamRequest.XcloudHome -> if (request.serverId.isNotEmpty()) "xcloud:${request.serverId}" else ""
+            is StreamRequest.Gfn -> ""
+        }
+        val profile = if (gameKey.isEmpty()) {
+            GamepadProfileStore.DEFAULT_PROFILE
+        } else {
+            GamepadProfileStore.gameProfileName(gameKey)
+        }
+        val swipe = GamepadProfileStore(store).swipeConfig(profile)
+        return MouseAim(
+            swipeSensitivity = swipe.sensitivity,
+            swipeAcceleration = swipe.acceleration,
+            swipeInvertY = swipe.invertY,
+            reverseY = MouseLookStore(store).reverseYXbox(),
         )
     }
 }
