@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shell strings (see values/strings_app.xml). Taken from the RN app's
+     src/shared/config/languages; the other keys fall back to English, as in RN. -->
+<resources>
+    <string name="app_tab_settings">सेटिंग्स</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shell strings (see values/strings_app.xml). Taken from the RN app's
+     src/shared/config/languages; the other keys fall back to English, as in RN. -->
+<resources>
+    <string name="app_tab_settings">设置</string>
+    <string name="app_title_shortcut_expired">快捷方式数据不可用，请刷新云游戏列表后重试。</string>
+</resources>
