@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S10 (platform). See values/strings_platform.xml. -->
+<resources>
+    <string name="platform_update_title">업데이트 경고</string>
+    <string name="platform_update_message">새 버전 %1$s을(를) 사용할 수 있습니다. 현재 버전은 %2$s입니다.</string>
+    <string name="platform_update_cancel">취소</string>
+    <string name="platform_update_manual">수동 다운로드</string>
+    <string name="platform_update_auto">자동 설치</string>
+    <string name="platform_update_permission_required">설치 권한이 필요합니다.</string>
+    <string name="platform_update_failed">자동 설치 실패. 수동으로 진행하세요.</string>
+    <string name="platform_update_notice">경고</string>
+    <string name="platform_update_confirm">확인</string>
+    <string name="platform_update_downloading">업데이트 다운로드</string>
+    <string name="platform_update_downloaded">다운로드 완료</string>
+    <string name="platform_update_preparing">설치 준비 중</string>
+    <string name="platform_update_hide">숨기기</string>
+</resources>

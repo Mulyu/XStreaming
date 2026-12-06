@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S10 (platform). See values/strings_platform.xml. -->
+<resources>
+    <string name="platform_update_title">更新の警告</string>
+    <string name="platform_update_message">新しいバージョン %1$s があります。現在は %2$s です。</string>
+    <string name="platform_update_cancel">キャンセル</string>
+    <string name="platform_update_manual">手動ダウンロード</string>
+    <string name="platform_update_auto">自動インストール</string>
+    <string name="platform_update_permission_required">インストール権限が必要です。</string>
+    <string name="platform_update_failed">自動インストール失敗。手動で行ってください。</string>
+    <string name="platform_update_notice">警告</string>
+    <string name="platform_update_confirm">確認</string>
+    <string name="platform_update_downloading">更新をダウンロード</string>
+    <string name="platform_update_downloaded">完了</string>
+    <string name="platform_update_preparing">準備中...</string>
+    <string name="platform_update_hide">非表示</string>
+</resources>

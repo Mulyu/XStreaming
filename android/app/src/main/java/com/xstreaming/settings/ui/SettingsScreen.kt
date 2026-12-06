@@ -71,10 +71,20 @@ private enum class SettingsLane { COMMON, XBOX, GFN }
  *
  * [initialSettings] is read once by the caller (SettingsActivity), not here
  * -- see that file's own comment for why.
+ *
+ * [onOpenInputMapping] and [onSettingsChanged] are for the Kotlin app's
+ * NavHost route (platform/settings/SettingsEntry.kt). Left at their
+ * defaults, as SettingsActivity does, the screen behaves exactly as before:
+ * "Key mapping" hands back to the RN MainActivity.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
+fun SettingsScreen(
+    initialSettings: Settings,
+    onBack: () -> Unit,
+    onOpenInputMapping: (() -> Unit)? = null,
+    onSettingsChanged: (Settings) -> Unit = {},
+) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(initialSettings) }
     var lane by remember { mutableStateOf(SettingsLane.COMMON) }
@@ -83,6 +93,7 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
         val next = patch(settings)
         settings = next
         saveSettings(context, next)
+        onSettingsChanged(next)
     }
 
     Scaffold(
@@ -117,7 +128,7 @@ fun SettingsScreen(initialSettings: Settings, onBack: () -> Unit) {
             }
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 when (lane) {
-                    SettingsLane.COMMON -> CommonLane(settings, ::update, onBack)
+                    SettingsLane.COMMON -> CommonLane(settings, ::update, onBack, onOpenInputMapping)
                     SettingsLane.XBOX -> XboxLane(settings, ::update)
                     SettingsLane.GFN -> GfnLane(settings, ::update)
                 }
@@ -155,7 +166,12 @@ private fun LaneTab(label: String, selected: Boolean, color: Color, onClick: () 
 // DisplaySettings (native_low_latency_decoder), GamepadSettings (the "Key
 // mapping" row + polling_rate/dead_zone), Others (anti_idle_max_minutes).
 @Composable
-private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+private fun CommonLane(
+    settings: Settings,
+    update: ((Settings) -> Settings) -> Unit,
+    onBack: () -> Unit,
+    onOpenInputMapping: (() -> Unit)?,
+) {
     val context = LocalContext.current
 
     SectionLabel(stringResource(R.string.BasesSettings))
@@ -197,7 +213,13 @@ private fun CommonLane(settings: Settings, update: ((Settings) -> Settings) -> U
     SectionLabel(stringResource(R.string.GamepadSettings))
     ActionRow(
         title = stringResource(R.string.key_mapping),
-        onClick = {
+        onClick = onClick@{
+            // Inside the Kotlin app (platform/settings/SettingsEntry.kt) the
+            // input mapping screen is a NavHost route: navigate there.
+            if (onOpenInputMapping != null) {
+                onOpenInputMapping()
+                return@onClick
+            }
             // Mirrors onNavigateInputMapping(): a plain Android Intent back
             // to MainActivity (android:launchMode="singleTask" there brings
             // the already-running instance to the front via CLEAR_TOP), not

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S10 (platform). See values/strings_platform.xml. -->
+<resources>
+    <string name="platform_update_title">Neue Version verfügbar</string>
+    <string name="platform_update_message">Version %1$s ist verfügbar. Installiert ist %2$s.</string>
+    <string name="platform_update_cancel">Abbrechen</string>
+    <string name="platform_update_manual">Manuell herunterladen</string>
+    <string name="platform_update_auto">Automatisch installieren</string>
+    <string name="platform_update_permission_required">AnyStreaming needs permission to install unknown apps. Grant it in system settings, then tap auto install again.</string>
+    <string name="platform_update_failed">Automatic download and installation failed. Try manual download.</string>
+    <string name="platform_update_notice">Hinweis</string>
+    <string name="platform_update_confirm">Bestätigen</string>
+    <string name="platform_update_downloading">Update herunterladen</string>
+    <string name="platform_update_downloaded">Heruntergeladen</string>
+    <string name="platform_update_preparing">Download abgeschlossen, Installer wird geöffnet...</string>
+    <string name="platform_update_hide">Ausblenden</string>
+</resources>

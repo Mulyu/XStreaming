@@ -118,7 +118,9 @@ object XboxAuthClient {
     // whole flow is interactive (started by a Settings tap), so surfacing a
     // rare device-token failure (letting the user tap "sign in" again) is
     // simpler than a silent retry loop.
-    private suspend fun getDeviceToken(crypto: XalCrypto): JsonObject {
+    // internal (not private): auth/XboxTokenPipeline.kt's silent refresh
+    // reuses this, doSisuAuthorize() and doXstsAuthorization() as-is.
+    internal suspend fun getDeviceToken(crypto: XalCrypto): JsonObject {
         val properties = JsonObject()
         properties.addProperty("AuthMethod", "ProofOfPossession")
         properties.addProperty("Id", "{${crypto.nextUuid()}}")
@@ -216,7 +218,7 @@ object XboxAuthClient {
     // Mirrors doSisuAuthorization(): exchanges the just-obtained user token
     // (plus a fresh device token, same ProofKey) for the sisuToken that
     // carries the gamertag/membership display claims AccountStatus.kt reads.
-    private suspend fun doSisuAuthorize(
+    internal suspend fun doSisuAuthorize(
         crypto: XalCrypto,
         userToken: JsonObject,
         deviceToken: JsonObject,
@@ -280,7 +282,7 @@ object XboxAuthClient {
     // getStreamingToken() already rely on this: they sign with whatever key
     // the CURRENT app process's XalManager singleton holds, even across a
     // restart that re-keys it, against a sisuToken minted by a past process).
-    private suspend fun doXstsAuthorization(crypto: XalCrypto, userTokenValue: String, relyingParty: String): JsonObject {
+    internal suspend fun doXstsAuthorization(crypto: XalCrypto, userTokenValue: String, relyingParty: String): JsonObject {
         val properties = JsonObject()
         properties.addProperty("SandboxId", "RETAIL")
         properties.add("UserTokens", JsonArray().apply { add(userTokenValue) })

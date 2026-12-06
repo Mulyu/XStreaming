@@ -68,4 +68,46 @@ interface InputBindingsRepository {
     val bindings: StateFlow<Map<Int, GamepadControl>>
     fun setBinding(keyCode: Int, control: GamepadControl?)
     fun resetToDefaults()
+
+    /** The key code currently mapped to [control], if any (game-map editor rows). */
+    fun keyCodeFor(control: GamepadControl): Int? =
+        bindings.value.entries.firstOrNull { it.value == control }?.key
+
+    /** Re-read storage (e.g. after the RN side or SettingsActivity wrote). */
+    fun reload() {}
+
+    /**
+     * Physical keyboard / mouse -> pad bindings ("user.inputBindings"), for the
+     * input-mapping screen (S9) and the xCloud keyboard path (S5). The default
+     * is an in-memory store so test doubles of this interface need not care.
+     */
+    val keyMouse: KeyMouseBindingsRepository get() = InMemoryKeyMouseBindingsRepository.shared
+}
+
+/** One of the four left-stick directions a keyboard key can push. */
+enum class StickDirection { UP, DOWN, LEFT, RIGHT }
+
+/** What a physical keyboard key stands for: a pad control or a left-stick direction. */
+sealed interface KeyBindingTarget {
+    data class Button(val control: GamepadControl) : KeyBindingTarget
+    data class Stick(val direction: StickDirection) : KeyBindingTarget
+}
+
+/**
+ * Keyboard/mouse -> pad bindings. [keys] is keyed by Android KeyEvent key
+ * code; [mouse] by DOM MouseEvent.button numbering (0 left, 1 middle,
+ * 2 right, 3 back, 4 forward), as the RN app stores them.
+ */
+data class KeyMouseBindings(
+    val keys: Map<Int, KeyBindingTarget> = emptyMap(),
+    val mouse: Map<Int, GamepadControl> = emptyMap(),
+)
+
+interface KeyMouseBindingsRepository {
+    val bindings: StateFlow<KeyMouseBindings>
+    fun assignKey(keyCode: Int, target: KeyBindingTarget)
+    fun unbindKey(keyCode: Int)
+    fun assignMouse(button: Int, control: GamepadControl)
+    fun unbindMouse(button: Int)
+    fun resetToDefaults()
 }
