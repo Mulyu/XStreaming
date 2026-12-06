@@ -647,7 +647,12 @@ internal class StreamController(
         if (isTelevision || coverLive) return
         coverLive = true
         coverHidden = false
-        CoverGamepadBus.setHandlers(::padPressIn, ::padPressOut)
+        // Ignored while the rail, a dialog or the editor holds input, so a hold-toggle
+        // button can't latch there and reach the game once input resumes.
+        CoverGamepadBus.setHandlers(
+            { name -> if (inputActive) padPressIn(name) },
+            { name -> if (inputActive) padPressOut(name) },
+        )
         CoverGamepadBus.setActive(true)
         onCoverStatus(CoverDisplay.status.value)
     }
