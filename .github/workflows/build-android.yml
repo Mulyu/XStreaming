@@ -55,6 +55,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Reuse downloaded Gradle dependencies between runs. Unlike setup-java's
+      # own `cache: gradle`, restore-keys fall back to the newest cache when a
+      # *.gradle file changes, so a PR that edits a build file still starts
+      # from a warm cache instead of re-downloading everything. Fewer
+      # downloads also means fewer HTTP 429s from Maven Central while several
+      # migration PRs build at once.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -88,8 +104,20 @@ jobs:
       # Stamp the CI run number into the bundle so the in-app updater can tell
       # whether the rolling "latest" release (named "Latest APK (build <n>)")
       # is newer than the installed build.
+      # The Kotlin app reads the same number from the platform_build_number
+      # resource (S10, platform/update/AppUpdater); stamp it once that file
+      # exists, and fail if the file is there but the entry can't be found.
       - name: Stamp CI build number
-        run: echo "export const BUILD_NUMBER = ${{ github.run_number }};" > src/shared/lib/buildInfo.ts
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          echo "export const BUILD_NUMBER = ${BUILD_NUMBER};" > src/shared/lib/buildInfo.ts
+          res=android/app/src/main/res/values/strings_platform.xml
+          if [ -f "$res" ]; then
+            sed -i -E "s#(<integer name=\"platform_build_number\">)[0-9]+(</integer>)#\1${BUILD_NUMBER}\2#" "$res"
+            grep -q "<integer name=\"platform_build_number\">${BUILD_NUMBER}</integer>" "$res" || {
+              echo "::error::platform_build_number not found in $res"; exit 1; }
+          fi
 
       - name: Build release APK (debug-signed)
         working-directory: android
@@ -120,10 +148,90 @@ jobs:
               -PXSTREAMING_RELEASE_KEY_PASSWORD=android; then
               exit 0
             fi
-            echo "Gradle build attempt ${attempt} failed; retrying in 30s..."
-            sleep 30
+            # Back off further each time: Maven Central answers bursts of
+            # parallel builds with HTTP 429 for a minute or two.
+            echo "Gradle build attempt ${attempt} failed; retrying in $((attempt * 60))s..."
+            sleep $((attempt * 60))
           done
           exit 1
+
+      # Every APK must hold native libraries for the ABIs it was built for and
+      # no others: a universal APK with, say, x86 libwebrtc but no x86 MMKV
+      # would install on an x86 TV box and then crash on launch.
+      - name: Check APK ABIs
+        env:
+          TARGET_ABI: ${{ github.event_name == 'push' && 'armeabi-v7a,arm64-v8a,x86,x86_64' || (inputs.abi || 'arm64-v8a') }}
+        run: |
+          python3 - android/app/build/outputs/apk/prod/release <<'PY'
+          import os, sys, zipfile
+
+          out = sys.argv[1]
+          target = {a.strip() for a in os.environ["TARGET_ABI"].split(",") if a.strip()}
+          ok = True
+          for apk in sorted(f for f in os.listdir(out) if f.endswith(".apk")):
+              with zipfile.ZipFile(os.path.join(out, apk)) as z:
+                  names = [n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
+              found = {n.split("/")[1] for n in names}
+              own = [a for a in target if f"-{a}-" in apk]
+              expected = set(own) if own else target
+              print(f"{apk}: {', '.join(sorted(found)) or 'no native libs'}")
+              if found != expected:
+                  ok = False
+                  print(f"::error::{apk} has ABIs {sorted(found)}, expected {sorted(expected)}")
+                  for n in sorted(n for n in names if n.split('/')[1] not in expected):
+                      print(f"  unexpected: {n}")
+          sys.exit(0 if ok else 1)
+          PY
+
+      # android/app/size.gradle splits the build into one APK per ABI plus a
+      # universal one. Write each APK's size, broken down by what takes the
+      # space, to the run's summary page so every PR shows its effect on size.
+      # Also printed to the log, which stays readable through the API.
+      - name: Report APK size
+        run: |
+          python3 - android/app/build/outputs/apk/prod/release <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import os, sys, zipfile
+
+          def mb(n):
+              return f"{n / 1_000_000:.1f}"
+
+          def bucket(name):
+              if name.startswith("lib/"):
+                  return name.split("/")[1] + " (.so)"
+              if name.endswith(".dex"):
+                  return "dex"
+              if name.startswith("assets/fonts/"):
+                  return "assets/fonts"
+              if name == "assets/index.android.bundle":
+                  return "JS bundle"
+              if name.startswith("assets/"):
+                  return "assets (other)"
+              if name == "resources.arsc":
+                  return "resources.arsc"
+              if name.startswith("res/"):
+                  return "res"
+              return "other"
+
+          out = sys.argv[1]
+          apks = sorted(f for f in os.listdir(out) if f.endswith(".apk"))
+          print("## APK size\n")
+          print("| APK | Size (MB) |")
+          print("|---|---:|")
+          for apk in apks:
+              print(f"| {apk} | {mb(os.path.getsize(os.path.join(out, apk)))} |")
+          for apk in apks:
+              sizes = {}
+              with zipfile.ZipFile(os.path.join(out, apk)) as z:
+                  for info in z.infolist():
+                      key = bucket(info.filename)
+                      sizes[key] = sizes.get(key, 0) + info.compress_size
+              print(f"\n<details><summary>{apk}</summary>\n")
+              print("| Part | Compressed (MB) |")
+              print("|---|---:|")
+              for key, size in sorted(sizes.items(), key=lambda kv: -kv[1]):
+                  print(f"| {key} | {mb(size)} |")
+              print("\n</details>")
+          PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -143,12 +251,34 @@ jobs:
       # trigger above for pre-merge CI validation) must still build and
       # upload the artifact above, but must never overwrite the release
       # real users auto-update from with unreviewed/unmerged code.
+      #
+      # xstreaming-latest.apk stays the universal APK, which is what the
+      # current in-app updater downloads. The per-ABI APKs are published next
+      # to it as xstreaming-latest-<abi>.apk (about a third of the size for an
+      # arm64 phone) for the updater to switch to (S10).
       - name: Stage APK for release
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p dist
-          apk="$(ls android/app/build/outputs/apk/prod/release/*.apk | head -n1)"
-          cp "$apk" "dist/xstreaming-latest.apk"
+          out=android/app/build/outputs/apk/prod/release
+          if [ -f "$out/app-prod-universal-release.apk" ]; then
+            cp "$out/app-prod-universal-release.apk" dist/xstreaming-latest.apk
+            for apk in "$out"/app-prod-*-release.apk; do
+              abi="$(basename "$apk")"
+              abi="${abi#app-prod-}"
+              abi="${abi%-release.apk}"
+              [ "$abi" = "universal" ] && continue
+              cp "$apk" "dist/xstreaming-latest-${abi}.apk"
+            done
+          elif [ -f "$out/app-prod-release.apk" ]; then
+            # ABI splitting turned off (-Pxstreaming.splitAbi=false): single APK.
+            cp "$out/app-prod-release.apk" dist/xstreaming-latest.apk
+          else
+            # Never publish a per-ABI APK as xstreaming-latest.apk: devices of
+            # other ABIs would download an APK they can't install.
+            echo "::error::no universal APK in $out"; ls -l "$out"; exit 1
+          fi
+          ls -l dist
 
       - name: Publish APK to GitHub Release
         if: github.ref == 'refs/heads/main'
@@ -163,7 +293,9 @@ jobs:
             - Built from: ${{ github.ref_name }}
 
             Download **xstreaming-latest.apk** below and install it directly on
-            your device (no unzip needed).
+            your device (no unzip needed). It runs on every supported device.
+            The smaller **xstreaming-latest-<abi>.apk** files each run only on
+            that CPU type (arm64-v8a covers almost all current phones).
           prerelease: true
           make_latest: false
-          files: dist/xstreaming-latest.apk
+          files: dist/*.apk

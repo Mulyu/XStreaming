@@ -1,0 +1,109 @@
+// APK size settings (Kotlin migration stream S11, docs/kotlin-migration-plan.md §4).
+//
+// Applied at the very end of app/build.gradle so it can adjust what that file
+// set up. Everything here works while React Native is still in the app; the
+// bigger cuts (RN/Hermes .so, vector-icons fonts, Guava/Gson) come at cutover.
+//
+// Switches (all default to on; pass -P<name>=false to turn one off):
+//   xstreaming.minify    R8 code shrinking for release builds
+//   xstreaming.splitAbi  one APK per ABI plus the universal APK
+//   xstreaming.locales   keep only the locales the app itself ships
+
+def xsFlag = { String name ->
+    def value = project.findProperty(name)
+    return value == null ? true : value.toString().toBoolean()
+}
+
+def xsAllAbis = ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"]
+def xsTargetAbis = (project.findProperty("reactNativeArchitectures") ?: "armeabi-v7a,arm64-v8a")
+        .toString()
+        .split(",")
+        .collect { it.trim() }
+        .findAll { it }
+
+// ---------------------------------------------------------------------------
+// 1. R8 (release only)
+//
+// Shrinking only: -dontobfuscate is set in proguard-rules.pro, and all of
+// com.xstreaming is kept there, so Gson field names, JNI entry points and RN
+// bridge classes keep working exactly as before. What R8 removes is unused
+// library code (Guava, Compose, androidx, Kotlin stdlib, ...).
+//
+// Resource shrinking stays off until cutover: RN loads images bundled from JS
+// by name through Resources.getIdentifier, which the resource shrinker cannot
+// see, so it would delete them.
+// ---------------------------------------------------------------------------
+if (xsFlag("xstreaming.minify")) {
+    android.buildTypes.release.minifyEnabled true
+    android.buildTypes.release.shrinkResources false
+}
+
+// ---------------------------------------------------------------------------
+// 2. One APK per ABI
+//
+// Produces app-<flavor>-<abi>-release.apk for each ABI in
+// reactNativeArchitectures. When that list is all four ABIs (the main-branch
+// CI build that real users download), it also produces
+// app-<flavor>-universal-release.apk with every ABI, exactly like the single
+// APK before, so the in-app updater, which downloads the universal
+// xstreaming-latest.apk, sees no change. Moving the updater to the per-ABI
+// APKs is S10's job.
+//
+// No universal APK for a partial ABI list: AGP packs every ABI that any AAR
+// ships into it (react-android ships all four), and packaging excludes can't
+// remove them because RN's Gradle plugin marks libhermes/libfbjni/libc++ as
+// pickFirst, which wins over excludes. A universal APK with x86 Hermes but no
+// x86 MMKV would install on an x86 TV box and crash on launch.
+//
+// AGP refuses ndk.abiFilters together with splits.abi; the split list takes
+// over its job of choosing ABIs. CI checks every APK's ABIs
+// (build-android.yml, "Check APK ABIs").
+// ---------------------------------------------------------------------------
+if (xsFlag("xstreaming.splitAbi")) {
+    android.defaultConfig.ndk.abiFilters.clear()
+    android.splits.abi {
+        enable true
+        reset()
+        include(*xsTargetAbis)
+    }
+    android.splits.abi.setUniversalApk(xsTargetAbis.containsAll(xsAllAbis))
+}
+
+// ---------------------------------------------------------------------------
+// 3. Locales
+//
+// Libraries (androidx, material, ...) carry strings for ~80 locales. Keep
+// only the locales the app ships itself: English plus every locale qualifier
+// found under src/*/res/values-*. The list is read from disk at configuration
+// time, so a stream that adds values-ko/strings_<feature>.xml gets "ko" kept
+// automatically, and nothing the app ships can be dropped by this filter.
+// ---------------------------------------------------------------------------
+def xsAppLocales = { ->
+    def locales = new TreeSet<String>()
+    locales.add("en")
+    file("src").eachDir { sourceSet ->
+        def res = new File(sourceSet, "res")
+        if (!res.isDirectory()) return
+        res.eachDir { dir ->
+            if (!dir.name.startsWith("values-")) return
+            def parts = dir.name.substring("values-".length()).split("-")
+            def first = parts[0]
+            if (first.startsWith("b+")) {
+                locales.add(first)
+            } else if (first ==~ /[a-z]{2,3}/) {
+                if (parts.length > 1 && parts[1] ==~ /r[A-Z]{2}/) {
+                    locales.add("${first}-${parts[1]}".toString())
+                } else {
+                    locales.add(first)
+                }
+            }
+        }
+    }
+    return locales
+}
+
+if (xsFlag("xstreaming.locales")) {
+    def locales = xsAppLocales()
+    android.defaultConfig.resourceConfigurations.addAll(locales)
+    logger.info("size.gradle: keeping locales ${locales}")
+}
