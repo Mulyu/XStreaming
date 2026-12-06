@@ -354,6 +354,7 @@ internal class XcloudStreamSession(
                         "Could not connect to the stream (NAT or network)" + (detail?.let { ": $it" } ?: ""),
                     )
                     connected.complete(Unit)
+                    releaseLocal()
                     releaseRemote()
                 }
             }
@@ -506,18 +507,23 @@ internal class XcloudStreamSession(
         if (!stopped.compareAndSet(false, true)) return
         stateFlow.value = StreamState.Ended()
         promptChannel.close()
-        post {
-            message?.destroy()
-            control?.destroy()
-            client?.dispose()
-            client = null
-            rumbleReset?.cancel(false)
-            mapper?.releaseAll()
-        }
+        post { releaseLocal() }
         api?.markStopped()
         releaseRemote()
         scope.cancel()
         worker.schedule({ worker.shutdown() }, 100, TimeUnit.MILLISECONDS)
+    }
+
+    /** Worker thread: tear down the channels and the peer connection (idempotent). */
+    private fun releaseLocal() {
+        message?.destroy()
+        message = null
+        control?.destroy()
+        control = null
+        client?.dispose()
+        client = null
+        rumbleReset?.cancel(false)
+        mapper?.releaseAll()
     }
 
     /** Session ended from the service side: report it and clean up like [stop]. */

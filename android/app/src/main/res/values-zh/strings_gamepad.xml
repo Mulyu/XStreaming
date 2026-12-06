@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by S9 (gamepad-editor). See values/strings_gamepad.xml. -->
+<resources>
+    <string name="gamepad_title_game_map">手柄映射</string>
+    <string name="gamepad_title_virtual_gamepad">虚拟手柄</string>
+    <string name="gamepad_action_type">动作类型</string>
+    <string name="gamepad_add_action">添加动作</string>
+    <string name="gamepad_back">返回</string>
+    <string name="gamepad_button_macro">按键宏</string>
+    <string name="gamepad_buttons">按键组</string>
+    <string name="gamepad_cancel">取消</string>
+    <string name="gamepad_close">关闭</string>
+    <string name="gamepad_confirm">确定</string>
+    <string name="gamepad_default_profile">默认</string>
+    <string name="gamepad_delete">删除</string>
+    <string name="gamepad_disable">关</string>
+    <string name="gamepad_enable">开</string>
+    <string name="gamepad_edit_action">编辑动作</string>
+    <string name="gamepad_fixed">固定</string>
+    <string name="gamepad_free">自由</string>
+    <string name="gamepad_hide">隐藏</string>
+    <string name="gamepad_hold_duration">按住时长</string>
+    <string name="gamepad_hold">按下</string>
+    <string name="gamepad_left_stick">左摇杆</string>
+    <string name="gamepad_right_stick">右摇杆</string>
+    <string name="gamepad_loop_interval">循环间隔</string>
+    <string name="gamepad_loop_macro">循环执行宏</string>
+    <string name="gamepad_macro_sequence">宏动作序列</string>
+    <string name="gamepad_move_duration">移动时长</string>
+    <string name="gamepad_move">移动</string>
+    <string name="gamepad_no_action_steps">暂无动作步骤，点击 + 添加</string>
+    <string name="gamepad_off">关</string>
+    <string name="gamepad_reset">恢复默认值</string>
+    <string name="gamepad_save_mapping">保存</string>
+    <string name="gamepad_save">保存</string>
+    <string name="gamepad_show">显示</string>
+    <string name="gamepad_show_title">展示</string>
+    <string name="gamepad_size">大小</string>
+    <string name="gamepad_stick_macro">摇杆宏</string>
+    <string name="gamepad_stick">摇杆</string>
+    <string name="gamepad_wait_after">动作后等待</string>
+    <string name="gamepad_wait">等待</string>
+    <string name="gamepad_warning">提示</string>
+    <string name="gamepad_joystick_title">虚拟按键摇杆布局</string>
+    <string name="gamepad_grid">网格</string>
+    <string name="gamepad_gyro_aim">陀螺仪瞄准</string>
+    <string name="gamepad_cover">封面屏幕</string>
+</resources>

@@ -215,3 +215,6 @@ dependencies {
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
 apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
+
+// APK size settings (S11). Keep this last: it adjusts the android block above.
+apply from: file("size.gradle")

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gfn_queue_notify_position">順番待ち: %1$d 番目 · 想定待機 約%2$d分</string>
+    <string name="gfn_queue_keepalive">順番待ち中…</string>
+    <string name="gfn_ready_notify_body">順番が来ました。タップして開始します。</string>
+    <string name="gfn_disconnect">切断</string>
+    <string name="gfn_sign_in_required">このゲームを遊ぶには GeForce NOW にサインインしてください。</string>
+</resources>
