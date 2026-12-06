@@ -25,6 +25,7 @@ import com.xstreaming.gamepad.ui.InputMappingScreen
 import com.xstreaming.gamepad.ui.MappingTab
 import com.xstreaming.gamepad.ui.VirtualGamepadEditor
 import com.xstreaming.gamepad.ui.saveEditorResult
+import com.xstreaming.input.MouseLookStore
 
 /**
  * Owned by S9 (gamepad-editor). Ports of src/pages/custom-gamepad,
@@ -57,6 +58,8 @@ fun InputMappingEntry(container: AppContainer, onBack: () -> Unit) {
     // this route needs no extra navigation callbacks from XsApp.
     var sub by remember { mutableStateOf<SubScreen?>(null) }
     var gameMapButton by remember { mutableStateOf<String?>(null) }
+    val mouseLook = remember(container) { MouseLookStore(container.keyValueStore) }
+    var mouseLookReverseY by remember(mouseLook) { mutableStateOf(mouseLook.reverseYXbox()) }
     when (sub) {
         SubScreen.VIRTUAL -> CustomGamepadEntry(container, onBack = { sub = null })
         SubScreen.GAME_MAP -> {
@@ -81,7 +84,15 @@ fun InputMappingEntry(container: AppContainer, onBack: () -> Unit) {
         }
         null -> InputMappingScreen(
             keyMouse = container.inputBindings.keyMouse,
-            onResetMouseLook = { resetMouseLook(container) },
+            mouseLookUp = mouseLookReverseY,
+            onToggleMouseLook = {
+                mouseLookReverseY = !mouseLookReverseY
+                mouseLook.setReverseYXbox(mouseLookReverseY)
+            },
+            onResetMouseLook = {
+                mouseLook.reset()
+                mouseLookReverseY = mouseLook.reverseYXbox()
+            },
             onOpenGamepadMap = {
                 GameMapDraft.clear()
                 sub = SubScreen.GAME_MAP
@@ -94,17 +105,6 @@ fun InputMappingEntry(container: AppContainer, onBack: () -> Unit) {
 }
 
 private enum class SubScreen { GAME_MAP, VIRTUAL }
-
-/** RN mouseLook.ts resetMouseLook: drops the stored choice so the default applies again. */
-private fun resetMouseLook(container: AppContainer) {
-    try {
-        container.keyValueStore.remove(MOUSE_LOOK_XBOX_KEY)
-    } catch (_: Throwable) {
-        // The store is unavailable (no MMKV): nothing to reset.
-    }
-}
-
-private const val MOUSE_LOOK_XBOX_KEY = "user.mouseLookReverseY.xbox"
 
 /** RN NativeGameMap. [button]/[keyCode] are set when returning from the detail screen. */
 @Composable

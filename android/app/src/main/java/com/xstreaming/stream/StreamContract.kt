@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import org.webrtc.VideoSink
 
 /**
@@ -107,6 +108,14 @@ data class TouchPointerEvent(
     val y: Float,
 )
 
+/** One pad's rumble, each motor 0..1: the two body motors and the impulse triggers. */
+data class RumbleMotors(
+    val strong: Float = 0f,
+    val weak: Float = 0f,
+    val leftTrigger: Float = 0f,
+    val rightTrigger: Float = 0f,
+)
+
 private val NO_MIC: StateFlow<Boolean> = MutableStateFlow(false)
 
 interface StreamSession {
@@ -138,6 +147,10 @@ interface StreamSession {
 
     /** Rumble from the service, as (strongMotor, weakMotor) 0..1 per pad index. */
     val rumble: StateFlow<Map<Int, Pair<Float, Float>>>
+
+    /** [rumble] with the impulse-trigger motors too; sessions without trigger rumble leave this as is. */
+    val rumbleMotors: Flow<Map<Int, RumbleMotors>>
+        get() = rumble.map { pads -> pads.mapValues { (_, v) -> RumbleMotors(v.first, v.second) } }
 
     /** Prompts the service asks the stream screen to show (xCloud system UI). */
     val prompts: Flow<StreamPrompt> get() = emptyFlow()

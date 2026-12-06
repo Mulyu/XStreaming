@@ -14,6 +14,10 @@ interface KeyValueStore {
     fun getString(key: String): String?
     fun putString(key: String, value: String)
     fun remove(key: String)
+
+    /** A boolean the RN app stored with storage.set(key, bool); null when absent. */
+    fun getBoolean(key: String): Boolean? = null
+    fun putBoolean(key: String, value: Boolean) = Unit
 }
 
 class MmkvKeyValueStore(context: Context) : KeyValueStore {
@@ -26,6 +30,10 @@ class MmkvKeyValueStore(context: Context) : KeyValueStore {
     override fun putString(key: String, value: String) = MmkvDefault.putString(key, value)
 
     override fun remove(key: String) = MmkvDefault.remove(key)
+
+    override fun getBoolean(key: String): Boolean? = MmkvDefault.getBoolean(key)
+
+    override fun putBoolean(key: String, value: Boolean) = MmkvDefault.putBoolean(key, value)
 
     companion object {
         /** Opens the store; cheap after the first call in the process. */
@@ -73,14 +81,30 @@ object MmkvDefault {
     fun remove(key: String) {
         mmkv().removeValueForKey(key)
     }
+
+    /** react-native-mmkv's getBoolean(): MMKV's own bool encoding. */
+    fun getBoolean(key: String): Boolean? {
+        val m = mmkv()
+        return if (m.containsKey(key)) m.decodeBool(key, false) else null
+    }
+
+    fun putBoolean(key: String, value: Boolean) {
+        mmkv().encode(key, value)
+    }
 }
 
 /** In-memory store for JVM unit tests and previews. */
 class InMemoryKeyValueStore : KeyValueStore {
     private val map = HashMap<String, String>()
+    private val bools = HashMap<String, Boolean>()
+    override fun getBoolean(key: String): Boolean? = synchronized(map) { bools[key] }
+    override fun putBoolean(key: String, value: Boolean) = synchronized(map) { bools[key] = value }
     override fun getString(key: String): String? = synchronized(map) { map[key] }
     override fun putString(key: String, value: String) = synchronized(map) { map[key] = value }
     override fun remove(key: String) {
-        synchronized(map) { map.remove(key) }
+        synchronized(map) {
+            map.remove(key)
+            bools.remove(key)
+        }
     }
 }

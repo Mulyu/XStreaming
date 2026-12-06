@@ -127,7 +127,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
 
     val state = controller.state
     val streaming = state == StreamState.Streaming
-    val touchMode = controller.isGfn && controller.inputMode == StreamInputMode.TOUCH
+    val touchMode = controller.inputMode == StreamInputMode.TOUCH
     // Native touch maps fingers onto the 16:9 picture, so the picture keeps its own shape.
     val videoFormat = if (touchMode) VideoFormat.AUTO else settings.videoFormat
     val position = ScreenPosition.of(settings.screenPosition)
@@ -161,14 +161,14 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             },
         )
 
-        if (streaming && controller.isGfn && !controller.railOpen) {
+        if (streaming && !controller.railOpen) {
             when (controller.inputMode) {
                 StreamInputMode.TOUCH -> NativeTouchLayer(
                     rect = resolveVideoRect(boxWidth.toFloat(), boxHeight.toFloat(), videoFormat, position, frameAspect),
                     onEvents = controller::onTouch,
                     onCleanup = controller::onTouchCleanup,
                 )
-                StreamInputMode.MOUSE -> MouseTrackpadLayer(
+                StreamInputMode.MOUSE -> if (controller.isGfn) MouseTrackpadLayer(
                     sensitivity = settings.gfnMouseTrackpadSensitivity.toFloat(),
                     onPointer = controller::onPointer,
                     onCleanup = controller::onPointerCleanup,

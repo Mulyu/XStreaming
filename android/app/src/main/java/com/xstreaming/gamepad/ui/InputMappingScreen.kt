@@ -83,6 +83,9 @@ internal fun GamepadHeader(title: String, onBack: () -> Unit) {
 @Composable
 fun InputMappingScreen(
     keyMouse: KeyMouseBindingsRepository,
+    /** Pushing the mouse up looks up on Xbox ("user.mouseLookReverseY.xbox"). */
+    mouseLookUp: Boolean,
+    onToggleMouseLook: () -> Unit,
     onResetMouseLook: () -> Unit,
     onOpenGamepadMap: () -> Unit,
     onOpenVirtualGamepad: () -> Unit,
@@ -134,10 +137,25 @@ fun InputMappingScreen(
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
                 ) {
+                    // RN InputMappingView footer: the mouse-look switch, then reset.
+                    Text(
+                        stringResource(R.string.gamepad_im_mouse_look),
+                        color = Palette.textSoft,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    OutlinedButton(onClick = onToggleMouseLook, modifier = Modifier.tvFocusBold()) {
+                        Text(
+                            stringResource(
+                                if (mouseLookUp) R.string.gamepad_im_mouse_look_up else R.string.gamepad_im_mouse_look_down,
+                            ),
+                        )
+                    }
                     OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.tvFocusBold()) {
                         Text(stringResource(R.string.gamepad_im_reset))
                     }
