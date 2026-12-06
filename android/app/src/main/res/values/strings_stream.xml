@@ -21,6 +21,7 @@
     <string name="stream_input_touch">Native touch (experimental)</string>
     <string name="stream_mouse_sensitivity">Mouse sensitivity</string>
     <string name="stream_vibration">Vibration</string>
+    <string name="stream_keyboard">Keyboard</string>
     <string name="stream_group_audio">Audio</string>
     <string name="stream_microphone">Microphone</string>
     <string name="stream_volume">Volume</string>

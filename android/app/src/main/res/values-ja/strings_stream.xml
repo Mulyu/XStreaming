@@ -20,6 +20,7 @@
     <string name="stream_input_touch">ネイティブタッチ</string>
     <string name="stream_mouse_sensitivity">マウス感度</string>
     <string name="stream_vibration">振動</string>
+    <string name="stream_keyboard">キーボード</string>
     <string name="stream_group_audio">オーディオ</string>
     <string name="stream_microphone">マイク</string>
     <string name="stream_volume">音量</string>

@@ -50,6 +50,8 @@ data class PointerInput(
     val dy: Float = 0f,
     val buttons: Int = 0,
     val wheel: Float = 0f,
+    /** Horizontal wheel, positive to the right (Windows units, 120 per notch). */
+    val wheelX: Float = 0f,
 )
 
 /** Which pad control a physical key or button is mapped to. */

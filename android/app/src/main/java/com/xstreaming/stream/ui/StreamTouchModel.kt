@@ -15,7 +15,7 @@ object MouseButtonBits {
     const val FORWARD = 16
 }
 
-/** One finger on screen: Android pointer id and position in px. */
+/** One finger on screen: Android pointer id and position (px, or dp for [MouseTrackpad]). */
 data class TouchPoint(val id: Int, val x: Float, val y: Float)
 
 /**
@@ -25,7 +25,9 @@ data class TouchPoint(val id: Int, val x: Float, val y: Float)
  * held still for [HOLD_TO_DRAG_MS] presses the left button until it lifts,
  * a two-finger tap right-clicks and a two-finger vertical drag scrolls.
  *
- * Feed it the fingers on every touch event; it returns what to send. Call
+ * Feed it the fingers on every touch event, positions in dp as RN's
+ * pageX/pageY were (so the speed and the tap slop don't scale with screen
+ * density); it returns what to send. Call
  * [onHoldTimeout] [HOLD_TO_DRAG_MS] after [onDown] (it checks the time itself).
  */
 class MouseTrackpad(var sensitivity: Float = 1.4f) {
@@ -83,7 +85,7 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
         if (!moved) {
             val tx = primary.x - startX
             val ty = primary.y - startY
-            if (sqrt(tx * tx + ty * ty) > MOVE_CANCEL_DISTANCE_PX) moved = true
+            if (sqrt(tx * tx + ty * ty) > MOVE_CANCEL_DISTANCE_DP) moved = true
         }
         return if (dx != 0f || dy != 0f) {
             listOf(PointerInput(dx = dx * sensitivity, dy = dy * sensitivity, buttons = buttons))
@@ -136,7 +138,7 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
     }
 
     companion object {
-        const val MOVE_CANCEL_DISTANCE_PX = 10f
+        const val MOVE_CANCEL_DISTANCE_DP = 10f
         const val TAP_MAX_DURATION_MS = 250L
         const val HOLD_TO_DRAG_MS = 350L
     }

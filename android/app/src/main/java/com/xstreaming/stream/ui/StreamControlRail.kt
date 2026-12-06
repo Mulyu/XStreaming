@@ -47,6 +47,7 @@ internal data class RailState(
     val connected: Boolean,
     val isGfn: Boolean,
     val inputMode: StreamInputMode,
+    val keyboardOpen: Boolean = false,
     val mouseSensitivity: Float,
     val vibration: Boolean,
     val showMic: Boolean,
@@ -63,6 +64,7 @@ internal interface RailActions {
     fun setInputMode(mode: StreamInputMode)
     fun editVirtualGamepad()
     fun setMouseSensitivity(value: Float)
+    fun setKeyboard(open: Boolean) = Unit
     fun setVibration(enabled: Boolean)
     fun setMic(enabled: Boolean)
     fun setVolume(value: Float)
@@ -130,6 +132,9 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
                     RailRow(stringResource(R.string.stream_edit_gamepad), selected = false) { actions.editVirtualGamepad() }
                 }
                 RailToggle(stringResource(R.string.stream_vibration), state.vibration, actions::setVibration)
+                if (state.isGfn && state.inputMode == StreamInputMode.TOUCH) {
+                    RailToggle(stringResource(R.string.stream_keyboard), state.keyboardOpen, actions::setKeyboard)
+                }
 
                 Group(stringResource(R.string.stream_group_audio))
                 if (state.showMic) {
