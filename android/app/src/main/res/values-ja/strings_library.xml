@@ -43,4 +43,8 @@
     <string name="library_shortcut_unavailable">この端末またはランチャーはショートカットの追加に対応していません。</string>
     <string name="library_shortcut_failed">ショートカットの追加に失敗しました</string>
     <string name="library_store_link_failed">ストアページを開けませんでした。</string>
+    <string name="library_filter_catalog">カタログ</string>
+    <string name="library_sort_discount">割引率順</string>
+    <string name="library_sort_popular">人気順</string>
+    <string name="library_sort_newest">新着順</string>
 </resources>

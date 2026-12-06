@@ -43,4 +43,8 @@
     <string name="library_shortcut_unavailable">The current device or launcher does not support adding this shortcut.</string>
     <string name="library_shortcut_failed">Failed to add shortcut</string>
     <string name="library_store_link_failed">Could not open the store page.</string>
+    <string name="library_sort_popular">熱門</string>
+    <string name="library_filter_catalog">Catalog</string>
+    <string name="library_sort_discount">Biggest discount</string>
+    <string name="library_sort_newest">Newest</string>
 </resources>

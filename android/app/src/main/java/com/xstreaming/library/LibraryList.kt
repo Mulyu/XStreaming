@@ -12,15 +12,15 @@ import java.text.Collator
 enum class LibraryMode { OWNED, STORE }
 
 /**
- * Orders offered per mode. The RN app also has Popular, Newest and Biggest
- * discount; those need ranking and price data the Kotlin catalog doesn't
- * provide yet, so they are left out rather than shown doing nothing.
+ * Orders offered per mode (useLibraryScreen.ts's sortOptions). [NAME] is the
+ * RN app's 'reco': the catalog's own (name) order. The first one is the
+ * mode's default: Recently played in the Library, Biggest discount in the Store.
  */
-enum class SortMode { RECENT, NAME }
+enum class SortMode { RECENT, DISCOUNT, POPULAR, NEWEST, NAME }
 
 fun sortOptions(mode: LibraryMode): List<SortMode> = when (mode) {
-    LibraryMode.OWNED -> listOf(SortMode.RECENT, SortMode.NAME)
-    LibraryMode.STORE -> listOf(SortMode.NAME)
+    LibraryMode.OWNED -> listOf(SortMode.RECENT, SortMode.POPULAR, SortMode.NEWEST, SortMode.NAME)
+    LibraryMode.STORE -> listOf(SortMode.DISCOUNT, SortMode.POPULAR, SortMode.NEWEST, SortMode.NAME)
 }
 
 fun defaultSort(mode: LibraryMode): SortMode = sortOptions(mode).first()
@@ -43,14 +43,15 @@ data class LibraryFilters(
     val favorite: Boolean = false,
     /** On by default: the Store side opens on the user's own wishlist. */
     val wishlist: Boolean = true,
+    /** Store side: only titles included with Game Pass (the Catalog chip). */
+    val catalog: Boolean = false,
     val sort: SortMode = defaultSort(mode),
 )
 
 object LibraryList {
 
     /**
-     * Port of useLibraryScreen.ts's providerOwnedFiltered + filtered + sorted
-     * (without the price/rank sorts and the Game Pass catalog chip).
+     * Port of useLibraryScreen.ts's providerOwnedFiltered + filtered + sorted.
      *
      * [catalog] is expected in the catalog's own (name) order; ties keep it.
      */
@@ -60,7 +61,9 @@ object LibraryList {
         favoriteKeys: Set<String>,
         wishlist: List<WishlistEntry>,
         playHistory: Map<String, Long>,
+        extras: LibraryExtras = LibraryExtras(),
     ): List<LibraryItem> {
+        val scope = ProviderScope.of(filters.xcloud, filters.gfn)
         val ownedMode = filters.mode == LibraryMode.OWNED
         val wishlistOn = !ownedMode && filters.wishlist
         val wishlistKeys = wishlist.mapTo(HashSet()) { it.key }
@@ -90,21 +93,58 @@ object LibraryList {
                 title.isOwned
             }
         list = list.filter { owned(it.title) == ownedMode }
+        if (!ownedMode && filters.catalog && scope.catalogAvailable) {
+            list = list.filter { LibraryRanking.inGamePass(it.title, extras, scope) }
+        }
 
         val query = filters.keyword.trim().lowercase()
         if (query.isNotEmpty()) {
             list = list.filter { it.title.title.lowercase().contains(query) }
         }
 
+        // Scores are computed once per title; sortedBy is stable, so ties keep the name order.
+        fun <T : Comparable<T>> byScore(descending: Boolean = false, score: (LibraryItem) -> T): List<LibraryItem> {
+            val scored = list.map { it to score(it) }
+            val sorted = if (descending) scored.sortedByDescending { it.second } else scored.sortedBy { it.second }
+            return sorted.map { it.first }
+        }
         return when (filters.sort) {
             // The catalog comes name-sorted already; wishlist stubs are appended, so sort again.
             SortMode.NAME -> {
                 val collator = Collator.getInstance()
                 list.sortedWith { a, b -> collator.compare(a.title.title, b.title.title) }
             }
-            // A title never launched from this device sorts last; sortedBy is stable.
-            SortMode.RECENT -> list.sortedByDescending { playHistory[it.key] ?: 0L }
+            // A title never launched from this device sorts last.
+            SortMode.RECENT -> byScore(descending = true) { playHistory[it.key] ?: 0L }
+            // Biggest cut first; an undiscounted title (0) sorts after every sale.
+            SortMode.DISCOUNT -> byScore(descending = true) {
+                LibraryRanking.sale(it.title, extras, scope, it.wishlistOnly).percent
+            }
+            SortMode.POPULAR -> {
+                val tables = LibraryRanking.tables(extras, scope)
+                byScore { LibraryRanking.popularityScore(it.title, tables) }
+            }
+            SortMode.NEWEST -> {
+                val tables = LibraryRanking.tables(extras, scope)
+                byScore { LibraryRanking.newestScore(it.title, tables) }
+            }
         }
+    }
+
+    /** The balloon on the Wishlist chip: how many wishlisted titles are on sale now. */
+    fun wishlistSaleCount(
+        catalog: Map<String, CatalogTitle>,
+        wishlist: List<WishlistEntry>,
+        extras: LibraryExtras,
+        scope: ProviderScope,
+    ): Int = wishlist.count { entry ->
+        val title = catalog[entry.key]
+        val sale = if (title != null) {
+            LibraryRanking.sale(title, extras, scope)
+        } else {
+            LibraryRanking.sale(wishlistStub(entry).title, extras, scope, entry)
+        }
+        sale.percent > 0
     }
 
     /** buildWishlistCatalogTitle: what a wishlisted title outside every catalog shows as. */
