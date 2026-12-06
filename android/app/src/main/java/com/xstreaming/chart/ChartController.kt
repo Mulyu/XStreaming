@@ -200,11 +200,19 @@ class ChartController internal constructor(
         }
     }
 
+    /**
+     * The catalog title a row stands for: its own match, else the catalog
+     * title of the same name (another service or edition), as the RN chart's
+     * resolveRowTitle did.
+     */
+    fun resolve(row: StoreRow): CatalogTitle? =
+        row.catalogTitle ?: container.catalog.find(StoreLogic.rowKey(row))
+
     /** Heart (owned: favorite) or bookmark (not owned: wishlist) on a row. */
     fun toggleSaved(row: StoreRow) {
         val store = library.store
         val key = StoreLogic.rowKey(row)
-        if (row.catalogTitle?.isOwned == true) {
+        if (resolve(row)?.isOwned == true) {
             store.setFavorite(key, !store.isFavorite(key))
         } else if (store.isWishlisted(key)) {
             store.removeFromWishlist(key)
@@ -221,7 +229,7 @@ class ChartController internal constructor(
      */
     fun openKey(row: StoreRow): String? {
         val key = StoreLogic.rowKey(row)
-        return key.takeIf { row.catalogTitle != null || it in wishlistKeys }
+        return key.takeIf { resolve(row) != null || it in wishlistKeys }
     }
 
     // ---- loading ----
@@ -233,6 +241,9 @@ class ChartController internal constructor(
         val feed = feed(provider)
         if (feed.loadedKind == kind) {
             publish()
+            // The extras of a page that finished loading while another tab
+            // was on show were skipped (requestXboxExtras checks the tab).
+            requestXboxExtras()
             maybeContinue()
             return
         }
