@@ -98,6 +98,53 @@ jobs:
           grep -q "<integer name=\"platform_build_number\">${BUILD_NUMBER}</integer>" "$res" || {
             echo "::error::platform_build_number not found in $res"; exit 1; }
 
+      # Robolectric downloads its android-all jar from Maven Central on first
+      # use. Cached separately from the Gradle dependencies, keyed on the
+      # build file that names the Robolectric version.
+      - name: Cache Robolectric android-all
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/app/build.gradle') }}
+          restore-keys: |
+            robolectric-
+
+      # JVM tests: the unit tests and the Robolectric e2e tier (docs/e2e-testing.md).
+      # Every external service is stubbed, so this needs no emulator. A failed
+      # test fails the step at once (no flake-hiding retry); only a failure to
+      # download dependencies (Maven's transient 429/502, as for the release
+      # build below) is retried.
+      - name: Run JVM tests (unit + e2e)
+        timeout-minutes: 25
+        working-directory: android
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew testDevDebugUnitTest --no-daemon -Pxstreaming.abis=arm64-v8a 2>&1 | tee test.log; then
+              exit 0
+            fi
+            # Robolectric's jar download fails inside a test, so match its own
+            # message; Gradle's dependency errors only count when no test ran
+            # and failed (a test whose output merely mentions "Could not GET"
+            # is a real failure).
+            if ! { grep -q "Failed to fetch maven artifact" test.log ||
+              { ! grep -q "tests completed" test.log &&
+                grep -qE "Could not (resolve|GET|download)|Received status code (429|5[0-9][0-9])" test.log; }; }; then
+              exit 1
+            fi
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "Dependency download failed (attempt ${attempt}); retrying in $((attempt * 60))s..."
+            sleep $((attempt * 60))
+          done
+          exit 1
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: android/app/build/reports/tests/testDevDebugUnitTest
+
       - name: Build release APK (debug-signed)
         working-directory: android
         env:

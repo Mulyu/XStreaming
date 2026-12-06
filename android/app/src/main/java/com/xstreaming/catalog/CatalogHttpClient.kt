@@ -1,5 +1,6 @@
 package com.xstreaming.catalog
 
+import com.xstreaming.core.data.HttpStubHook
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -12,6 +13,7 @@ import java.util.concurrent.TimeUnit
 object CatalogHttpClient {
     val instance: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(HttpStubHook.interceptor)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             // connectTimeout/readTimeout alone don't bound the call's total
