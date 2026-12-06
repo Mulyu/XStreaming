@@ -1,0 +1,701 @@
+package com.xstreaming.library
+
+import android.view.KeyEvent as NativeKeyEvent
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xstreaming.R
+import com.xstreaming.app.AppContainer
+import com.xstreaming.catalog.CatalogState
+import com.xstreaming.catalog.CatalogTitle
+import com.xstreaming.catalog.isOwned
+import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.rememberIsTelevision
+import com.xstreaming.core.ui.tvFocusBold
+import com.xstreaming.core.ui.tvFocusRing
+import com.xstreaming.stream.StreamRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Port of src/pages/library: xCloud and GeForce NOW titles merged by name
+ * into one grid, in two halves (Library: owned / Store: not owned). A tap
+ * launches on the remembered provider or opens the detail; a long press (or
+ * a held OK on TV) always opens the detail.
+ */
+@Composable
+internal fun LibraryScreen(
+    container: AppContainer,
+    onOpenTitle: (key: String) -> Unit,
+    onPlay: (StreamRequest) -> Unit,
+) {
+    val library = remember(container) { LibraryModule.get(container) }
+    val store = library.store
+    val context = LocalContext.current
+    val isTv = rememberIsTelevision()
+    val scope = rememberCoroutineScope()
+
+    val catalogState by container.catalog.state.collectAsState()
+    val revision by library.revision.collectAsState()
+
+    // The repository paints its caches on its own; fetch what is stale once per process.
+    LaunchedEffect(library) { library.refreshOnce(container) }
+
+    var modeName by rememberSaveable { mutableStateOf(LibraryMode.OWNED.name) }
+    val mode = LibraryMode.valueOf(modeName)
+    var keyword by rememberSaveable { mutableStateOf("") }
+    var filterXcloud by rememberSaveable { mutableStateOf(false) }
+    var filterGfn by rememberSaveable { mutableStateOf(false) }
+    var filterFavorite by rememberSaveable { mutableStateOf(false) }
+    var filterWishlist by rememberSaveable { mutableStateOf(true) }
+    // Each mode keeps the order picked there.
+    var sortOwned by rememberSaveable { mutableStateOf(defaultSort(LibraryMode.OWNED).name) }
+    var sortStore by rememberSaveable { mutableStateOf(defaultSort(LibraryMode.STORE).name) }
+    val sort = SortMode.valueOf(if (mode == LibraryMode.OWNED) sortOwned else sortStore)
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
+
+    val titles: List<CatalogTitle> = when (val s = catalogState) {
+        is CatalogState.Ready -> s.titles
+        is CatalogState.Failed -> s.stale
+        CatalogState.Loading -> emptyList()
+    }
+    val refreshing = (catalogState as? CatalogState.Ready)?.refreshing == true
+
+    val favoriteKeys = remember(revision) { store.favoriteKeys().toSet() }
+    val wishlist = remember(revision) { store.wishlist() }
+    val wishlistKeys = remember(wishlist) { wishlist.mapTo(HashSet()) { it.key } }
+    val playHistory = remember(revision) { store.playHistory() }
+
+    // Ownership is only known once the catalogs load: copy unowned favorites
+    // onto the wishlist once, and drop wishlisted titles that became owned.
+    val acquiredFormat = stringResource(R.string.library_wishlist_acquired)
+    LaunchedEffect(titles) {
+        if (titles.isEmpty()) return@LaunchedEffect
+        val byKey = titles.associateBy { it.key }
+        val (before, acquired, after) = withContext(Dispatchers.IO) {
+            val before = store.wishlist()
+            val acquired = WishlistLogic.reconcile(store, byKey)
+            Triple(before, acquired, store.wishlist())
+        }
+        if (acquired.isNotEmpty()) {
+            Toast.makeText(
+                context,
+                String.format(acquiredFormat, acquired.joinToString(", ") { it.title }),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+        if (before != after) library.changed()
+    }
+
+    val filters = LibraryFilters(
+        mode = mode,
+        keyword = keyword,
+        xcloud = filterXcloud,
+        gfn = filterGfn,
+        favorite = filterFavorite,
+        wishlist = filterWishlist,
+        sort = sort,
+    )
+    val items = remember(titles, filters, favoriteKeys, wishlist, playHistory) {
+        LibraryList.build(titles, filters, favoriteKeys, wishlist, playHistory)
+    }
+
+    fun openDetail(item: LibraryItem) = onOpenTitle(item.key)
+
+    fun open(item: LibraryItem) {
+        if (item.wishlistOnly == null) {
+            val preference = store.preference(item.key)
+            if (preference != null && TitleLauncher.isPreferenceAvailable(item.title, preference)) {
+                library.launch(item.title, preference)?.let(onPlay)?.let { return }
+            }
+        }
+        openDetail(item)
+    }
+
+    fun toggleSave(item: LibraryItem) {
+        if (item.title.isOwned) {
+            store.setFavorite(item.key, item.key !in favoriteKeys)
+        } else if (item.key in wishlistKeys) {
+            store.removeFromWishlist(item.key)
+        } else {
+            store.addToWishlist(
+                item.wishlistOnly ?: WishlistLogic.entryFor(item.title, System.currentTimeMillis()),
+            )
+        }
+        library.changed()
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.bg),
+    ) {
+        Header(
+            mode = mode,
+            onMode = { modeName = it.name; sortMenuOpen = false },
+            count = if (titles.isNotEmpty()) "${items.size}/${titles.size}" else null,
+            refreshing = refreshing,
+            keywordActive = keyword.isNotEmpty(),
+            onSearch = { searchOpen = true },
+            onRefresh = {
+                if (!refreshing) scope.launch { runCatching { container.catalog.refresh(force = true) } }
+            },
+            isTv = isTv,
+        )
+        if (searchOpen) {
+            SearchRow(
+                keyword = keyword,
+                onKeyword = { keyword = it },
+                onCancel = {
+                    keyword = ""
+                    searchOpen = false
+                },
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterPill(stringResource(R.string.library_filter_xcloud), filterXcloud, { filterXcloud = !filterXcloud }, big = isTv)
+            FilterPill(stringResource(R.string.library_filter_gfn), filterGfn, { filterGfn = !filterGfn }, big = isTv)
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(Palette.outline),
+            )
+            if (mode == LibraryMode.OWNED) {
+                FilterPill(
+                    label = stringResource(R.string.library_filter_favorite),
+                    active = filterFavorite,
+                    onClick = { filterFavorite = !filterFavorite },
+                    icon = if (filterFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    big = isTv,
+                )
+            } else {
+                FilterPill(
+                    label = stringResource(R.string.library_filter_wishlist),
+                    active = filterWishlist,
+                    onClick = { filterWishlist = !filterWishlist },
+                    icon = if (filterWishlist) Icons.Filled.Check else Icons.Filled.Add,
+                    big = isTv,
+                )
+            }
+            val options = sortOptions(mode)
+            if (options.size > 1) {
+                val setSort: (SortMode) -> Unit = {
+                    if (mode == LibraryMode.OWNED) sortOwned = it.name else sortStore = it.name
+                }
+                Box {
+                    FilterPill(
+                        label = sortLabel(sort),
+                        active = sort != options.first(),
+                        // TV: each press moves to the next order (no dropdown with a remote).
+                        onClick = {
+                            if (isTv) {
+                                setSort(options[(options.indexOf(sort) + 1) % options.size])
+                            } else {
+                                sortMenuOpen = !sortMenuOpen
+                            }
+                        },
+                        icon = Icons.Filled.List,
+                        trailingIcon = when {
+                            isTv -> null
+                            sortMenuOpen -> Icons.Filled.KeyboardArrowUp
+                            else -> Icons.Filled.KeyboardArrowDown
+                        },
+                        big = isTv,
+                    )
+                    DropdownMenu(
+                        expanded = sortMenuOpen,
+                        onDismissRequest = { sortMenuOpen = false },
+                    ) {
+                        options.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(sortLabel(option)) },
+                                onClick = {
+                                    setSort(option)
+                                    sortMenuOpen = false
+                                },
+                                leadingIcon = {
+                                    if (option == sort) {
+                                        Icon(Icons.Filled.Check, contentDescription = null, tint = Palette.Provider.gfn)
+                                    } else {
+                                        Spacer(Modifier.size(24.dp))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Box(Modifier.weight(1f)) {
+            when {
+                items.isEmpty() && titles.isEmpty() && catalogState is CatalogState.Failed -> CenterMessage(
+                    text = (catalogState as CatalogState.Failed).message,
+                    action = stringResource(R.string.library_refresh),
+                    onAction = { scope.launch { runCatching { container.catalog.refresh(force = true) } } },
+                )
+                // Saved wishlist entries still show while the catalog is empty.
+                items.isEmpty() && (catalogState is CatalogState.Loading || refreshing) && titles.isEmpty() ->
+                    CenterMessage(text = stringResource(R.string.library_loading), loading = true)
+                items.isEmpty() -> CenterMessage(
+                    text = stringResource(
+                        if (mode == LibraryMode.STORE && filterWishlist) {
+                            R.string.library_wishlist_empty
+                        } else {
+                            R.string.library_no_results
+                        },
+                    ),
+                )
+                else -> TitleGrid(
+                    items = items,
+                    isTv = isTv,
+                    favoriteKeys = favoriteKeys,
+                    wishlistKeys = wishlistKeys,
+                    scopeXcloud = !filterGfn || filterXcloud,
+                    scopeGfn = !filterXcloud || filterGfn,
+                    onOpen = ::open,
+                    onOpenDetail = ::openDetail,
+                    onToggleSave = ::toggleSave,
+                )
+            }
+        }
+
+        if (isTv && titles.isNotEmpty()) TvHintBar()
+    }
+}
+
+@Composable
+private fun sortLabel(sort: SortMode): String = stringResource(
+    when (sort) {
+        SortMode.RECENT -> R.string.library_sort_recent
+        SortMode.NAME -> R.string.library_sort_name
+    },
+)
+
+@Composable
+private fun Header(
+    mode: LibraryMode,
+    onMode: (LibraryMode) -> Unit,
+    count: String?,
+    refreshing: Boolean,
+    keywordActive: Boolean,
+    onSearch: () -> Unit,
+    onRefresh: () -> Unit,
+    isTv: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // The RN app has Library and Store as two tabs of one screen; the
+        // Kotlin shell has one Library tab, so the halves switch here.
+        LibraryMode.values().forEach { option ->
+            val selected = option == mode
+            Text(
+                text = stringResource(if (option == LibraryMode.OWNED) R.string.library_title else R.string.library_store),
+                color = if (selected) Palette.text else Palette.textDim,
+                fontSize = if (isTv) 24.sp else 22.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                modifier = Modifier
+                    .tvFocusBold()
+                    .clip(RoundedCornerShape(8.dp))
+                    .combinedClickableCompat(onClick = { onMode(option) })
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        }
+        if (count != null) Text(count, color = Palette.textSoft, fontSize = 13.sp)
+        if (refreshing) CircularProgressIndicator(Modifier.size(12.dp), color = Palette.textSoft, strokeWidth = 2.dp)
+        Spacer(Modifier.weight(1f))
+        RoundIconButton(
+            icon = Icons.Filled.Search,
+            contentDescription = stringResource(R.string.library_search),
+            onClick = onSearch,
+            tint = if (keywordActive) Palette.onAccent else Palette.text,
+            background = if (keywordActive) Palette.accent else Palette.surfaceHigh,
+        )
+        // No pull-to-refresh in material3 1.0: the same refresh as a button.
+        RoundIconButton(
+            icon = Icons.Filled.Refresh,
+            contentDescription = stringResource(R.string.library_refresh),
+            onClick = onRefresh,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.combinedClickableCompat(
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+): Modifier = combinedClickable(onClick = onClick, onLongClick = onLongClick)
+
+@Composable
+private fun SearchRow(keyword: String, onKeyword: (String) -> Unit, onCancel: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .tvFocusRing(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .background(Palette.surfaceHigh)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = Palette.textSoft, modifier = Modifier.size(18.dp))
+            Box(Modifier.weight(1f)) {
+                if (keyword.isEmpty()) {
+                    Text(stringResource(R.string.library_search), color = Palette.textSoft, fontSize = 15.sp)
+                }
+                BasicTextField(
+                    value = keyword,
+                    onValueChange = onKeyword,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Palette.text, fontSize = 15.sp),
+                    cursorBrush = SolidColor(Palette.accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focus),
+                )
+            }
+            if (keyword.isNotEmpty()) {
+                RoundIconButton(
+                    icon = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.library_close),
+                    onClick = { onKeyword("") },
+                    background = Color.Transparent,
+                    size = 24.dp,
+                    tint = Palette.textSoft,
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.library_cancel),
+            color = Palette.accent,
+            fontSize = 15.sp,
+            modifier = Modifier
+                .tvFocusRing()
+                .clip(RoundedCornerShape(8.dp))
+                .combinedClickableCompat(onClick = onCancel)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun CenterMessage(
+    text: String,
+    loading: Boolean = false,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(28.dp), color = Palette.accent, strokeWidth = 3.dp)
+            Spacer(Modifier.height(12.dp))
+        }
+        Text(text, color = Palette.textSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
+        if (action != null) {
+            Spacer(Modifier.height(12.dp))
+            FilterPill(label = action, active = true, onClick = onAction, icon = Icons.Filled.Refresh)
+        }
+    }
+}
+
+@Composable
+private fun TitleGrid(
+    items: List<LibraryItem>,
+    isTv: Boolean,
+    favoriteKeys: Set<String>,
+    wishlistKeys: Set<String>,
+    scopeXcloud: Boolean,
+    scopeGfn: Boolean,
+    onOpen: (LibraryItem) -> Unit,
+    onOpenDetail: (LibraryItem) -> Unit,
+    onToggleSave: (LibraryItem) -> Unit,
+) {
+    val configuration = LocalConfiguration.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = LibraryList.columns(
+            widthDp = maxWidth.value,
+            heightDp = configuration.screenHeightDp.toFloat(),
+            isTv = isTv,
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(items, key = { it.key }) { item ->
+                val owned = item.title.isOwned
+                TitleCard(
+                    item = item,
+                    isTv = isTv,
+                    scopeXcloud = scopeXcloud,
+                    scopeGfn = scopeGfn,
+                    saved = if (owned) item.key in favoriteKeys else item.key in wishlistKeys,
+                    onOpen = { onOpen(item) },
+                    onOpenDetail = { onOpenDetail(item) },
+                    onToggleSave = { onToggleSave(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitleCard(
+    item: LibraryItem,
+    isTv: Boolean,
+    scopeXcloud: Boolean,
+    scopeGfn: Boolean,
+    saved: Boolean,
+    onOpen: () -> Unit,
+    onOpenDetail: () -> Unit,
+    onToggleSave: () -> Unit,
+) {
+    val title = item.title
+    val owned = title.isOwned
+    val shape = RoundedCornerShape(if (isTv) 10.dp else 12.dp)
+    // TV: a short OK press launches, a held OK opens the details.
+    var heldOk by remember { mutableStateOf(false) }
+    Box(Modifier.padding(if (isTv) 8.dp else 4.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .onPreviewKeyEvent { event ->
+                    val code = event.nativeKeyEvent.keyCode
+                    if (code != NativeKeyEvent.KEYCODE_DPAD_CENTER && code != NativeKeyEvent.KEYCODE_ENTER) {
+                        return@onPreviewKeyEvent false
+                    }
+                    when (event.type) {
+                        KeyEventType.KeyDown -> {
+                            if (event.nativeKeyEvent.repeatCount == 1) {
+                                heldOk = true
+                                onOpenDetail()
+                            }
+                            heldOk
+                        }
+                        KeyEventType.KeyUp -> {
+                            val consumed = heldOk
+                            heldOk = false
+                            consumed
+                        }
+                        else -> false
+                    }
+                }
+                .tvFocusBold(shape)
+                .clip(shape)
+                .background(Palette.surfaceHigh)
+                .combinedClickableCompat(onClick = onOpen, onLongClick = onOpenDetail),
+        ) {
+            RemoteImage(
+                url = title.imageUrl,
+                modifier = Modifier.fillMaxSize(),
+                maxPx = if (isTv) 384 else 512,
+                placeholder = {
+                    Text(
+                        text = title.title,
+                        color = Palette.textSoft,
+                        fontSize = 14.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(10.dp),
+                    )
+                },
+            )
+            // Greyed out when not playable on any listed service today.
+            if (!owned) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Palette.scrim.copy(alpha = 0.55f)),
+                )
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.scrim.copy(alpha = 0.85f)))),
+            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val badge = if (isTv) 22.dp else 18.dp
+                if (title.xcloud != null && scopeXcloud) {
+                    ProviderBadge("X", Palette.Provider.xbox, title.xcloud.hasEntitlement, badge)
+                }
+                if (title.gfn != null && scopeGfn) {
+                    ProviderBadge("N", Palette.Provider.gfn, title.gfn.variants.any { it.owned }, badge)
+                }
+            }
+            Text(
+                text = title.title,
+                color = Palette.white,
+                fontSize = if (isTv) 15.sp else 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, bottom = 8.dp, end = if (isTv) 8.dp else 40.dp),
+            )
+        }
+        // Phone only: the heart for an owned title, the wishlist toggle otherwise.
+        // A sibling of the card, so a tap on it never also opens the title.
+        if (!isTv) {
+            val label = stringResource(
+                when {
+                    owned && saved -> R.string.library_favorite_remove
+                    owned -> R.string.library_favorite_add
+                    saved -> R.string.library_wishlist_remove
+                    else -> R.string.library_wishlist_add
+                },
+            )
+            RoundIconButton(
+                icon = when {
+                    owned && saved -> Icons.Filled.Favorite
+                    owned -> Icons.Filled.FavoriteBorder
+                    saved -> Icons.Filled.Check
+                    else -> Icons.Filled.Add
+                },
+                contentDescription = label,
+                onClick = onToggleSave,
+                tint = when {
+                    !saved -> Palette.white
+                    owned -> Palette.sale
+                    else -> Palette.accent
+                },
+                background = Palette.scrim.copy(alpha = 0.5f),
+                size = 30.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvHintBar() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Palette.surface)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        HintText(stringResource(R.string.library_tv_hint_ok), stringResource(R.string.library_tv_hint_launch))
+        HintText(stringResource(R.string.library_tv_hint_ok_hold), stringResource(R.string.library_tv_hint_detail))
+    }
+}
+
+@Composable
+private fun HintText(key: String, action: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(key, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(action, color = Palette.textSoft, fontSize = 13.sp)
+    }
+}
