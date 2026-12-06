@@ -64,8 +64,13 @@ class Library internal constructor(private val container: AppContainer) {
      * widget, and returns the stream to open. Null when that provider can't
      * stream the title.
      */
-    fun launch(title: CatalogTitle, preference: CatalogPreference): StreamRequest? {
-        store.setPreference(title.key, preference)
+    /**
+     * [remember] = false for a pinned shortcut or widget tile: like the RN
+     * App.tsx, it streams without overwriting the provider the user last
+     * picked for the title.
+     */
+    fun launch(title: CatalogTitle, preference: CatalogPreference, remember: Boolean = true): StreamRequest? {
+        if (remember) store.setPreference(title.key, preference)
         val launch = TitleLauncher.plan(title, preference)
         if (launch == null) {
             changed()

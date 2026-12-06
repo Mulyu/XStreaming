@@ -123,6 +123,7 @@ internal fun LibraryScreen(
     val sort = runCatching { SortMode.valueOf(if (mode == LibraryMode.OWNED) sortOwned else sortStore) }
         .getOrDefault(defaultSort(mode))
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { com.xstreaming.app.SearchKeys.events.collect { searchOpen = true } }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
     val titles: List<CatalogTitle> = when (val s = catalogState) {

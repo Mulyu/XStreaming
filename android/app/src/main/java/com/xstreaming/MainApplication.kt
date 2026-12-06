@@ -12,5 +12,6 @@ class MainApplication : Application() {
         super.onCreate()
         // Open the shared MMKV store before any screen, widget or service reads it.
         MmkvKeyValueStore.initialize(this)
+        com.xstreaming.library.RemoteImages.install(cacheDir)
     }
 }
