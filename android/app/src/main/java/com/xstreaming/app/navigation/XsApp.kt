@@ -203,7 +203,6 @@ private fun XsNavHost(container: AppContainer, navController: NavHostController)
         }
         platformGraph(
             container = container,
-            onBack = back,
             onOpenInputMapping = { navController.navigate(Routes.INPUT_MAPPING) },
         )
         composable(Routes.CUSTOM_GAMEPAD) {

@@ -31,7 +31,6 @@ private val accountRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.I
 @Composable
 fun SettingsEntry(
     container: AppContainer,
-    onBack: () -> Unit,
     onOpenInputMapping: () -> Unit,
 ) {
     val baseContext = LocalContext.current
@@ -55,7 +54,6 @@ fun SettingsEntry(
         SettingsTheme {
             SettingsScreen(
                 initialSettings = initial,
-                onBack = onBack,
                 onOpenInputMapping = onOpenInputMapping,
                 // SettingsScreen has already saved it; this only publishes the new value.
                 onSettingsChanged = { container.settings.reload() },

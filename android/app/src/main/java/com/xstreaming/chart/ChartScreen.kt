@@ -60,7 +60,12 @@ import androidx.compose.ui.unit.sp
 import com.xstreaming.R
 import com.xstreaming.app.AppContainer
 import com.xstreaming.catalog.isOwned
+import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.PillGroupDivider
+import com.xstreaming.core.ui.PullRefreshBox
+import com.xstreaming.core.ui.TabHeader
+import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.ui.StreamProvider
 import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.core.ui.tvFocusRow
@@ -83,6 +88,7 @@ fun ChartScreen(container: AppContainer, onOpenTitle: (key: String) -> Unit) {
     val controller = remember(container) { ChartModule.get(container) }
     val state by controller.state.collectAsState()
     val context = LocalContext.current
+    val isTv = rememberIsTelevision()
 
     fun open(row: StoreRow) {
         val key = controller.openKey(row)
@@ -101,60 +107,69 @@ fun ChartScreen(container: AppContainer, onOpenTitle: (key: String) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Palette.bg)) {
-        ChartHeader(state, controller)
+        ChartHeader(state, controller, isTv)
         val rows = state.rows
-        when {
-            rows.isEmpty() && (state.loading || state.loadingMore) -> CentreMessage {
-                CircularProgressIndicator(color = Palette.accent, modifier = Modifier.size(28.dp))
-                Text(stringResource(R.string.chart_loading), color = Palette.textSoft, fontSize = 13.sp)
-            }
-            rows.isEmpty() -> CentreMessage {
-                Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = Palette.textDim, modifier = Modifier.size(34.dp))
-                Text(stringResource(R.string.chart_empty), color = Palette.textSoft, fontSize = 13.sp)
-            }
-            else -> {
-                // One scroll position per tab and chart, like the RN list remounting its data.
-                val listState = remember(state.provider, state.kind) { LazyListState() }
-                LaunchedEffect(listState, controller) {
-                    snapshotFlow {
-                        val info = listState.layoutInfo
-                        val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-                        Pair(
-                            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD,
-                            info.totalItemsCount,
-                        )
-                    }
-                        .distinctUntilChanged()
-                        .filter { it.first }
-                        .collect { controller.loadMore() }
+        PullRefreshBox(
+            refreshing = state.refreshing,
+            onRefresh = controller::refresh,
+            modifier = Modifier.weight(1f),
+            enabled = !isTv,
+        ) {
+            when {
+                rows.isEmpty() && (state.loading || state.loadingMore) -> CentreMessage {
+                    CircularProgressIndicator(color = Palette.accent, modifier = Modifier.size(28.dp))
+                    Text(stringResource(R.string.chart_loading), color = Palette.textSoft, fontSize = 13.sp)
                 }
-                // During composition (before the list measures and would crash); the write is queued.
-                remember(rows) {
-                    val ids = rows.map { it.id }
-                    if (ids.size != ids.toSet().size) com.xstreaming.core.diag.Diagnostics.reportDuplicateKeys("chart", ids)
+                rows.isEmpty() -> CentreMessage {
+                    Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = Palette.textDim, modifier = Modifier.size(34.dp))
+                    Text(stringResource(R.string.chart_empty), color = Palette.textSoft, fontSize = 13.sp)
+                // An empty or failed chart has no list to pull: keep a way to retry.
+                RefreshChip(state.refreshing, controller::refresh)
                 }
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
-                ) {
-                    items(rows, key = { it.id }) { row ->
-                        val key = StoreLogic.rowKey(row)
-                        val owned = controller.resolve(row)?.isOwned == true
-                        val saved = if (owned) key in state.favoriteKeys else key in state.wishlistKeys
-                        ChartRow(
-                            row = row,
-                            provider = state.provider,
-                            owned = owned,
-                            saved = saved,
-                            onOpen = { open(row) },
-                            onToggleSaved = { controller.toggleSaved(row) },
-                        )
+                else -> {
+                    // One scroll position per tab and chart, like the RN list remounting its data.
+                    val listState = remember(state.provider, state.kind) { LazyListState() }
+                    LaunchedEffect(listState, controller) {
+                        snapshotFlow {
+                            val info = listState.layoutInfo
+                            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                            Pair(
+                                info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_THRESHOLD,
+                                info.totalItemsCount,
+                            )
+                        }
+                            .distinctUntilChanged()
+                            .filter { it.first }
+                            .collect { controller.loadMore() }
                     }
-                    if (state.loadingMore) {
-                        item(key = "footer") {
-                            Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = Palette.accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    // During composition (before the list measures and would crash); the write is queued.
+                    remember(rows) {
+                        val ids = rows.map { it.id }
+                        if (ids.size != ids.toSet().size) com.xstreaming.core.diag.Diagnostics.reportDuplicateKeys("chart", ids)
+                    }
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp),
+                    ) {
+                        items(rows, key = { it.id }) { row ->
+                            val key = StoreLogic.rowKey(row)
+                            val owned = controller.resolve(row)?.isOwned == true
+                            val saved = if (owned) key in state.favoriteKeys else key in state.wishlistKeys
+                            ChartRow(
+                                row = row,
+                                provider = state.provider,
+                                owned = owned,
+                                saved = saved,
+                                onOpen = { open(row) },
+                                onToggleSaved = { controller.toggleSaved(row) },
+                            )
+                        }
+                        if (state.loadingMore) {
+                            item(key = "footer") {
+                                Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = Palette.accent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                }
                             }
                         }
                     }
@@ -165,85 +180,75 @@ fun ChartScreen(container: AppContainer, onOpenTitle: (key: String) -> Unit) {
 }
 
 @Composable
-private fun ChartHeader(state: ChartUiState, controller: ChartController) {
-    Column(
-        Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(stringResource(R.string.chart_title), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProviderTab(
-                label = stringResource(R.string.chart_tab_xbox),
-                color = Palette.Provider.xbox,
-                active = state.provider == StoreProvider.XCLOUD,
-                onClick = { controller.selectProvider(StoreProvider.XCLOUD) },
-                modifier = Modifier.weight(1f),
-            )
-            ProviderTab(
-                label = stringResource(R.string.chart_tab_steam),
-                color = Palette.Provider.gfn,
-                active = state.provider == StoreProvider.GFN,
-                onClick = { controller.selectProvider(StoreProvider.GFN) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+private fun ChartHeader(state: ChartUiState, controller: ChartController, isTv: Boolean) {
+    Column {
+        TabHeader(title = stringResource(R.string.chart_title), isTv = isTv)
+        // Provider | filters in one row, the same pill row as Library and Store.
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KindChip(stringResource(R.string.chart_best_sellers), state.kind == ChartKind.BEST, Palette.warning.copy(alpha = 0.9f)) {
-                controller.selectKind(ChartKind.BEST)
-            }
-            KindChip(stringResource(R.string.chart_new_releases), state.kind == ChartKind.NEW, Palette.warning.copy(alpha = 0.9f)) {
-                controller.selectKind(ChartKind.NEW)
-            }
-            KindChip(stringResource(R.string.chart_on_sale), state.saleOnly, Palette.sale, controller::toggleSaleOnly)
-            KindChip(stringResource(R.string.chart_available_only), state.availableOnly, Palette.accent, controller::toggleAvailableOnly)
-            RefreshChip(state.refreshing, controller::refresh)
+            FilterPill(
+                label = stringResource(R.string.chart_tab_xbox),
+                active = state.provider == StoreProvider.XCLOUD,
+                onClick = { controller.selectProvider(StoreProvider.XCLOUD) },
+                big = isTv,
+                activeColor = Palette.Provider.xbox,
+            )
+            FilterPill(
+                label = stringResource(R.string.chart_tab_steam),
+                active = state.provider == StoreProvider.GFN,
+                onClick = { controller.selectProvider(StoreProvider.GFN) },
+                big = isTv,
+                activeColor = Palette.Provider.gfn,
+            )
+            PillGroupDivider()
+            FilterPill(
+                label = stringResource(R.string.chart_best_sellers),
+                active = state.kind == ChartKind.BEST,
+                onClick = { controller.selectKind(ChartKind.BEST) },
+                big = isTv,
+                activeColor = Palette.warning.copy(alpha = 0.9f),
+            )
+            FilterPill(
+                label = stringResource(R.string.chart_new_releases),
+                active = state.kind == ChartKind.NEW,
+                onClick = { controller.selectKind(ChartKind.NEW) },
+                big = isTv,
+                activeColor = Palette.warning.copy(alpha = 0.9f),
+            )
+            FilterPill(
+                label = stringResource(R.string.chart_on_sale),
+                active = state.saleOnly,
+                onClick = controller::toggleSaleOnly,
+                big = isTv,
+                activeColor = Palette.sale,
+            )
+            FilterPill(
+                label = stringResource(R.string.chart_available_only),
+                active = state.availableOnly,
+                onClick = controller::toggleAvailableOnly,
+                big = isTv,
+            )
+            // A phone refreshes by pulling the list; a remote has nothing to pull.
+            if (isTv) RefreshChip(state.refreshing, controller::refresh)
         }
         if (state.availableOnly) {
-            Text(stringResource(R.string.chart_filtered_note), color = Palette.textDim, fontSize = 11.sp)
+            Text(
+                stringResource(R.string.chart_filtered_note),
+                color = Palette.textDim,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            )
         }
     }
 }
 
-@Composable
-private fun ProviderTab(label: String, color: Color, active: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = modifier
-            .tvFocusBold(shape)
-            .height(36.dp)
-            .clip(shape)
-            .background(if (active) color else Palette.text.copy(alpha = 0.14f))
-            .semantics { selected = active }
-            .clickable(role = Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = if (active) Palette.text else Palette.textSoft, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun KindChip(label: String, active: Boolean, activeColor: Color, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = Modifier
-            .tvFocusBold(shape)
-            .height(28.dp)
-            .clip(shape)
-            .background(if (active) activeColor else Palette.text.copy(alpha = 0.14f))
-            .semantics { selected = active }
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = if (active) Palette.onAccent else Palette.textSoft, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** RN offered pull-to-refresh on phones and a button on TV; a button serves both here. */
+/** The refresh button TV keeps (a phone pulls the list instead). */
 @Composable
 private fun RefreshChip(refreshing: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
