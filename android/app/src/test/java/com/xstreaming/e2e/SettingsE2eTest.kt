@@ -3,7 +3,15 @@ package com.xstreaming.e2e
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.google.gson.JsonParser
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.xstreaming.AudioConfig
 import com.xstreaming.settings.defaultSettings
+import com.xstreaming.settings.getSettings
+import com.xstreaming.settings.resetSettings
+import com.xstreaming.settings.saveSettings
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -32,5 +40,38 @@ class SettingsE2eTest {
         val saved = JsonParser.parseString(e2e.store.getString("user.settings")).asJsonObject
         assertEquals(250.0, saved.get("polling_rate").asDouble, 0.0)
         assertEquals(defaultSettings.resolution, saved.get("resolution").asDouble, 0.0)
+    }
+
+    @Test
+    fun togglingStereoAudioIsSavedAndAppliedToAudioConfig() {
+        e2e.network.stubEverything()
+        e2e.launchApp()
+        e2e.waitForText("Stub Racer")
+
+        e2e.compose.tab("Settings").performClick()
+        e2e.waitForText("Stereo audio")
+        e2e.compose.onNodeWithText("Stereo audio").performScrollTo().performClick()
+        e2e.compose.onNodeWithText("Enable").performClick()
+
+        val saved = JsonParser.parseString(e2e.store.getString("user.settings")).asJsonObject
+        assertTrue(saved.get("stereo_audio").asBoolean)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertTrue(AudioConfig.isStereoEnabled(context))
+    }
+
+    @Test
+    fun stereoAudioDefaultsOffAndRoundTrips() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
+        val old = getSettings(context)
+        assertFalse(old.stereoAudio)
+        assertEquals(250.0, old.pollingRate, 0.0)
+
+        saveSettings(context, old.copy(stereoAudio = true))
+        assertTrue(getSettings(context).stereoAudio)
+        assertTrue(AudioConfig.isStereoEnabled(context))
+        resetSettings(context)
+        assertFalse(getSettings(context).stereoAudio)
+        assertFalse(AudioConfig.isStereoEnabled(context))
     }
 }

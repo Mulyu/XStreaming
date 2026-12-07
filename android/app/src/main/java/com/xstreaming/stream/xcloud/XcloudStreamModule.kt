@@ -65,6 +65,7 @@ object XcloudStreamModule {
             pollingRateHz = s.pollingRate,
             coop = s.coop,
             vibration = s.vibration,
+            stereoAudio = s.stereoAudio,
             touch = !runCatching { container.appContext.isTelevision() }.getOrDefault(false),
         )
     }

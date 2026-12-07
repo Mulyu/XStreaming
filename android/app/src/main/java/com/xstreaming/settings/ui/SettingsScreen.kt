@@ -227,6 +227,12 @@ private fun CommonLane(
             restartAppDelayed(context)
         },
     )
+    SwitchRow(
+        title = stringResource(R.string.stereo_audio),
+        description = stringResource(R.string.StereoAudioDesc),
+        value = settings.stereoAudio,
+        onChange = { v -> update { it.copy(stereoAudio = v) } },
+    )
 
     SectionLabel(stringResource(R.string.GamepadSettings))
     ActionRow(

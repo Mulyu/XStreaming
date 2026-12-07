@@ -3,6 +3,7 @@ package com.xstreaming.gfn
 import android.content.Context
 import android.media.AudioAttributes
 import com.xstreaming.AudioConfig
+import com.xstreaming.settings.getSettings
 import com.xstreaming.LowLatencyDecoderConfig
 import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.webrtc.EglUtils
@@ -30,34 +31,57 @@ import org.webrtc.audio.JavaAudioDeviceModule
  * the RN app's MainApplication gave react-native-webrtc).
  */
 object GfnWebRtcFactory {
+    private class Built(val factory: PeerConnectionFactory, val stereo: Boolean)
+
     @Volatile
-    private var factory: PeerConnectionFactory? = null
+    private var built: Built? = null
+    private var initialized = false
     private val lock = Any()
 
+    /**
+     * The audio device module's channel count is fixed at build time, so a
+     * changed stereo setting needs a new factory. get() is only called at
+     * stream start (never mid-stream), so it rebuilds then. The previous
+     * factory is deliberately not disposed (a finishing session may still
+     * hold it); it is a one-off cost per toggle of the setting.
+     */
     fun get(context: Context): PeerConnectionFactory {
-        factory?.let { return it }
+        val appContext = context.applicationContext
+        val stereo = effectiveStereo(appContext)
+        built?.let { if (it.stereo == stereo) return it.factory }
         synchronized(lock) {
-            factory?.let { return it }
-            val created = build(context.applicationContext)
-            factory = created
+            built?.let { if (it.stereo == stereo) return it.factory }
+            val created = build(appContext, stereo)
+            built = Built(created, stereo)
             return created
         }
     }
 
+    // The saved setting is the source of truth; AudioConfig mirrors it.
+    private fun effectiveStereo(appContext: Context): Boolean {
+        val saved = runCatching { getSettings(appContext).stereoAudio }.getOrNull()
+            ?: return AudioConfig.isStereoEnabled(appContext)
+        AudioConfig.setStereoEnabled(appContext, saved)
+        return saved
+    }
+
     fun eglContext(): EglBase.Context? = EglUtils.getRootEglBaseContext()
 
-    private fun build(appContext: Context): PeerConnectionFactory {
-        Diagnostics.trace("webrtc", "factory: initialize (loads the native library)")
-        PeerConnectionFactory.initialize(
-            PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions(),
-        )
+    private fun build(appContext: Context, stereoEnabled: Boolean): PeerConnectionFactory {
+        if (!initialized) {
+            Diagnostics.trace("webrtc", "factory: initialize (loads the native library)")
+            PeerConnectionFactory.initialize(
+                PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions(),
+            )
+            initialized = true
+        }
 
         val eglContext = EglUtils.getRootEglBaseContext()
         val lowLatency = LowLatencyDecoderConfig.isEnabled(appContext)
         Diagnostics.trace(
             "webrtc",
             "factory: shared EGL context=${eglContext != null} lowLatencyDecoder=$lowLatency " +
-                "stereo=${AudioConfig.isStereoEnabled(appContext)}",
+                "stereo=$stereoEnabled",
         )
 
         val encoderFactory: VideoEncoderFactory =
@@ -73,7 +97,6 @@ object GfnWebRtcFactory {
         }.getOrElse { "unreadable (${it.javaClass.simpleName})" }
         Diagnostics.trace("webrtc", "factory: decoders=$decoders")
 
-        val stereoEnabled = AudioConfig.isStereoEnabled(appContext)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)

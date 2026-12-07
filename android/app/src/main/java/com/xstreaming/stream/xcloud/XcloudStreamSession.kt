@@ -77,6 +77,8 @@ internal data class XcloudSettings(
     val vibration: Boolean = true,
     /** Offer touch input to the game (RN: every device but a TV). */
     val touch: Boolean = false,
+    /** Logged only: the audio device module itself follows AudioConfig, read when the factory is built. */
+    val stereoAudio: Boolean = false,
 )
 
 /**
@@ -165,7 +167,7 @@ internal class XcloudStreamSession(
             settings = deps.settings()
             StreamTrace.step(
                 request,
-                "launch requested res=${settings.resolution} codec=${settings.codec} pollHz=${settings.pollingRateHz}",
+                "launch requested res=${settings.resolution} codec=${settings.codec} pollHz=${settings.pollingRateHz} stereo=${settings.stereoAudio}",
             )
             stateFlow.value = StreamState.Connecting(ConnectPhase.AUTHENTICATING)
             val token = streamToken() ?: run {
