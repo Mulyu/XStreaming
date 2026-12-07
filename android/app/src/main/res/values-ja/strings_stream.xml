@@ -34,6 +34,15 @@
     <string name="stream_press_nexus">Nexusを押す</string>
     <string name="stream_disconnect">切断</string>
     <string name="stream_game_time_warning">クラウドゲームの残り時間は、あと約%1$d分です</string>
+    <string name="stream_clock_elapsed">経過 %1$s</string>
+    <string name="stream_clock_remaining">残り %1$s</string>
+    <string name="stream_clock_idle">放置切断まで %1$s</string>
+    <string name="stream_timer_limit_warning">セッション時間の上限まで、あと約%1$d分です</string>
+    <string name="stream_timer_limit_soon">セッション時間の上限が近づいています</string>
+    <string name="stream_timer_max_warning">最大セッション時間まで、あと約%1$d分です</string>
+    <string name="stream_timer_max_soon">最大セッション時間が近づいています</string>
+    <string name="stream_timer_idle_warning">操作がないため、あと約%1$d分で切断されます</string>
+    <string name="stream_timer_idle_soon">操作がないため、まもなく切断されます</string>
     <string name="stream_background_title">バックグラウンドでストリーミング中</string>
     <string name="stream_background_body">タップでゲームに戻る</string>
     <string name="stream_background_anti_idle">セッションを維持中 · タップでゲームに戻る</string>

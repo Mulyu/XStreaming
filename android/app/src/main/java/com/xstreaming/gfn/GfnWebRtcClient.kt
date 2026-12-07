@@ -96,8 +96,14 @@ class GfnWebRtcClient(
     private val onTrack: (VideoTrack?, AudioTrack?) -> Unit = { _, _ -> },
     private val onState: (GfnConnectionState, String?) -> Unit = { _, _ -> },
     private val onMicAvailable: () -> Unit = {},
+    /** A timer warning the server sent on one of its data channels (session limit, idle timeout). */
+    private val onTimerNotification: (GfnTimerNotification) -> Unit = {},
 ) {
     private var pc: PeerConnection? = null
+    // The data channels the server opened itself (its control channel) and the stats channel: only
+    // read to log what the server sends and to catch its timer warnings. Held so they are not collected.
+    private val serverChannels = java.util.concurrent.CopyOnWriteArrayList<DataChannel>()
+    private val controlLog = GfnControlMessageLog()
     private val signaling = GfnSignalingClient(session.signalingUrl, session.sessionId)
     private var reliableInput: DataChannel? = null
     private var partiallyReliableInput: DataChannel? = null
@@ -278,7 +284,15 @@ class GfnWebRtcClient(
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) {}
             override fun onAddStream(stream: MediaStream) {}
             override fun onRemoveStream(stream: MediaStream) {}
-            override fun onDataChannel(dataChannel: DataChannel) {}
+            override fun onDataChannel(dataChannel: DataChannel) {
+                // Never fail the stream over a channel we only listen to.
+                try {
+                    Diagnostics.log("gfn", "datachannel: remote channel label=${dataChannel.label()} state=${dataChannel.state()}")
+                    watchServerChannel(dataChannel)
+                } catch (e: Exception) {
+                    Diagnostics.logError("gfn: remote data channel", e)
+                }
+            }
             override fun onRenegotiationNeeded() {}
         }
 
@@ -478,10 +492,15 @@ class GfnWebRtcClient(
     }
 
     private fun createDataChannels(connection: PeerConnection) {
-        // Stats channel (server -> client): unreliable. Not retained -- the TS
-        // version never reads from it either, only opens it because the
-        // server's own m-line count expects it.
-        connection.createDataChannel("stats_channel", DataChannel.Init().apply { ordered = false; maxRetransmits = 0 })
+        // Stats channel (server -> client): unreliable. The TS version never used it, only opened
+        // it because the server's own m-line count expects it. It is listened to now so a device
+        // log shows what the server sends on it (sampled, see GfnControlMessageLog).
+        val stats = connection.createDataChannel("stats_channel", DataChannel.Init().apply { ordered = false; maxRetransmits = 0 })
+        try {
+            watchServerChannel(stats)
+        } catch (e: Exception) {
+            Diagnostics.logError("gfn: stats channel", e)
+        }
 
         // Reliable input channel -- the server's input handshake arrives here.
         val reliable = connection.createDataChannel("input_channel_v1", DataChannel.Init().apply { ordered = true })
@@ -509,6 +528,44 @@ class GfnWebRtcClient(
             DataChannel.Init().apply { ordered = false; maxRetransmitTimeMs = partialReliableThresholdMs },
         )
         partiallyReliableInput = pr
+    }
+
+    private fun watchServerChannel(channel: DataChannel) {
+        serverChannels.add(channel)
+        val label = channel.label()
+        channel.registerObserver(
+            object : DataChannel.Observer {
+                override fun onBufferedAmountChange(previousAmount: Long) {}
+                override fun onStateChange() {
+                    try {
+                        Diagnostics.log("gfn", "datachannel: $label state=${channel.state()}")
+                    } catch (e: Exception) {
+                    }
+                }
+
+                override fun onMessage(buffer: DataChannel.Buffer) {
+                    // Parsing must never take the stream down, so this does not use safeCallback.
+                    try {
+                        val bytes = ByteArray(buffer.data.remaining())
+                        buffer.data.get(bytes)
+                        onServerChannelMessage(label, bytes)
+                    } catch (e: Exception) {
+                        Diagnostics.logError("gfn: $label message", e)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun onServerChannelMessage(label: String, bytes: ByteArray) {
+        val text = GfnControlMessages.decodeText(bytes)
+        if (controlLog.shouldLog(label, text)) {
+            Diagnostics.log("gfn", "control: " + GfnControlMessages.describe(label, bytes, text))
+        }
+        val notification = text?.let { GfnTimerNotification.parse(it) } ?: return
+        Diagnostics.log("gfn", "control: timer code=${notification.code} kind=${notification.kind} secondsLeft=${notification.secondsLeft}")
+        if (notification.kind == null) return
+        onTimerNotification(notification)
     }
 
     private fun onInputChannelMessage(bytes: ByteArray) {
@@ -733,6 +790,14 @@ class GfnWebRtcClient(
             partiallyReliableInput?.close()
         } catch (e: Exception) {
         }
+        for (channel in serverChannels) {
+            try {
+                channel.unregisterObserver()
+                channel.close()
+            } catch (e: Exception) {
+            }
+        }
+        serverChannels.clear()
         try {
             pc?.close()
         } catch (e: Exception) {

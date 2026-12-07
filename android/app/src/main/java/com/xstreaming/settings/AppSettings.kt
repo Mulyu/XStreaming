@@ -63,6 +63,8 @@ data class Settings(
     @SerializedName("stereo_audio") val stereoAudio: Boolean = false,
     /** "auto" | "phone" | "tv": which layout to use; auto follows the device. */
     @SerializedName("ui_mode") val uiMode: String = "auto",
+    /** Show the elapsed / remaining session time on the stream screen. */
+    @SerializedName("show_session_time") val showSessionTime: Boolean = true,
 )
 
 val defaultSettings = Settings(
@@ -99,6 +101,7 @@ val defaultSettings = Settings(
     xcloudNativeWebrtc = true,
     stereoAudio = false,
     uiMode = "auto",
+    showSessionTime = true,
 )
 
 private val gson = Gson()
@@ -213,6 +216,7 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         xcloudNativeWebrtc = bool("xcloud_native_webrtc", defaultSettings.xcloudNativeWebrtc),
         stereoAudio = bool("stereo_audio", defaultSettings.stereoAudio),
         uiMode = str("ui_mode", defaultSettings.uiMode),
+        showSessionTime = bool("show_session_time", defaultSettings.showSessionTime),
     )
 }
 

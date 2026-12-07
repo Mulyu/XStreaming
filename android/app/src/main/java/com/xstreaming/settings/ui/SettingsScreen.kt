@@ -239,6 +239,12 @@ private fun CommonLane(
         value = settings.stereoAudio,
         onChange = { v -> update { it.copy(stereoAudio = v) } },
     )
+    SwitchRow(
+        title = stringResource(R.string.show_session_time),
+        description = stringResource(R.string.ShowSessionTimeDesc),
+        value = settings.showSessionTime,
+        onChange = { v -> update { it.copy(showSessionTime = v) } },
+    )
 
     SectionLabel(stringResource(R.string.GamepadSettings))
     ActionRow(
