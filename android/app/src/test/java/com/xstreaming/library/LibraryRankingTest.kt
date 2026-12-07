@@ -52,6 +52,37 @@ class LibraryRankingTest {
         assertEquals(0, LibraryRanking.sale(list[0].title, extras, ProviderScope.of(true, false)).percent)
     }
 
+    // Onimusha-like: the Xbox price is full, Steam (GeForce NOW's store) is 20% off.
+    private fun onimusha() = CatalogTitle(
+        key = "onimusha",
+        title = "Onimusha",
+        xcloud = XcloudEntry(productId = "p9", streamingId = "s", hasEntitlement = false),
+        gfn = GfnEntry(listOf(GfnVariant(appId = "9", store = "Steam", title = "Onimusha", steamAppId = "2000"))),
+    )
+
+    @Test fun steamOnlySaleCountsEvenWhenXboxIsFullPrice() {
+        val extras = LibraryExtras(
+            xboxPrices = mapOf("P9" to PriceInfo(listPrice = 8990.0, msrp = 8990.0, currencyCode = "JPY", onSale = false)),
+            steamPrices = mapOf("2000" to SteamPriceInfo("JPY", 899000, 719200, 20)),
+        )
+        assertEquals(Sale(20, SaleProvider.GFN), LibraryRanking.sale(onimusha(), extras, both))
+        val list = LibraryList.build(
+            listOf(xcloud("a", "p1"), onimusha()),
+            LibraryFilters(mode = LibraryMode.STORE, wishlist = false, sort = SortMode.DISCOUNT),
+            emptySet(),
+            emptyList(),
+            emptyMap(),
+            extras,
+        )
+        assertEquals("onimusha", list.first().key)
+    }
+
+    @Test fun saleRuleTakesTheBiggestDiscountAndKeepsXboxOnATie() {
+        assertEquals(Sale(30, SaleProvider.XBOX), SaleRule.best(listOf(Sale(30, SaleProvider.XBOX), Sale(30, SaleProvider.GFN))))
+        assertEquals(Sale(40, SaleProvider.GFN), SaleRule.best(listOf(Sale(30, SaleProvider.XBOX), Sale(40, SaleProvider.GFN))))
+        assertEquals(0, SaleRule.best(listOf(Sale(0, SaleProvider.XBOX), Sale(0, SaleProvider.GFN))).percent)
+    }
+
     @Test fun popularUsesBestStandingAndNewestPrefersXcloud() {
         val extras = LibraryExtras(
             xcloudPopular = mapOf("P1" to 3, "P2" to 0),

@@ -49,6 +49,19 @@ enum class SaleProvider { XBOX, GFN }
 
 data class Sale(val percent: Int, val provider: SaleProvider?)
 
+/**
+ * Which service's sale a title shows. One tie-break for the list card, the "on sale" count, the
+ * discount sort and the detail's price bar: the largest discount among the candidates wins
+ * (percent, not price, because Xbox and Steam may quote different currencies). Equal discounts
+ * keep the first candidate, which callers list Xbox first. The candidates differ by screen: the
+ * list honours the provider filter and every GFN variant; the detail looks at the one Steam id it
+ * shows and ignores the filter.
+ */
+object SaleRule {
+    fun best(candidates: List<Sale>): Sale =
+        candidates.reduce { best, x -> if (x.percent > best.percent) x else best }
+}
+
 /** Port of rankSort.ts and the sale/Game Pass helpers of providerScope.ts. */
 object LibraryRanking {
     /** Sorts after every ranked title. */
@@ -172,7 +185,7 @@ object LibraryRanking {
             Sale(if (scope.gfn) gfn else 0, SaleProvider.GFN),
             Sale(if (snapshotInScope) wishlistOnly?.snapshot?.discountPercent ?: 0 else 0, snapshotProvider),
         )
-        // reduce keeps the first of equal discounts, as in bestSale.
-        return candidates.reduce { best, x -> if (x.percent > best.percent) x else best }
+        // Equal discounts keep the first (Xbox), as in bestSale.
+        return SaleRule.best(candidates)
     }
 }
