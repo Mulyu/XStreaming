@@ -83,7 +83,6 @@ class TvFocusNavigationTest {
         override fun setShowPerf(enabled: Boolean) = Unit
         override fun setCoverControls(enabled: Boolean) = Unit
         override fun setScreenPosition(position: ScreenPosition) = Unit
-        override fun cycleVideoFormat() = Unit
         override fun setFsr(enabled: Boolean) = Unit
         override fun pressNexus() = Unit
         override fun disconnect() = Unit
@@ -100,7 +99,6 @@ class TvFocusNavigationTest {
         volume = 0.5f,
         showPerf = false,
         screenPosition = ScreenPosition.CENTER,
-        videoFormat = "",
         fsr = false,
     )
 
