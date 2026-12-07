@@ -113,6 +113,10 @@ class GfnWebRtcClient(
     private val queuedLocalIce = mutableListOf<GfnIceCandidate>()
     private val queuedRemoteIce = mutableListOf<GfnIceCandidate>()
 
+    // The mids of the offer's m-lines, to name the m-line of a candidate that has no sdpMid.
+    // Set at the start of handleOffer, before any candidate can be flushed.
+    @Volatile private var offerMids: List<String?> = emptyList()
+
     // Transceiver the server offered for receiving our microphone, if any.
     private var micTransceiver: RtpTransceiver? = null
     private var micSource: AudioSource? = null
@@ -212,6 +216,7 @@ class GfnWebRtcClient(
     }
 
     private fun handleOffer(offerSdp: String) {
+        offerMids = parseSdpMedia(offerSdp).map { it.mid }
         setState(GfnConnectionState.NEGOTIATING)
         Regex("a=ri\\.partialReliableThresholdMs:(\\d+)").find(offerSdp)?.let {
             partialReliableThresholdMs = it.groupValues[1].toIntOrNull() ?: partialReliableThresholdMs
@@ -678,14 +683,16 @@ class GfnWebRtcClient(
             return
         }
         // Written before the native call: a crash inside it must leave this line behind.
-        Diagnostics.trace("gfn", "peerconnection: add remote candidate ${describeIceCandidate(text)} mid=${candidate.sdpMid} index=${candidate.sdpMLineIndex}")
+        val index = candidate.sdpMLineIndex ?: 0
+        val mid = resolveCandidateMid(candidate.sdpMid, index, offerMids)
+        Diagnostics.trace("gfn", "peerconnection: add remote candidate ${describeIceCandidate(text)} mid=${candidate.sdpMid} -> \"$mid\" index=$index")
         try {
             // The observer overload, as react-native-webrtc used. The plain
             // addIceCandidate(IceCandidate) one aborted the process (SIGABRT inside
             // libjingle_peerconnection_so, right after the answer was sent) on the
             // first candidate GFN sent; this one reports a bad candidate instead.
             connection.addIceCandidate(
-                IceCandidate(candidate.sdpMid, candidate.sdpMLineIndex ?: 0, text),
+                IceCandidate(mid, index, text),
                 object : AddIceObserver {
                     override fun onAddSuccess() = Unit
 

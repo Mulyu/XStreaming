@@ -305,7 +305,7 @@ class XcloudWebRtcClient(
                 continue
             }
             try {
-                connection.addIceCandidate(IceCandidate(c.sdpMid, c.sdpMLineIndex ?: 0, c.candidate))
+                connection.addIceCandidate(IceCandidate(c.sdpMid ?: "", c.sdpMLineIndex ?: 0, c.candidate))
             } catch (e: Exception) {
             }
         }

@@ -279,3 +279,12 @@ fun describeIceCandidate(candidate: String): String {
     }
     return "$protocol $type $kind"
 }
+
+/**
+ * The sdpMid to hand to native code for a remote candidate. GFN sends its candidates
+ * without one (null); a null string makes the JNI call abort the process (SIGABRT in
+ * libjingle_peerconnection_so on the first candidate), so use the mid of the offer's
+ * m-line at [mLineIndex] and fall back to "" (native code then goes by the index).
+ */
+fun resolveCandidateMid(sdpMid: String?, mLineIndex: Int, offerMids: List<String?>): String =
+    sdpMid?.takeIf { it.isNotEmpty() } ?: offerMids.getOrNull(mLineIndex).orEmpty()
