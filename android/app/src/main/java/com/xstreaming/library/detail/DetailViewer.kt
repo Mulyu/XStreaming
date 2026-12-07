@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.library.RemoteImage
 import kotlinx.coroutines.launch
@@ -71,7 +72,7 @@ internal fun ScreenshotViewer(
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.collect { onPage(it) }
     }
-    LaunchedEffect(Unit) { runCatching { closeFocus.requestFocus() } }
+    LaunchedEffect(Unit) { closeFocus.requestFocusSafely("viewer-close") }
 
     fun page(delta: Int) {
         scope.launch { pager.animateScrollToPage(DetailViewer.step(pager.currentPage, delta, count)) }

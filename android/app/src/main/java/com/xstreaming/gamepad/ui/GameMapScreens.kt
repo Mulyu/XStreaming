@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.core.ui.tvFocusRing
 import com.xstreaming.input.AndroidGamepadReader
@@ -153,7 +154,7 @@ fun GameMapDetailScreen(button: String, onMapped: (button: String, keyCode: Int)
         view.setOnGenericMotionListener(listener)
         onDispose { view.setOnGenericMotionListener(null) }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { focus.requestFocusSafely("gamemap") }
     Column(
         modifier = Modifier
             .fillMaxSize()

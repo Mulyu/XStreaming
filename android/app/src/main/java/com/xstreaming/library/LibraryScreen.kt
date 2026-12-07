@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,6 +85,8 @@ import com.xstreaming.core.ui.PullRefreshBox
 import com.xstreaming.core.ui.TabHeader
 import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.ui.tvFocusBold
+import com.xstreaming.core.ui.rememberTvGridFocus
+import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusRing
 import com.xstreaming.stream.StreamRequest
 import kotlinx.coroutines.Dispatchers
@@ -451,7 +455,7 @@ private fun Modifier.combinedClickableCompat(
 @Composable
 private fun SearchRow(keyword: String, onKeyword: (String) -> Unit, onCancel: () -> Unit) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focus.requestFocusSafely("library-search") }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -565,14 +569,19 @@ private fun TitleGrid(
             heightDp = configuration.screenHeightDp.toFloat(),
             isTv = isTv,
         )
+        val gridState = rememberLazyGridState()
+        // A remote's Down/Up has to scroll the grid and carry focus to the next row.
+        val gridFocus = rememberTvGridFocus(gridState, columns, items.size)
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
+            state = gridState,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(items, key = { it.key }) { item ->
+            itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
                 val owned = item.title.isOwned
                 TitleCard(
+                    focusModifier = if (isTv) gridFocus.item(index) else Modifier,
                     item = item,
                     isTv = isTv,
                     scopeXcloud = providerScope.xcloud,
@@ -591,6 +600,7 @@ private fun TitleGrid(
 
 @Composable
 private fun TitleCard(
+    focusModifier: Modifier,
     item: LibraryItem,
     isTv: Boolean,
     scopeXcloud: Boolean,
@@ -612,6 +622,7 @@ private fun TitleCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .then(focusModifier)
                 .onPreviewKeyEvent { event ->
                     val code = event.nativeKeyEvent.keyCode
                     if (code != NativeKeyEvent.KEYCODE_DPAD_CENTER && code != NativeKeyEvent.KEYCODE_ENTER) {
