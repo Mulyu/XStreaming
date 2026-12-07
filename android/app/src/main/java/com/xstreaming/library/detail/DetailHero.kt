@@ -30,10 +30,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.library.RemoteImage
@@ -43,11 +43,8 @@ import com.xstreaming.library.RemoteImages
 private const val PHONE_SLIDE_PX = 1280
 private const val TV_SLIDE_PX = 1920
 
-/** Zoom reached at the end of a slide ("Ken Burns"). */
-private const val MAX_ZOOM = 0.06f
-
 /**
- * The screenshot slideshow: crossfades between [items] by itself (about 4 s each, with a slow zoom),
+ * The screenshot slideshow: crossfades between [items] by itself (every [Slideshow.SLIDE_MS], no zoom),
  * stops when the screen is not resumed or scrolled away, when the system has animations off, or
  * once the user took over ([userTouched]). Without any screenshots it shows [fallbackUrl] still.
  * Only the current and the next slide are ever decoded.
@@ -97,6 +94,7 @@ internal fun DetailHero(
 
     Box(
         modifier
+            .testTag("detail-hero")
             .background(Palette.surface)
             .onGloballyPositioned { coords ->
                 // Off screen once most of it has scrolled past the top.
@@ -125,20 +123,12 @@ internal fun DetailHero(
         } else {
             Crossfade(
                 targetState = current,
-                animationSpec = tween(if (animationsOn) 700 else 0),
+                animationSpec = tween(if (animationsOn) 500 else 0),
                 modifier = Modifier.fillMaxSize(),
             ) { slide ->
                 RemoteImage(
                     url = items.getOrNull(slide)?.url,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            if (auto && slide == current) {
-                                val scale = 1f + MAX_ZOOM * progress.value
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                        },
+                    modifier = Modifier.fillMaxSize(),
                     maxPx = maxPx,
                 )
             }

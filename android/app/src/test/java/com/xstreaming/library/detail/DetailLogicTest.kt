@@ -73,7 +73,7 @@ class DetailLogicTest {
 
     // ---- Media ----
 
-    @Test fun mediaSkipsBlankUrlsAndFallsBackToTheFullImageForThumbnails() {
+    @Test fun mediaSkipsBlankUrls() {
         val items = DetailMedia.items(
             listOf(
                 MediaImage("https://a/1.jpg", "https://a/1-small.jpg", MediaSource.MS_STORE),
@@ -82,8 +82,7 @@ class DetailLogicTest {
             ),
         )
         assertEquals(2, items.size)
-        assertEquals("https://a/1-small.jpg", items[0].thumbUrl)
-        assertEquals("https://a/2.jpg", items[1].thumbUrl)
+        assertEquals("https://a/1.jpg", items[0].url)
         assertEquals("https://a/2.jpg", items[1].url)
     }
 

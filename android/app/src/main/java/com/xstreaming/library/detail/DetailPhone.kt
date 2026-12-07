@@ -98,13 +98,6 @@ internal fun DetailPhone(
                         onToggle = actions.onToggleDescription,
                     )
                 }
-                if (model.media.isNotEmpty()) {
-                    ThumbnailStrip(
-                        items = model.media,
-                        selected = model.heroIndex,
-                        onChoose = { actions.onHeroIndex(it); actions.onUserTouch(); actions.onOpenViewer(it) },
-                    )
-                }
                 if (model.features.isNotEmpty()) {
                     SectionLabel(stringResource(R.string.detail_features))
                     FeatureChips(model.features)
