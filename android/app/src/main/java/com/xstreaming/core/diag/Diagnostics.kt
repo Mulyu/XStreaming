@@ -6,11 +6,10 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import com.xstreaming.AppDebugLog
-import java.io.File
 
 /**
  * Writes investigation traces into [AppDebugLog] (`filesDir/app_debug.log`),
- * the file the user can share from Settings (Others > Download logs).
+ * the file the user can download from Settings (Others > Download logs).
  *
  * What is NOT logged: tokens, Authorization headers, user names, e-mail
  * addresses (see [LogSanitizer.redact]) and wishlist contents (counts only).
@@ -164,21 +163,4 @@ object Diagnostics {
     }
 
     private const val MB = 1024L * 1024L
-    private const val EXPORT_KEEP_MS = 60L * 60 * 1000
-    private const val EXPORT_PREFIX = "xstreaming_app_debug_"
-
-    /** The log copied under the cache dir the FileProvider shares (`exports/`), or null when there is nothing to share. */
-    fun exportLogFile(context: Context): File? {
-        // Older lines and other writers (AppUpdater) bypass Diagnostics: redact again on the way out.
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        // A fresh name per export: a share target may still be reading the previous one.
-        val stale = System.currentTimeMillis() - EXPORT_KEEP_MS
-        dir.listFiles { f -> f.name.startsWith(EXPORT_PREFIX) && f.lastModified() < stale }?.forEach { it.delete() }
-        val target = File(dir, "$EXPORT_PREFIX${System.currentTimeMillis()}.log")
-        val text = LogSanitizer.redact(AppDebugLog.read(context))
-        if (text.isBlank()) {
-            return null
-        }
-        return target.apply { writeText(text) }
-    }
 }

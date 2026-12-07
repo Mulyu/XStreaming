@@ -1,5 +1,6 @@
 package com.xstreaming.platform.settings
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -42,7 +43,15 @@ fun SettingsEntry(
     val localized = remember(baseContext, initial.locale) {
         PlatformLocale.localizedContext(baseContext, initial.locale)
     }
-    CompositionLocalProvider(LocalContext provides localized) {
+    // The localized Context is a createConfigurationContext() copy that no longer wraps the
+    // Activity, so the default lookup (LocalContext -> Activity) finds no result registry
+    // below; hand the Activity's one down explicitly (the log download's file picker needs it).
+    val resultRegistryOwner = LocalActivityResultRegistryOwner.current
+    val locals = listOfNotNull(
+        LocalContext provides localized,
+        resultRegistryOwner?.let { LocalActivityResultRegistryOwner provides it },
+    ).toTypedArray()
+    CompositionLocalProvider(*locals) {
         SettingsTheme {
             SettingsScreen(
                 initialSettings = initial,
