@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusRing
 
 /** What the rail shows; plain values so the rail stays a dumb view. */
@@ -136,7 +137,7 @@ internal fun StreamControlRail(state: RailState, actions: RailActions, autoFocus
         }
         LaunchedEffect(state.connected, autoFocus) {
             // D-pad / pad users (TV, or the rail opened from a controller) start on the first row.
-            if (autoFocus) runCatching { firstFocus.requestFocus() }
+            if (autoFocus) firstFocus.requestFocusSafely("rail-first")
         }
     }
 }

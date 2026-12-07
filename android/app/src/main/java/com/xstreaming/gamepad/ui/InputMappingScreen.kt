@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.core.ui.tvFocusRing
 import com.xstreaming.core.ui.tvFocusRow
@@ -366,7 +367,7 @@ private fun TargetEditDialog(target: KeyBindingTarget, keyMouse: KeyMouseBinding
             }
         }
         if (capturing) {
-            LaunchedEffect(Unit) { captureFocus.requestFocus() }
+            LaunchedEffect(Unit) { captureFocus.requestFocusSafely("mapping-capture") }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier

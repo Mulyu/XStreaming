@@ -14,12 +14,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.xstreaming.core.diag.Diagnostics
 
 /**
  * Compose port of src/shared/ui/tvFocus.ts. Every focusable element must show
@@ -34,41 +37,53 @@ import androidx.compose.ui.zIndex
  */
 private val DefaultShape = RoundedCornerShape(8.dp)
 
+/*
+ * The focus visuals keep the SAME modifier chain focused or not -- only parameters change (a
+ * transparent border, scale 1f, zIndex 0f when unfocused). They used to insert and remove the
+ * border/scale/zIndex/background nodes in front of the focusable on every focus change; inside a
+ * LazyColumn/LazyVerticalGrid that left Compose 1.4's focus search visiting a node it could not
+ * resolve, and the next D-pad press crashed in FocusTargetModifierNode.fetchFocusProperties
+ * (IllegalStateException: Check failed). TvFocusScrollTest drives the real modifiers through a
+ * long lazy list; do not make these conditional again.
+ */
 fun Modifier.tvFocusRing(shape: Shape = DefaultShape): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     this
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
-        .then(if (focused) Modifier.border(2.dp, Palette.focusRing, shape) else Modifier)
+        .border(2.dp, if (focused) Palette.focusRing else Color.Transparent, shape)
 }
 
 fun Modifier.tvFocusBold(shape: Shape = DefaultShape): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     this
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
-        .then(
-            if (focused) {
-                Modifier.zIndex(10f).scale(1.06f).border(2.dp, Palette.focusRing, shape)
-            } else {
-                Modifier
-            },
-        )
+        .zIndex(if (focused) 10f else 0f)
+        .graphicsLayer {
+            val scale = if (focused) 1.06f else 1f
+            scaleX = scale
+            scaleY = scale
+        }
+        .border(2.dp, if (focused) Palette.focusRing else Color.Transparent, shape)
 }
 
 fun Modifier.tvFocusRow(shape: Shape = DefaultShape): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     this
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
-        .then(
-            if (focused) {
-                Modifier
-                    .zIndex(10f)
-                    .background(Palette.focusRing.copy(alpha = 0.16f), shape)
-                    .border(2.dp, Palette.focusRing, shape)
-            } else {
-                Modifier
-            },
-        )
+        .zIndex(if (focused) 10f else 0f)
+        .background(if (focused) Palette.focusRing.copy(alpha = 0.16f) else Color.Transparent, shape)
+        .border(2.dp, if (focused) Palette.focusRing else Color.Transparent, shape)
 }
+
+/**
+ * requestFocus that never throws: a requester that is not attached yet (or whose item has left a
+ * lazy list) raises IllegalStateException, which on a TV must not take the app down. A failure is
+ * written to the debug log under [tag].
+ */
+fun FocusRequester.requestFocusSafely(tag: String): Boolean =
+    runCatching { requestFocus() }
+        .onFailure { Diagnostics.logError("focus request failed: $tag", it) }
+        .isSuccess
 
 /** What the hardware is: Android TV / Google TV (leanback), ignoring the user's UI-mode choice. */
 fun Context.isTelevisionDevice(): Boolean {
