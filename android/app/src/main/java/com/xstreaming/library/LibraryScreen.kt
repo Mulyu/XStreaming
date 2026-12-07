@@ -76,7 +76,11 @@ import com.xstreaming.app.AppContainer
 import com.xstreaming.catalog.CatalogState
 import com.xstreaming.catalog.CatalogTitle
 import com.xstreaming.catalog.isOwned
+import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.PillGroupDivider
+import com.xstreaming.core.ui.PullRefreshBox
+import com.xstreaming.core.ui.TabHeader
 import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.core.ui.tvFocusRing
@@ -271,12 +275,7 @@ internal fun LibraryScreen(
         ) {
             FilterPill(stringResource(R.string.library_filter_xcloud), filterXcloud, { filterXcloud = !filterXcloud }, big = isTv)
             FilterPill(stringResource(R.string.library_filter_gfn), filterGfn, { filterGfn = !filterGfn }, big = isTv)
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(Palette.outline),
-            )
+            PillGroupDivider()
             if (mode == LibraryMode.OWNED) {
                 FilterPill(
                     label = stringResource(R.string.library_filter_favorite),
@@ -352,7 +351,12 @@ internal fun LibraryScreen(
             }
         }
 
-        Box(Modifier.weight(1f)) {
+        PullRefreshBox(
+            refreshing = refreshing,
+            onRefresh = { scope.launch { runCatching { container.catalog.refresh(force = true) } } },
+            modifier = Modifier.weight(1f),
+            enabled = !isTv,
+        ) {
             when {
                 items.isEmpty() && titles.isEmpty() && catalogState is CatalogState.Failed -> CenterMessage(
                     text = (catalogState as CatalogState.Failed).message,
@@ -410,24 +414,15 @@ private fun Header(
     onRefresh: () -> Unit,
     isTv: Boolean,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    // Library and Store are separate tabs (RN HubTabBar), each its own
+    // instance of this screen over the shared catalog.
+    TabHeader(
+        title = stringResource(if (mode == LibraryMode.OWNED) R.string.library_title else R.string.library_store),
+        isTv = isTv,
+        count = count,
     ) {
-        // Library and Store are separate tabs (RN HubTabBar), each its own
-        // instance of this screen over the shared catalog.
-        Text(
-            text = stringResource(if (mode == LibraryMode.OWNED) R.string.library_title else R.string.library_store),
-            color = Palette.text,
-            fontSize = if (isTv) 24.sp else 22.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
-        if (count != null) Text(count, color = Palette.textSoft, fontSize = 13.sp)
-        if (refreshing) CircularProgressIndicator(Modifier.size(12.dp), color = Palette.textSoft, strokeWidth = 2.dp)
+        // A phone shows the pull indicator instead.
+        if (refreshing && isTv) CircularProgressIndicator(Modifier.size(12.dp), color = Palette.textSoft, strokeWidth = 2.dp)
         Spacer(Modifier.weight(1f))
         RoundIconButton(
             icon = Icons.Filled.Search,
@@ -436,12 +431,14 @@ private fun Header(
             tint = if (keywordActive) Palette.onAccent else Palette.text,
             background = if (keywordActive) Palette.accent else Palette.surfaceHigh,
         )
-        // No pull-to-refresh in material3 1.0: the same refresh as a button.
-        RoundIconButton(
-            icon = Icons.Filled.Refresh,
-            contentDescription = stringResource(R.string.library_refresh),
-            onClick = onRefresh,
-        )
+        // A phone refreshes by pulling the list; a remote has nothing to pull, so TV keeps the button.
+        if (isTv) {
+            RoundIconButton(
+                icon = Icons.Filled.Refresh,
+                contentDescription = stringResource(R.string.library_refresh),
+                onClick = onRefresh,
+            )
+        }
     }
 }
 

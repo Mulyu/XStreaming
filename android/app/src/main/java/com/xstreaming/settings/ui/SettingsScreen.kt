@@ -6,6 +6,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.core.ui.FilterPill
+import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.PillGroupDivider
+import com.xstreaming.core.ui.TabHeader
+import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.core.diag.LogDownload
 import com.xstreaming.settings.GfnAccountLinkingApi
@@ -84,7 +91,6 @@ private enum class SettingsLane { COMMON, XBOX, GFN }
 @Composable
 fun SettingsScreen(
     initialSettings: Settings,
-    onBack: () -> Unit,
     onOpenInputMapping: () -> Unit,
     onSettingsChanged: (Settings) -> Unit = {},
     onGfnAccountChanged: () -> Unit = {},
@@ -100,68 +106,48 @@ fun SettingsScreen(
         onSettingsChanged(next)
     }
 
-    Scaffold(
-        topBar = { BackTopBar(title = stringResource(R.string.Settings), onBack = onBack) },
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LaneTab(
-                    label = stringResource(R.string.CommonSettings),
-                    selected = lane == SettingsLane.COMMON,
-                    color = SettingsAccent,
-                    onClick = { lane = SettingsLane.COMMON },
-                    modifier = Modifier.weight(1f),
-                )
-                LaneTab(
-                    label = stringResource(R.string.XboxSettings),
-                    selected = lane == SettingsLane.XBOX,
-                    color = XboxAccent,
-                    onClick = { lane = SettingsLane.XBOX },
-                    modifier = Modifier.weight(1f),
-                )
-                LaneTab(
-                    label = stringResource(R.string.GfnSettings),
-                    selected = lane == SettingsLane.GFN,
-                    color = GfnAccent,
-                    onClick = { lane = SettingsLane.GFN },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                when (lane) {
-                    SettingsLane.COMMON -> CommonLane(settings, ::update, onBack, onOpenInputMapping)
-                    SettingsLane.XBOX -> XboxLane(settings, ::update)
-                    SettingsLane.GFN -> GfnLane(settings, ::update, onGfnAccountChanged)
-                }
-            }
+    // The same chrome as Library/Store/Chart: title row, then one pill row
+    // (Common | Xbox, GeForce NOW).
+    val isTv = rememberIsTelevision()
+    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+        TabHeader(title = stringResource(R.string.Settings), isTv = isTv)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterPill(
+                label = stringResource(R.string.CommonSettings),
+                active = lane == SettingsLane.COMMON,
+                onClick = { lane = SettingsLane.COMMON },
+                big = isTv,
+                activeColor = SettingsAccent,
+            )
+            PillGroupDivider()
+            FilterPill(
+                label = stringResource(R.string.XboxSettings),
+                active = lane == SettingsLane.XBOX,
+                onClick = { lane = SettingsLane.XBOX },
+                big = isTv,
+                activeColor = XboxAccent,
+            )
+            FilterPill(
+                label = stringResource(R.string.GfnSettings),
+                active = lane == SettingsLane.GFN,
+                onClick = { lane = SettingsLane.GFN },
+                big = isTv,
+                activeColor = GfnAccent,
+            )
         }
-    }
-}
-
-// The provider-switch pill, matching SettingsView.tsx's own LaneButton look
-// (a constant-width rounded pill, filled in the lane's own [color] when
-// selected) minus the RN TV-focus handling that has no meaning here.
-// [color] is SettingsAccent/XboxAccent/GfnAccent per call site below, same
-// as LaneButton's own color prop (palette.accent/provider.xbox/provider.gfn).
-@Composable
-private fun LaneTab(label: String, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val containerColor = if (selected) color else MaterialTheme.colorScheme.surfaceVariant
-    // SettingsOnAccent, not MaterialTheme.colorScheme.onPrimary: [color] is
-    // one of three fixed brand colors, not this screen's own Material
-    // primary, so the text color needs to be legible against any of them
-    // the same fixed way LaneButtonTextOn's own palette.onAccent is.
-    val contentColor = if (selected) SettingsOnAccent else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor,
-        contentColor = contentColor,
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            when (lane) {
+                SettingsLane.COMMON -> CommonLane(settings, ::update, onOpenInputMapping)
+                SettingsLane.XBOX -> XboxLane(settings, ::update)
+                SettingsLane.GFN -> GfnLane(settings, ::update, onGfnAccountChanged)
+            }
         }
     }
 }
@@ -173,7 +159,6 @@ private fun LaneTab(label: String, selected: Boolean, color: Color, onClick: () 
 private fun CommonLane(
     settings: Settings,
     update: ((Settings) -> Settings) -> Unit,
-    onBack: () -> Unit,
     onOpenInputMapping: () -> Unit,
 ) {
     val context = LocalContext.current

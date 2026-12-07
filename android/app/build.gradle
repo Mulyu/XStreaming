@@ -103,6 +103,8 @@ dependencies {
     implementation "androidx.compose.ui:ui-tooling-preview"
     implementation "androidx.compose.material3:material3"
     implementation "androidx.compose.material:material-icons-core"
+    // Only for pull-to-refresh (core/ui/PullRefreshBox.kt): material3 1.0 has none.
+    implementation "androidx.compose.material:material"
     implementation "androidx.activity:activity-compose:1.7.2"
     // 2.5.3 is the newest Navigation Compose that builds with Kotlin 1.8.10
     // and the Compose 2023.03 BOM above.

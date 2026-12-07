@@ -34,61 +34,6 @@ import com.xstreaming.core.ui.tvFocusRing
 /** Dim fill for a provider a title is listed on but not owned on (LibraryView's DIM_BADGE_BG). */
 internal val DimBadgeBg = Palette.text.copy(alpha = 0.3f)
 
-/** One labelled filter pill (LibraryView's FilterChip). */
-@Composable
-internal fun FilterPill(
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    trailingIcon: ImageVector? = null,
-    big: Boolean = false,
-    /** A count balloon after the label (the wishlist's on-sale count); hidden at 0. */
-    badge: Int = 0,
-    enabled: Boolean = true,
-) {
-    val shape = RoundedCornerShape(50)
-    val fg = if (active) Palette.onAccent else Palette.textSoft
-    Row(
-        modifier = modifier
-            .alpha(if (enabled) 1f else 0.4f)
-            .tvFocusBold(shape)
-            .clip(shape)
-            .background(if (active) Palette.accent else Palette.surfaceHigh)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (big) 14.dp else 11.dp, vertical = if (big) 8.dp else 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(if (big) 16.dp else 14.dp))
-        Text(
-            text = label,
-            color = if (active) Palette.onAccent else Palette.text,
-            fontSize = if (big) 15.sp else 13.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-        )
-        if (badge > 0) {
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Palette.sale)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (badge > 99) "99+" else badge.toString(),
-                    color = Palette.onAccent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-    }
-}
-
 /** "-NN%" on a card's top-right corner, in the colour of the service the discount is on. */
 @Composable
 internal fun SaleBadge(sale: Sale, big: Boolean, modifier: Modifier = Modifier) {

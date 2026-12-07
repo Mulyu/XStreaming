@@ -36,10 +36,9 @@ object PlatformNavigation {
 /** Registers the platform-owned routes (Settings). */
 fun NavGraphBuilder.platformGraph(
     container: AppContainer,
-    onBack: () -> Unit,
     onOpenInputMapping: () -> Unit,
 ) {
     composable(PlatformNavigation.SETTINGS_ROUTE) {
-        SettingsEntry(container = container, onBack = onBack, onOpenInputMapping = onOpenInputMapping)
+        SettingsEntry(container = container, onOpenInputMapping = onOpenInputMapping)
     }
 }
