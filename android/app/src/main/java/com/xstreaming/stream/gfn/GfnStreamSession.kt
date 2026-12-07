@@ -8,6 +8,8 @@ import com.xstreaming.auth.AuthRepository
 import com.xstreaming.core.data.SettingsRepository
 import com.xstreaming.core.ui.isTelevision
 import com.xstreaming.gfn.GfnConnectionState
+import com.xstreaming.gfn.GfnTimerKind
+import com.xstreaming.gfn.GfnTimerNotification
 import com.xstreaming.gfn.GfnWebRtcClient
 import com.xstreaming.gfn.GfnWebRtcFactory
 import com.xstreaming.input.GamepadFrame
@@ -15,6 +17,8 @@ import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
 import com.xstreaming.settings.parseGfnResolution
 import com.xstreaming.stream.ConnectPhase
+import com.xstreaming.stream.SessionTimerKind
+import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.StreamState
@@ -29,9 +33,12 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -70,6 +77,10 @@ class GfnStreamSession(
     override val state: StateFlow<StreamState> = stateFlow.asStateFlow()
     override val stats: StateFlow<StreamStats?> = statsFlow.asStateFlow()
     override val micAvailable: StateFlow<Boolean> = micFlow.asStateFlow()
+
+    // The server's timer warnings (session limit, idle timeout) for the stream screen's banner and clock.
+    private val promptChannel = Channel<StreamPrompt>(Channel.UNLIMITED)
+    override val prompts: Flow<StreamPrompt> = promptChannel.receiveAsFlow()
 
     // GFN sends no rumble over the WebRTC path (nor did the RN adapter).
     override val rumble: StateFlow<Map<Int, Pair<Float, Float>>> = MutableStateFlow(emptyMap())
@@ -249,6 +260,7 @@ class GfnStreamSession(
             },
             onState = { s, detail -> onConnectionState(s, detail) },
             onMicAvailable = { micFlow.value = true },
+            onTimerNotification = { onTimerNotification(it) },
         )
         client = newClient
         if (stopped.get()) {
@@ -497,8 +509,21 @@ class GfnStreamSession(
 
     // ---- teardown ----
 
+    private fun onTimerNotification(notification: GfnTimerNotification) {
+        if (stopped.get()) return
+        val kind = when (notification.kind) {
+            GfnTimerKind.LIMIT -> SessionTimerKind.LIMIT
+            GfnTimerKind.IDLE -> SessionTimerKind.IDLE
+            GfnTimerKind.MAX -> SessionTimerKind.MAX
+            null -> return
+        }
+        StreamTrace.step(request, "timer warning kind=$kind secondsLeft=${notification.secondsLeft}")
+        promptChannel.trySend(StreamPrompt.SessionTimer(kind, notification.secondsLeft))
+    }
+
     override fun stop() {
         if (!stopped.compareAndSet(false, true)) return
+        promptChannel.close()
         StreamTrace.step(request, "stop")
         val current = stateFlow.value
         if (current !is StreamState.Failed && current !is StreamState.Ended) {

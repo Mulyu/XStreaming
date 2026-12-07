@@ -1,6 +1,7 @@
 package com.xstreaming.e2e
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import com.xstreaming.core.ui.Palette
@@ -56,7 +57,8 @@ class SettingsE2eTest {
         e2e.compose.tab("Settings").performClick()
         e2e.waitForText("Stereo audio")
         e2e.compose.onNodeWithText("Stereo audio").performScrollTo().performClick()
-        e2e.compose.onNodeWithText("Enable").performClick()
+        // The choice dialog's "Enable"; the "Show session time in stream" row (on by default) shows one too.
+        e2e.compose.onNode(hasText("Enable") and !hasText("Show session time in stream")).performClick()
 
         val saved = JsonParser.parseString(e2e.store.getString("user.settings")).asJsonObject
         assertTrue(saved.get("stereo_audio").asBoolean)
@@ -109,6 +111,21 @@ class SettingsE2eTest {
         resetSettings(context)
         assertFalse(getSettings(context).stereoAudio)
         assertFalse(AudioConfig.isStereoEnabled(context))
+    }
+
+    @Test
+    fun showSessionTimeDefaultsOnAndRoundTrips() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
+        val old = getSettings(context)
+        assertTrue(old.showSessionTime)
+        assertEquals(250.0, old.pollingRate, 0.0)
+
+        saveSettings(context, old.copy(showSessionTime = false))
+        assertFalse(getSettings(context).showSessionTime)
+        assertFalse(e2e.store.getString("user.settings")!!.contains("\"show_session_time\":true"))
+        resetSettings(context)
+        assertTrue(getSettings(context).showSessionTime)
     }
 
     @Test

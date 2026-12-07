@@ -208,6 +208,21 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             GameTimeBanner(minutes, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
         }
 
+        controller.timerBanner?.let { banner ->
+            SessionTimerBannerView(banner, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
+        }
+
+        // The session clock sits in the top-end corner, below the stats strip when that shows.
+        val clock = controller.sessionClockDisplay
+        if (clock != null && streaming) {
+            StreamSessionClockPill(
+                clock,
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = if (controller.showPerf) 26.dp else 6.dp, end = 8.dp),
+            )
+        }
+
         if (!controller.everConnected && !streaming) {
             StreamHandshakeOverlay(request, state, onCancel = controller::disconnect)
         }

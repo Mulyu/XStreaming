@@ -29,6 +29,7 @@ import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
 import com.xstreaming.settings.Settings
 import com.xstreaming.stream.RumbleMotors
+import com.xstreaming.stream.SessionTimerKind
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
@@ -121,6 +122,14 @@ internal class StreamController(
     var gameTimeBannerMinutes by mutableStateOf<Int?>(null)
         private set
 
+    /** What the HUD session clock shows now; null before the first connect or with the setting off. */
+    var sessionClockDisplay by mutableStateOf<SessionClockDisplay?>(null)
+        private set
+
+    /** The banner for a GeForce NOW timer warning (session limit, idle timeout), while it shows. */
+    var timerBanner by mutableStateOf<SessionTimerBanner?>(null)
+        private set
+
     var inForeground by mutableStateOf(true)
         private set
     private var backgroundMuted = false
@@ -130,6 +139,10 @@ internal class StreamController(
     private var sessionJobs: Job? = null
     private var antiIdleJob: Job? = null
     private var bannerJob: Job? = null
+    private var timerBannerJob: Job? = null
+    private var lastTimerBannerKind: SessionTimerKind? = null
+    private var lastTimerBannerAtMs = 0L
+    private val sessionClock = SessionClock()
     private var menuJob: Job? = null
     private val gameTime = GameTimeWarnings()
     private val menuLongPress = MenuLongPress()
@@ -242,6 +255,7 @@ internal class StreamController(
             while (true) {
                 delay(1_000)
                 checkGameTime()
+                tickSessionClock()
             }
         }
         startSession()
@@ -285,6 +299,7 @@ internal class StreamController(
         if (owner !== session) return
         val previous = state
         state = next
+        sessionClock.onStreaming(next == StreamState.Streaming, SystemClock.elapsedRealtime())
         // A queue position changes every few seconds; the session logs those itself, once each.
         if (next !is StreamState.Queued || previous !is StreamState.Queued) {
             StreamTrace.step(request, "state ${StreamTrace.describe(next)}")
@@ -395,7 +410,15 @@ internal class StreamController(
 
     private fun onPrompt(prompt: StreamPrompt) {
         when (prompt) {
-            is StreamPrompt.GameTime -> gameTime.onReport(prompt.secondsLeft, prompt.active, SystemClock.elapsedRealtime())
+            is StreamPrompt.GameTime -> {
+                val now = SystemClock.elapsedRealtime()
+                gameTime.onReport(prompt.secondsLeft, prompt.active, now)
+                sessionClock.onGameTime(prompt.secondsLeft, prompt.active, now)
+            }
+            is StreamPrompt.SessionTimer -> {
+                sessionClock.onSessionTimer(prompt.kind, prompt.secondsLeft, SystemClock.elapsedRealtime())
+                showTimerBanner(prompt.kind, prompt.secondsLeft)
+            }
             is StreamPrompt.MessageDialog, is StreamPrompt.TextInput -> {
                 if (prompts.isEmpty()) releaseGameInput()
                 prompts.add(prompt)
@@ -437,10 +460,28 @@ internal class StreamController(
                 when (p) {
                     is StreamPrompt.MessageDialog -> p.respond(p.cancelIndex)
                     is StreamPrompt.TextInput -> p.submit(null)
-                    is StreamPrompt.GameTime -> Unit
+                    is StreamPrompt.GameTime, is StreamPrompt.SessionTimer -> Unit
                 }
             } catch (_: Exception) {
             }
+        }
+    }
+
+    private fun tickSessionClock() {
+        sessionClockDisplay = if (settings.showSessionTime) sessionClock.display(SystemClock.elapsedRealtime()) else null
+    }
+
+    /** A timer warning's banner; the same kind repeating within [TIMER_BANNER_DEBOUNCE_MS] is not shown again. */
+    private fun showTimerBanner(kind: SessionTimerKind, secondsLeft: Long?) {
+        val now = SystemClock.elapsedRealtime()
+        if (kind == lastTimerBannerKind && now - lastTimerBannerAtMs < TIMER_BANNER_DEBOUNCE_MS) return
+        lastTimerBannerKind = kind
+        lastTimerBannerAtMs = now
+        timerBanner = SessionClock.banner(kind, secondsLeft)
+        timerBannerJob?.cancel()
+        timerBannerJob = scope.launch {
+            delay(GameTimeWarnings.VISIBLE_MS)
+            timerBanner = null
         }
     }
 
@@ -930,5 +971,6 @@ internal class StreamController(
         const val ANTI_IDLE_INTERVAL_MS = 45_000L
         const val ANTI_IDLE_NUDGE_MS = 250L
         const val ANTI_IDLE_NUDGE = 0.12f
+        const val TIMER_BANNER_DEBOUNCE_MS = 30_000L
     }
 }

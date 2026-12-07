@@ -199,6 +199,25 @@ sealed class StreamPrompt {
 
     /** Cloud gaming time left this month (ShowGameTimeNotification); [active] while the clock runs. */
     data class GameTime(val secondsLeft: Long, val active: Boolean) : StreamPrompt()
+
+    /**
+     * A warning that this session is about to end ([kind]), with the seconds left when the
+     * service said (GeForce NOW's timerNotification). Shown as a banner; the HUD clock counts
+     * down from [secondsLeft].
+     */
+    data class SessionTimer(val kind: SessionTimerKind, val secondsLeft: Long?) : StreamPrompt()
+}
+
+/** What a [StreamPrompt.SessionTimer] warns about. */
+enum class SessionTimerKind {
+    /** The session time limit (the plan's per-session cap) is near. */
+    LIMIT,
+
+    /** The session ends for lack of input. */
+    IDLE,
+
+    /** The maximum session time is near. */
+    MAX,
 }
 
 fun interface StreamSessionFactory {
