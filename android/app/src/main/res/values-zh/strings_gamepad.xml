@@ -29,7 +29,6 @@
     <string name="gamepad_move_duration">移动时长</string>
     <string name="gamepad_move">移动</string>
     <string name="gamepad_no_action_steps">暂无动作步骤，点击 + 添加</string>
-    <string name="gamepad_off">关</string>
     <string name="gamepad_reset">恢复默认值</string>
     <string name="gamepad_save_mapping">保存</string>
     <string name="gamepad_save">保存</string>
@@ -43,6 +42,5 @@
     <string name="gamepad_warning">提示</string>
     <string name="gamepad_joystick_title">虚拟按键摇杆布局</string>
     <string name="gamepad_grid">网格</string>
-    <string name="gamepad_gyro_aim">陀螺仪瞄准</string>
     <string name="gamepad_cover">封面屏幕</string>
 </resources>

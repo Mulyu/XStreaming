@@ -19,7 +19,6 @@
     <string name="gamepad_change_key">Change key</string>
     <string name="gamepad_close">Close</string>
     <string name="gamepad_confirm">Confirm</string>
-    <string name="gamepad_controller">Controller</string>
     <string name="gamepad_default_profile">Default</string>
     <string name="gamepad_delete">Delete</string>
     <string name="gamepad_disable">Disable</string>
@@ -28,10 +27,6 @@
     <string name="gamepad_enable_cover_controls">Enable on cover screen</string>
     <string name="gamepad_fixed">Fixed</string>
     <string name="gamepad_free">Free</string>
-    <string name="gamepad_gyro_activation">Gyro aim activation</string>
-    <string name="gamepad_gyro_sens_x">Gyro aim sensitivity X</string>
-    <string name="gamepad_gyro_sens_y">Gyro aim sensitivity Y</string>
-    <string name="gamepad_gyro_source">Gyro aim source</string>
     <string name="gamepad_hide">Hide</string>
     <string name="gamepad_hold_duration">Hold duration</string>
     <string name="gamepad_hold">Hold</string>
@@ -54,8 +49,6 @@
     <string name="gamepad_im_tab_virtual">Virtual controller</string>
     <string name="gamepad_im_unbound">Not assigned</string>
     <string name="gamepad_im_virtual_note">Edit the default layout, size and macros that every game starts from. Each game gets its own copy the first time it is launched, and you change that copy from the in-game customization.</string>
-    <string name="gamepad_invert_gyro_x">Invert gyro aim X</string>
-    <string name="gamepad_invert_gyro_y">Invert gyro aim Y</string>
     <string name="gamepad_invert_swipe_y">Invert swipe aim (vertical)</string>
     <string name="gamepad_left_stick">Left stick</string>
     <string name="gamepad_right_stick">Right stick</string>
@@ -65,7 +58,6 @@
     <string name="gamepad_move_duration">Move duration</string>
     <string name="gamepad_move">Move</string>
     <string name="gamepad_no_action_steps">No action steps, tap + to add</string>
-    <string name="gamepad_off">Off</string>
     <string name="gamepad_remove_key">Remove key</string>
     <string name="gamepad_reset_to_default">Reset to default</string>
     <string name="gamepad_reset_to_default_message">Reset this game\'s controller to the default? Your changes for this game will be lost.</string>
@@ -77,14 +69,12 @@
     <string name="gamepad_size">Size</string>
     <string name="gamepad_stick_macro">Stick macro</string>
     <string name="gamepad_stick">Stick</string>
-    <string name="gamepad_swap_xy">Swap X/Y</string>
     <string name="gamepad_swipe_accel">Swipe aim acceleration (0 = off)</string>
     <string name="gamepad_swipe_activation">Swipe aim activation</string>
     <string name="gamepad_swipe_sens">Swipe aim sensitivity (0 = off)</string>
     <string name="gamepad_swipe_aim">Swipe aim</string>
     <string name="gamepad_swipe_accel_desc">Boosts a fast swipe\'s turn speed on top of sensitivity, so a quick flick can spin the camera around without needing to raise sensitivity itself (which would also make slow, precise aim harder to control). Set to 0 for sensitivity alone to decide speed, like before.</string>
     <string name="gamepad_swipe_desc">A trackpad area you place in the layout: drag inside it to move the camera by how fast you swipe, like mobile shooters. Higher = faster. Set to 0 to turn it off. Tip: place the pad where your right thumb rests and hide the on-screen right stick.</string>
-    <string name="gamepad_this_device">This device</string>
     <string name="gamepad_toggle_hold">Toggle hold</string>
     <string name="gamepad_turbo">Turbo (auto-fire)</string>
     <string name="gamepad_wait_after">Wait after action</string>
@@ -128,7 +118,6 @@
     <string name="gamepad_mouse_3">Back button</string>
     <string name="gamepad_mouse_4">Forward button</string>
     <string name="gamepad_grid">Grid</string>
-    <string name="gamepad_gyro_aim">Gyro aim</string>
     <string name="gamepad_cover">Cover screen</string>
     <string name="gamepad_cover_idle">Start a game to use cover controls</string>
 </resources>

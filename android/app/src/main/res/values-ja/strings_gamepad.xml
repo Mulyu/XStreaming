@@ -15,7 +15,6 @@
     <string name="gamepad_change_key">キーを変更</string>
     <string name="gamepad_close">閉じる</string>
     <string name="gamepad_confirm">確認</string>
-    <string name="gamepad_controller">コントローラー</string>
     <string name="gamepad_default_profile">デフォルト</string>
     <string name="gamepad_delete">削除</string>
     <string name="gamepad_disable">無効</string>
@@ -24,10 +23,6 @@
     <string name="gamepad_enable_cover_controls">カバー画面で有効にする</string>
     <string name="gamepad_fixed">固定</string>
     <string name="gamepad_free">自由</string>
-    <string name="gamepad_gyro_activation">ジャイロエイムの発動条件</string>
-    <string name="gamepad_gyro_sens_x">ジャイロエイム感度（左右）</string>
-    <string name="gamepad_gyro_sens_y">ジャイロエイム感度（上下）</string>
-    <string name="gamepad_gyro_source">ジャイロエイムの入力元</string>
     <string name="gamepad_hide">非表示</string>
     <string name="gamepad_hold_duration">維持時間</string>
     <string name="gamepad_hold">ホールド</string>
@@ -50,8 +45,6 @@
     <string name="gamepad_im_tab_virtual">仮想コントローラー</string>
     <string name="gamepad_im_unbound">未割り当て</string>
     <string name="gamepad_im_virtual_note">すべてのゲームのもとになるデフォルトの配置・大きさ・マクロを編集します。ゲームごとのコントローラーは、初めて起動したときにデフォルトからコピーされ、ゲーム内のカスタマイズで変更できます。</string>
-    <string name="gamepad_invert_gyro_x">ジャイロエイムの左右反転</string>
-    <string name="gamepad_invert_gyro_y">ジャイロエイムの上下反転</string>
     <string name="gamepad_invert_swipe_y">スワイプエイムの上下反転</string>
     <string name="gamepad_left_stick">左スティック</string>
     <string name="gamepad_right_stick">右スティック</string>
@@ -61,7 +54,6 @@
     <string name="gamepad_move_duration">移動時間</string>
     <string name="gamepad_move">移動</string>
     <string name="gamepad_no_action_steps">ステップなし</string>
-    <string name="gamepad_off">オフ</string>
     <string name="gamepad_remove_key">キーを削除</string>
     <string name="gamepad_reset_to_default">デフォルトに戻す</string>
     <string name="gamepad_reset_to_default_message">このゲームのコントローラーをデフォルトの内容に戻します。このゲームでの変更は失われます。</string>
@@ -73,14 +65,12 @@
     <string name="gamepad_size">サイズ</string>
     <string name="gamepad_stick_macro">スティックマクロ</string>
     <string name="gamepad_stick">スティック</string>
-    <string name="gamepad_swap_xy">左右上下を入れ替え</string>
     <string name="gamepad_swipe_accel">スワイプエイム加速度（0で無効）</string>
     <string name="gamepad_swipe_activation">スワイプエイムの発動条件</string>
     <string name="gamepad_swipe_sens">スワイプエイム感度（0で無効）</string>
     <string name="gamepad_swipe_aim">スワイプエイム</string>
     <string name="gamepad_swipe_accel_desc">感度に加えて、速くスワイプしたときの旋回速度をさらに引き上げます。感度自体を上げずに素早い振り向きがしやすくなります（感度を上げると、ゆっくり狙う時の精密さが損なわれてしまいます）。0にすると今まで通り感度だけで速度が決まります。</string>
     <string name="gamepad_swipe_desc">レイアウトに置くトラックパッド領域です。その中を指でなぞった速さでカメラが動く、モバイルFPS風の操作です。大きいほど速くなります。0で無効。ヒント: 右親指の位置にパッドを置き、画面上の右スティックは非表示にすると快適です。</string>
-    <string name="gamepad_this_device">本体</string>
     <string name="gamepad_toggle_hold">トグルホールド</string>
     <string name="gamepad_turbo">連射（オートファイア）</string>
     <string name="gamepad_wait_after">動作後待機</string>
@@ -123,7 +113,6 @@
     <string name="gamepad_mouse_3">戻るボタン</string>
     <string name="gamepad_mouse_4">進むボタン</string>
     <string name="gamepad_grid">グリッド</string>
-    <string name="gamepad_gyro_aim">ジャイロエイム</string>
     <string name="gamepad_cover">カバー画面</string>
     <string name="gamepad_map_detail_press">割り当て先のボタン（下）として使う、コントローラーのボタンを押してください:</string>
     <string name="gamepad_map_detail_after">割り当てが終わると、この画面は自動で閉じます</string>

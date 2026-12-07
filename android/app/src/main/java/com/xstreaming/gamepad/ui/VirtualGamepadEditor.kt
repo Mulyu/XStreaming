@@ -54,18 +54,16 @@ import com.xstreaming.gamepad.model.GamepadLayout
 import com.xstreaming.gamepad.model.GamepadProfileStore
 import com.xstreaming.gamepad.model.MacroStep
 import com.xstreaming.gamepad.model.PickableKey
-import com.xstreaming.gamepad.model.SensorConfig
 import com.xstreaming.gamepad.model.SwipeConfig
 import java.util.Locale
 import kotlin.random.Random
 
-/** What the editor hands back on Save (RN onSave's four arguments). */
+/** What the editor hands back on Save (RN onSave's arguments; gyro aim was removed). */
 data class GamepadEditorResult(
     val buttons: List<ButtonConfig>,
     val swipe: SwipeConfig,
     /** 0 = fixed, 1 = free (RN joystickMode). */
     val joystickMode: Int,
-    val sensor: SensorConfig,
 )
 
 /** Writes everything the editor produced to [profile], as the RN pages do. */
@@ -73,7 +71,6 @@ fun GamepadProfileStore.saveEditorResult(profile: String, result: GamepadEditorR
     saveLayout(profile, result.buttons)
     setSwipeConfig(profile, result.swipe)
     setJoystickMode(profile, result.joystickMode)
-    setSensorConfig(profile, result.sensor)
 }
 
 /**
@@ -81,7 +78,7 @@ fun GamepadProfileStore.saveEditorResult(profile: String, result: GamepadEditorR
  * Settings (the default profile) and the in-game customization (a game's own
  * profile, S7). Drag a control to move it (its center snaps to a 20dp grid),
  * tap it for size / show / turbo / toggle-hold / macro options. The toolbar
- * opens swipe-aim and stick mode, gyro-aim, the cover-screen layout and the
+ * opens swipe-aim and stick mode, the cover-screen layout and the
  * GFN key picker. Nothing is written until Save; the cover layout keeps RN's
  * own Save in its overlay.
  *
@@ -127,12 +124,10 @@ private fun EditorSurface(
     var buttons by remember { mutableStateOf<List<ButtonConfig>>(emptyList()) }
     var swipe by remember { mutableStateOf(SwipeConfig()) }
     var stickMode by remember { mutableStateOf(1) }
-    var sensor by remember { mutableStateOf(SensorConfig()) }
     var showGrid by remember { mutableStateOf(true) }
     var current by remember { mutableStateOf("") }
     var showButtonModal by remember { mutableStateOf(false) }
     var showSwipeModal by remember { mutableStateOf(false) }
-    var showGyroModal by remember { mutableStateOf(false) }
     var coverMode by remember { mutableStateOf(false) }
     var keyPickerTarget by remember { mutableStateOf<String?>(null) }
     var editingStep by remember { mutableStateOf<MacroStepEdit?>(null) }
@@ -142,7 +137,6 @@ private fun EditorSurface(
         buttons = GamepadLayout.resolve(store.layout(profileName), surfaceW, surfaceH)
         swipe = store.swipeConfig(profileName)
         stickMode = if (store.joystickMode(profileName) == 0) 0 else 1
-        sensor = store.sensorConfig(profileName)
         showGrid = true
     }
 
@@ -264,7 +258,6 @@ private fun EditorSurface(
             showGrid = showGrid,
             onToggleGrid = { showGrid = !showGrid },
             onSwipe = { showSwipeModal = true },
-            onGyro = { showGyroModal = true },
             onCover = { coverMode = true },
             onAddKey = { keyPickerTarget = NEW_KEY },
             resetLabel = stringResource(if (onResetToDefault != null) R.string.gamepad_reset_to_default else R.string.gamepad_reset),
@@ -275,7 +268,7 @@ private fun EditorSurface(
                     buttons = GamepadLayout.buildDefault(surfaceW, surfaceH)
                 }
             },
-            onSave = { onSave(GamepadEditorResult(buttons, swipe, stickMode, sensor)) },
+            onSave = { onSave(GamepadEditorResult(buttons, swipe, stickMode)) },
             onCancel = onCancel,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -334,10 +327,6 @@ private fun EditorSurface(
             onStickMode = { stickMode = it },
             onDismiss = { showSwipeModal = false },
         )
-    }
-
-    if (showGyroModal) {
-        GyroDialog(sensor = sensor, onChange = { sensor = it }, onDismiss = { showGyroModal = false })
     }
 
     keyPickerTarget?.let { target ->
@@ -417,7 +406,6 @@ private fun EditorToolbar(
     showGrid: Boolean,
     onToggleGrid: () -> Unit,
     onSwipe: () -> Unit,
-    onGyro: () -> Unit,
     onCover: () -> Unit,
     onAddKey: () -> Unit,
     resetLabel: String,
@@ -452,7 +440,6 @@ private fun EditorToolbar(
             ToolbarDivider()
             ToolChip(stringResource(R.string.gamepad_grid), selected = showGrid, onClick = onToggleGrid)
             ToolChip(stringResource(R.string.gamepad_swipe_aim), onClick = onSwipe)
-            ToolChip(stringResource(R.string.gamepad_gyro_aim), onClick = onGyro)
             ToolChip(stringResource(R.string.gamepad_cover), onClick = onCover)
             ToolChip("+ " + stringResource(R.string.gamepad_add_a_key), onClick = onAddKey)
             ToolbarDivider()
@@ -789,48 +776,6 @@ private fun SwipeDialog(
         )
         SectionTitle(stringResource(R.string.gamepad_swipe_activation))
         RadioGroup(options = activationOptions(), selected = swipe.activation, onSelect = { onSwipe(swipe.copy(activation = it)) })
-        CloseButton(stringResource(R.string.gamepad_close), onDismiss)
-    }
-}
-
-@Composable
-private fun GyroDialog(sensor: SensorConfig, onChange: (SensorConfig) -> Unit, onDismiss: () -> Unit) {
-    EditorDialog(onDismiss = onDismiss) {
-        SectionTitle(stringResource(R.string.gamepad_gyro_source))
-        RadioGroup(
-            options = listOf(
-                stringResource(R.string.gamepad_off) to 0,
-                stringResource(R.string.gamepad_this_device) to 1,
-                stringResource(R.string.gamepad_controller) to 2,
-            ),
-            selected = sensor.mode,
-            onSelect = { onChange(sensor.copy(mode = it)) },
-        )
-        if (sensor.mode != 0) {
-            SectionTitle(stringResource(R.string.gamepad_gyro_activation))
-            RadioGroup(options = activationOptions(), selected = sensor.activation, onSelect = { onChange(sensor.copy(activation = it)) })
-            SectionTitle("${stringResource(R.string.gamepad_gyro_sens_x)}: ${sensor.sensitivityX}")
-            SnapSlider(
-                value = sensor.sensitivityX.toDouble(),
-                min = 1000.0,
-                max = 40000.0,
-                step = 500.0,
-                onChange = { onChange(sensor.copy(sensitivityX = it.toInt())) },
-            )
-            SectionTitle("${stringResource(R.string.gamepad_gyro_sens_y)}: ${sensor.sensitivityY}")
-            SnapSlider(
-                value = sensor.sensitivityY.toDouble(),
-                min = 1000.0,
-                max = 40000.0,
-                step = 500.0,
-                onChange = { onChange(sensor.copy(sensitivityY = it.toInt())) },
-            )
-            val disable = stringResource(R.string.gamepad_disable)
-            val enable = stringResource(R.string.gamepad_enable)
-            BoolSection(stringResource(R.string.gamepad_invert_gyro_x), sensor.invertX, { onChange(sensor.copy(invertX = it)) }, disable, enable)
-            BoolSection(stringResource(R.string.gamepad_invert_gyro_y), sensor.invertY, { onChange(sensor.copy(invertY = it)) }, disable, enable)
-            BoolSection(stringResource(R.string.gamepad_swap_xy), sensor.swapXY, { onChange(sensor.copy(swapXY = it)) }, disable, enable)
-        }
         CloseButton(stringResource(R.string.gamepad_close), onDismiss)
     }
 }
