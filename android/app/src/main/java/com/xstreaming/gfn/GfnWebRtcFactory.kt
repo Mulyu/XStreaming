@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import com.xstreaming.AudioConfig
 import com.xstreaming.LowLatencyDecoderConfig
+import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.webrtc.EglUtils
 import com.xstreaming.webrtc.H264AndSoftwareVideoDecoderFactory
 import com.xstreaming.webrtc.H264AndSoftwareVideoEncoderFactory
@@ -46,19 +47,31 @@ object GfnWebRtcFactory {
     fun eglContext(): EglBase.Context? = EglUtils.getRootEglBaseContext()
 
     private fun build(appContext: Context): PeerConnectionFactory {
+        Diagnostics.trace("webrtc", "factory: initialize (loads the native library)")
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(appContext).createInitializationOptions(),
         )
 
         val eglContext = EglUtils.getRootEglBaseContext()
+        val lowLatency = LowLatencyDecoderConfig.isEnabled(appContext)
+        Diagnostics.trace(
+            "webrtc",
+            "factory: shared EGL context=${eglContext != null} lowLatencyDecoder=$lowLatency " +
+                "stereo=${AudioConfig.isStereoEnabled(appContext)}",
+        )
 
         val encoderFactory: VideoEncoderFactory =
             if (eglContext != null) H264AndSoftwareVideoEncoderFactory(eglContext) else SoftwareVideoEncoderFactory()
         val decoderFactory: VideoDecoderFactory = when {
             eglContext == null -> SoftwareVideoDecoderFactory()
-            LowLatencyDecoderConfig.isEnabled(appContext) -> LowLatencyVideoDecoderFactory(eglContext)
+            lowLatency -> LowLatencyVideoDecoderFactory(eglContext)
             else -> H264AndSoftwareVideoDecoderFactory(eglContext)
         }
+        // The codec list is only for the log: a failure to build it must not stop the stream.
+        val decoders = runCatching {
+            decoderFactory.supportedCodecs.joinToString { it.name + (it.params["profile-level-id"]?.let { p -> ":$p" } ?: "") }
+        }.getOrElse { "unreadable (${it.javaClass.simpleName})" }
+        Diagnostics.trace("webrtc", "factory: decoders=$decoders")
 
         val stereoEnabled = AudioConfig.isStereoEnabled(appContext)
         val audioAttributes = AudioAttributes.Builder()
@@ -73,12 +86,14 @@ object GfnWebRtcFactory {
             .setUseStereoOutput(stereoEnabled)
             .createAudioDeviceModule()
 
+        Diagnostics.trace("webrtc", "factory: creating the PeerConnectionFactory")
         val built = PeerConnectionFactory.builder()
             .setVideoEncoderFactory(encoderFactory)
             .setVideoDecoderFactory(decoderFactory)
             .setAudioDeviceModule(adm)
             .createPeerConnectionFactory()
         adm.release()
+        Diagnostics.trace("webrtc", "factory: ready")
         return built
     }
 }

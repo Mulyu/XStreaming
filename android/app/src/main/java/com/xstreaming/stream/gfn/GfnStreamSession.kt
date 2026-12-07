@@ -17,6 +17,7 @@ import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.StreamState
 import com.xstreaming.stream.StreamStats
+import com.xstreaming.stream.StreamTrace
 import com.xstreaming.stream.TouchPointerEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -142,27 +143,41 @@ class GfnStreamSession(
 
     private suspend fun launch() {
         try {
+            StreamTrace.step(request, "launch requested appId=${request.appId}")
             setState(StreamState.Connecting(ConnectPhase.AUTHENTICATING))
             val jwt = auth.gfnJwt()
             if (jwt.isNullOrEmpty()) {
+                StreamTrace.step(request, "sign-in token missing")
                 setState(StreamState.Failed(appContext.getString(R.string.gfn_sign_in_required), retryable = false))
                 return
             }
+            StreamTrace.step(request, "sign-in token ok")
             token = jwt
             settingsRepository.reload()
             val settings = settingsRepository.settings.value
+            val streamSettings = GfnSettingsMapping.streamSettings(settings)
+            StreamTrace.step(
+                request,
+                "settings res=${streamSettings.resolution} fps=${streamSettings.fps} " +
+                    "maxMbps=${streamSettings.maxBitrateMbps} codec=${streamSettings.codec} " +
+                    "regionOverride=${settings.gfnRegion.isNotBlank()}",
+            )
             setState(StreamState.Connecting(ConnectPhase.PROVISIONING))
             val ready = cloudMatch.launch(
                 appId = request.appId,
                 token = jwt,
-                settings = GfnSettingsMapping.streamSettings(settings),
+                settings = streamSettings,
                 regionOverrideUrl = settings.gfnRegion.takeIf { it.isNotBlank() },
-                onCreated = { recordCloudSession(it) },
+                onCreated = {
+                    StreamTrace.step(request, "cloudmatch session created")
+                    recordCloudSession(it)
+                },
                 onProgress = { onQueueProgress(it) },
             )
             recordCloudSession(ready)
             if (stopped.get()) return
             regionLabel = GfnCloudMatchCodec.regionLabel(ready.streamingBaseUrl)
+            StreamTrace.step(request, "cloudmatch session ready region=$regionLabel")
 
             // Seat is ready. If the user left the app during the queue, tell them.
             if (!isAppInForeground()) {
@@ -177,6 +192,7 @@ class GfnStreamSession(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            StreamTrace.step(request, "launch failed ${e.javaClass.simpleName}: ${e.message}")
             stopKeepAlive()
             cancelReadyNotification()
             val c = client
@@ -187,9 +203,15 @@ class GfnStreamSession(
         }
     }
 
+    @Volatile private var lastQueueTraced = -1
+
     private fun onQueueProgress(p: GfnLaunchProgress) {
         if (stopped.get() || p.status != 1) return
         val n = p.queuePosition ?: 0
+        if (n != lastQueueTraced) {
+            lastQueueTraced = n
+            StreamTrace.step(request, "queue position=$n")
+        }
         val queued = n > 1
         val eta = GfnQueue.estimateEtaMinutes(n)
         showKeepAlive(
@@ -209,11 +231,14 @@ class GfnStreamSession(
     }
 
     private fun connect(session: GfnCloudMatchSession) {
+        StreamTrace.step(request, "webrtc: getting the peer connection factory")
         val factory = GfnWebRtcFactory.get(appContext)
+        StreamTrace.step(request, "webrtc: factory ready, creating client")
         val newClient = GfnWebRtcClient(
             session = session.toWebRtcSession(),
             factory = factory,
             onTrack = { video, audio ->
+                StreamTrace.step(request, "webrtc: remote track video=${video != null} audio=${audio != null}")
                 if (!stopped.get()) {
                     video?.let { onVideoTrack(it) }
                     audio?.let { remoteAudio = it }
@@ -228,10 +253,12 @@ class GfnStreamSession(
             client = null
             return
         }
+        StreamTrace.step(request, "webrtc: connecting signaling")
         newClient.connect()
     }
 
     private fun onConnectionState(s: GfnConnectionState, detail: String?) {
+        StreamTrace.step(request, "webrtc: ${s.name.lowercase()}" + (detail?.let { " ($it)" }.orEmpty()))
         if (stopped.get()) return
         when (s) {
             GfnConnectionState.CONNECTED -> {
@@ -302,6 +329,7 @@ class GfnStreamSession(
     private fun onFirstFrame() {
         if (firstFrameSeen) return
         firstFrameSeen = true
+        StreamTrace.step(request, "video: first decoded frame")
         // Removing a sink from inside its own onFrame can deadlock the
         // broadcaster; do it off the frame thread.
         scope.launch {
@@ -463,6 +491,7 @@ class GfnStreamSession(
 
     override fun stop() {
         if (!stopped.compareAndSet(false, true)) return
+        StreamTrace.step(request, "stop")
         val current = stateFlow.value
         if (current !is StreamState.Failed && current !is StreamState.Ended) {
             stateFlow.value = StreamState.Ended()

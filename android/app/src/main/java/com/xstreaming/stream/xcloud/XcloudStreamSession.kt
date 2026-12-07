@@ -13,6 +13,7 @@ import com.xstreaming.stream.ConnectPhase
 import com.xstreaming.stream.RumbleMotors
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
+import com.xstreaming.stream.StreamTrace
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.StreamState
 import com.xstreaming.stream.StreamStats
@@ -162,11 +163,17 @@ internal class XcloudStreamSession(
     private suspend fun connect() {
         try {
             settings = deps.settings()
+            StreamTrace.step(
+                request,
+                "launch requested res=${settings.resolution} codec=${settings.codec} pollHz=${settings.pollingRateHz}",
+            )
             stateFlow.value = StreamState.Connecting(ConnectPhase.AUTHENTICATING)
             val token = streamToken() ?: run {
+                StreamTrace.step(request, "sign-in token missing")
                 stateFlow.value = StreamState.Failed("Sign in to Xbox to stream", retryable = false)
                 return
             }
+            StreamTrace.step(request, "sign-in token ok")
             val sessionApi = XcloudSessionApi(
                 http = deps.http,
                 host = token.baseUri,
@@ -191,10 +198,14 @@ internal class XcloudStreamSession(
                 }
             }
 
+            StreamTrace.step(request, "session provisioned")
             enterPhase(ConnectPhase.SIGNALING)
+            StreamTrace.step(request, "webrtc: creating client")
             val rtc = createClient()
             val offer = rtc.awaitOffer()
+            StreamTrace.step(request, "signaling: offer created ${offer.length}B")
             val answer = sessionApi.sendSdpOffer(XcloudSdp.preferCodec(offer, settings.codec))
+            StreamTrace.step(request, "signaling: answer received ${answer.length}B")
             rtc.awaitRemote(answer)
 
             enterPhase(ConnectPhase.ICE)
@@ -335,6 +346,7 @@ internal class XcloudStreamSession(
     }
 
     private fun onTrack(video: VideoTrack?, audio: AudioTrack?) {
+        StreamTrace.step(request, "webrtc: remote track video=${video != null} audio=${audio != null}")
         if (stopped.get()) return
         video?.let { track ->
             videoTrack = track
@@ -351,6 +363,7 @@ internal class XcloudStreamSession(
     }
 
     private fun onPeerState(state: String, detail: String?) {
+        StreamTrace.step(request, "webrtc: $state" + (detail?.let { " ($it)" }.orEmpty()))
         if (stopped.get()) return
         when (state) {
             "connected" -> if (!streaming) {

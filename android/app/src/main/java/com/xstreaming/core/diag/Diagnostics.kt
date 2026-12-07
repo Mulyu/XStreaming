@@ -47,6 +47,8 @@ object Diagnostics {
         } catch (e: Throwable) {
             Log.w(TAG, "startup summary failed", e)
         }
+        // How the earlier processes ended (a native crash leaves no line of its own).
+        ExitReasons.reportAsync(app)
     }
 
     /** Disk writes happen off the caller's thread (it may be the UI thread mid-scroll). */
@@ -61,6 +63,29 @@ object Diagnostics {
         } catch (e: Throwable) {
             Log.w(TAG, "log failed", e)
         }
+    }
+
+    /**
+     * One step of a stream session. Unlike [log] it writes on the calling thread, so the
+     * line is on disk when this returns and survives a native crash in the step that
+     * follows (a hand-off to the writer thread could be lost). Appending a line takes
+     * well under a millisecond; when the log passes its 1MB cap it is trimmed, which takes
+     * longer. For steps that precede native work and session milestones, not per-frame
+     * or per-event lines (use [log] for those).
+     */
+    fun trace(tag: String, message: String) {
+        val context = appContext ?: return
+        write(context, tag, message)
+    }
+
+    /**
+     * For a worker thread that has its own place in line (the exit-reason report): writes on
+     * the calling thread, so the line is on disk when this returns and the shared [writer]
+     * queue stays short for [trace].
+     */
+    internal fun logDirect(tag: String, message: String) {
+        val context = appContext ?: return
+        write(context, tag, message)
     }
 
     /** For the crash handler: the process is about to die, so the line must be on disk first. */

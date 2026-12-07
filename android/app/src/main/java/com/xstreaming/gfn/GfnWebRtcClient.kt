@@ -1,5 +1,6 @@
 package com.xstreaming.gfn
 
+import com.xstreaming.core.diag.Diagnostics
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.DataChannel
@@ -165,6 +166,10 @@ class GfnWebRtcClient(
             }
             is GfnSignalingEvent.Offer -> {
                 clearOfferWatchdog()
+                Diagnostics.trace(
+                    "gfn",
+                    "signaling: offer received ${event.sdp.length}B video=${videoCodecOrder(event.sdp).joinToString(",")}",
+                )
                 try {
                     handleOffer(event.sdp)
                 } catch (e: Exception) {
@@ -263,6 +268,7 @@ class GfnWebRtcClient(
             override fun onRenegotiationNeeded() {}
         }
 
+        Diagnostics.trace("gfn", "peerconnection: creating (ice servers=${iceServers.size})")
         val connection = factory.createPeerConnection(rtcConfig, observer)
         if (connection == null) {
             setState(GfnConnectionState.FAILED, "createPeerConnection returned null")
@@ -272,9 +278,11 @@ class GfnWebRtcClient(
 
         createDataChannels(connection)
 
+        Diagnostics.trace("gfn", "peerconnection: setting the remote description")
         connection.setRemoteDescription(
             object : SdpObserver by NoopSdpObserver {
                 override fun onSetSuccess() {
+                    Diagnostics.trace("gfn", "peerconnection: remote description set")
                     safeCallback("setRemoteDescription.onSetSuccess") {
                         prepareMicTransceiver(connection, offerSdp)
                         answerOffer(connection)
@@ -304,6 +312,10 @@ class GfnWebRtcClient(
                         // the codec actually asked for so negotiation can't land on
                         // one that needs a slow software decode path under load.
                         var sdp = preferVideoCodec(answer.description, session.settings.codec)
+                        Diagnostics.trace(
+                            "gfn",
+                            "peerconnection: answer created video=${videoCodecOrder(sdp).joinToString(",")}",
+                        )
                         // Match the official web client: "b=AS:<kbps>" + "stereo=1".
                         sdp = mungeAnswerSdp(sdp, maxBitrateKbps)
                         val finalDescription = SessionDescription(SessionDescription.Type.ANSWER, sdp)
@@ -354,6 +366,7 @@ class GfnWebRtcClient(
 
         signaling.sendAnswer(GfnAnswer(finalSdp, nvstSdp))
         answerSent = true
+        Diagnostics.trace("gfn", "signaling: answer sent ${finalSdp.length}B nvst=${nvstSdp.length}B")
 
         // Flush candidates queued in both directions.
         val localQueued = queuedLocalIce.toList()
@@ -490,6 +503,7 @@ class GfnWebRtcClient(
         GfnInputClock.start()
         encoder.setProtocolVersion(version)
         inputReady = true
+        Diagnostics.log("gfn", "input: handshake protocol=$version")
         startInputHeartbeat()
     }
 
@@ -660,6 +674,7 @@ class GfnWebRtcClient(
     }
 
     fun dispose() {
+        Diagnostics.trace("gfn", "peerconnection: dispose")
         disposed = true
         clearOfferWatchdog()
         stopMic()

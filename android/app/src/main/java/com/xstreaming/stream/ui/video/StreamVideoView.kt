@@ -7,6 +7,7 @@ import android.opengl.GLES20
 import android.util.Log
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
+import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.webrtc.EglUtils
 import com.xstreaming.fsr.FsrVideoProcessor
 import com.xstreaming.stream.StreamSession
@@ -54,6 +55,7 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
     @Volatile private var fsrEnabled = false
     @Volatile private var fsrSharpness = 2f
     private var fsrInitialized = false
+    @Volatile private var frameSizeLogs = 0
     private var fallbackDrawer: GlRectDrawer? = null
 
     /** Called on the main thread with the decoded frame size (0x0 when cleared). */
@@ -64,6 +66,7 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
 
     private val events = object : RendererCommon.RendererEvents {
         override fun onFirstFrameRendered() {
+            Diagnostics.log("stream", "video: first frame rendered")
             post {
                 renderer.setBackgroundColor(Color.TRANSPARENT)
                 onFirstFrame?.invoke()
@@ -81,6 +84,10 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
                 }
             }
             if (changed) {
+                // Adaptive resolution can switch often: the first few sizes are enough for the log.
+                if (frameSizeLogs++ < MAX_FRAME_SIZE_LOGS) {
+                    Diagnostics.log("stream", "video: frame ${videoWidth}x$videoHeight rotation=$rotation")
+                }
                 post {
                     relayoutRenderer()
                     val (w, h) = displayedFrameSize()
@@ -183,6 +190,8 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
             Log.e(TAG, "No shared EGL context; cannot render video")
             return false
         }
+        frameSizeLogs = 0
+        Diagnostics.trace("stream", "video: renderer init (shared EGL context, FSR drawer)")
         try {
             renderer.init(egl, events, EglBase.CONFIG_PLAIN, FsrDrawer())
         } catch (e: Exception) {
@@ -201,6 +210,7 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
 
     private fun releaseRenderer() {
         if (!rendererReady) return
+        Diagnostics.log("stream", "video: renderer release")
         renderer.release()
         rendererReady = false
         synchronized(layoutLock) {
@@ -385,6 +395,7 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
 
     companion object {
         private const val TAG = "StreamVideoView"
+        private const val MAX_FRAME_SIZE_LOGS = 5
         private const val MODE_AUTO = 0
         private const val MODE_STRETCH = 1
         private const val MODE_ZOOM = 2

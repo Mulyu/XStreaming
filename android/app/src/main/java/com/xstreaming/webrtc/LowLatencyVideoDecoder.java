@@ -6,6 +6,8 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import com.xstreaming.core.diag.Diagnostics;
+
 import org.webrtc.EncodedImage;
 import org.webrtc.VideoCodecStatus;
 import org.webrtc.VideoDecoder;
@@ -30,8 +32,12 @@ class LowLatencyVideoDecoder implements VideoDecoder {
 
     @Override
     public VideoCodecStatus initDecode(Settings settings, Callback decodeCallback) {
+        Diagnostics.INSTANCE.trace("webrtc", "decoder: initDecode " + settings.width + "x" + settings.height
+                + " " + delegate.getImplementationName() + " (low-latency wrapper)");
         patchMediaCodecWrapperFactory();
-        return delegate.initDecode(settings, decodeCallback);
+        VideoCodecStatus status = delegate.initDecode(settings, decodeCallback);
+        Diagnostics.INSTANCE.trace("webrtc", "decoder: initDecode -> " + status);
+        return status;
     }
 
     @Override
@@ -209,6 +215,7 @@ class LowLatencyVideoDecoder implements VideoDecoder {
         }
 
         Log.i(TAG, "Applied low latency decoder format for codec=" + codecName);
+        Diagnostics.INSTANCE.trace("webrtc", "decoder: configuring " + codecName + " with the low-latency format");
     }
 
     private static boolean isQualcommDecoder(String codecName) {
