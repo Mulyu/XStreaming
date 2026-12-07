@@ -36,6 +36,17 @@ enum class HandshakePhase(val percent: Int) {
     }
 }
 
+/**
+ * The queue wait shown on the waiting screen. The session already carries the
+ * estimate it puts in its keep-alive notification ([StreamState.Queued.etaSeconds],
+ * from GfnQueue.estimateEtaMinutes), so this only rounds it up to whole minutes;
+ * null (hide it) when the provider has no estimate (xCloud) or it is not positive.
+ */
+fun queueEtaMinutes(state: StreamState): Int? {
+    val seconds = (state as? StreamState.Queued)?.etaSeconds ?: return null
+    return if (seconds > 0) (seconds + 59) / 60 else null
+}
+
 /** The control rail's input choices (StreamControlRail's StreamInputMode). */
 enum class StreamInputMode { OFF, GAMEPAD, MOUSE, TOUCH }
 

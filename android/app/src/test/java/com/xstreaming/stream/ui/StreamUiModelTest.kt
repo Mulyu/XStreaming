@@ -23,6 +23,23 @@ class StreamUiModelTest {
     }
 
     @Test
+    fun queueEtaMinutesRoundsUpAndHidesWhenUnknown() {
+        assertEquals(3, queueEtaMinutes(StreamState.Queued(position = 5, etaSeconds = 180)))
+        assertEquals(3, queueEtaMinutes(StreamState.Queued(position = 5, etaSeconds = 121)))
+        assertEquals(1, queueEtaMinutes(StreamState.Queued(position = 2, etaSeconds = 1)))
+        assertNull(queueEtaMinutes(StreamState.Queued(position = null)))
+        assertNull(queueEtaMinutes(StreamState.Queued(position = 5, etaSeconds = 0)))
+        assertNull(queueEtaMinutes(StreamState.Streaming))
+    }
+
+    @Test
+    fun queueEtaMatchesTheNotificationEstimate() {
+        // The session stores GfnQueue's estimate (minutes) * 60 in the state.
+        val minutes = com.xstreaming.stream.gfn.GfnQueue.estimateEtaMinutes(10)
+        assertEquals(minutes, queueEtaMinutes(StreamState.Queued(10, minutes * 60)))
+    }
+
+    @Test
     fun videoFormatCyclesThroughEveryOption() {
         var format = VideoFormat.AUTO
         val seen = mutableListOf<String>()

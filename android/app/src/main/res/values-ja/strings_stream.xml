@@ -3,6 +3,7 @@
 <resources>
     <string name="stream_phase_queue">順番待ち</string>
     <string name="stream_phase_queue_sub">%1$d 番目</string>
+    <string name="stream_phase_queue_sub_eta">%1$d 番目 · 想定待機 約%2$d分</string>
     <string name="stream_phase_handshake">ハンドシェイク</string>
     <string name="stream_phase_handshake_sub">セッションを認証中</string>
     <string name="stream_phase_negotiating">ネゴシエーション中</string>
