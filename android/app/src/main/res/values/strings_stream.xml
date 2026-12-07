@@ -3,6 +3,7 @@
 <resources>
     <string name="stream_phase_queue">In Queue</string>
     <string name="stream_phase_queue_sub">position %1$d</string>
+    <string name="stream_phase_queue_sub_eta">position %1$d · ~%2$d min wait</string>
     <string name="stream_phase_handshake">Handshake</string>
     <string name="stream_phase_handshake_sub">authorizing session</string>
     <string name="stream_phase_negotiating">Negotiating</string>
