@@ -1,6 +1,9 @@
 package com.xstreaming.e2e
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import com.xstreaming.core.ui.Palette
 import androidx.compose.ui.test.performClick
 import com.google.gson.JsonParser
 import androidx.compose.ui.test.performScrollTo
@@ -57,6 +60,37 @@ class SettingsE2eTest {
         assertTrue(saved.get("stereo_audio").asBoolean)
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         assertTrue(AudioConfig.isStereoEnabled(context))
+    }
+
+    // Regression: after the Scaffold was dropped (#553) nothing set LocalContentColor, so every row
+    // title (a Text with no explicit colour) fell back to black on the dark ground.
+    @Test
+    fun rowTitlesUseTheThemeTextColourNotTheDefaultBlack() {
+        e2e.network.stubEverything()
+        e2e.launchApp()
+        e2e.waitForText("Stub Racer")
+
+        e2e.compose.tab("Settings").performClick()
+        e2e.waitForText("Polling rate")
+        val layouts = mutableListOf<TextLayoutResult>()
+        e2e.compose.onNodeWithText("Polling rate").fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(layouts)
+        assertTrue("no text layout for the row title", layouts.isNotEmpty())
+        assertEquals(Palette.text, layouts.first().layoutInput.style.color)
+    }
+
+    @Test
+    fun checkForUpdatesRowReportsTheResult() {
+        e2e.network.stubEverything()
+        e2e.launchApp()
+        e2e.waitForText("Stub Racer")
+
+        e2e.compose.tab("Settings").performClick()
+        e2e.waitForText("Check for updates")
+        e2e.compose.onNodeWithText("Check for updates").performScrollTo().performClick()
+        // The stubbed release feed has no releases.
+        e2e.waitForText("You're on the latest version")
     }
 
     @Test

@@ -29,6 +29,19 @@ class UpdateReleaseTest {
         assertNull(UpdateRelease.parse("[]", 0, emptyList()))
     }
 
+    @Test fun evaluateKeepsNothingNewerApartFromCouldNotTell() {
+        val newer = UpdateRelease.evaluate("[" + release("Latest APK (build 120)", listOf("a.apk")) + "]", 100, emptyList())
+        assertEquals(120, (newer as UpdateRelease.Result.Newer).info.remoteBuild)
+        assertEquals(UpdateRelease.Result.UpToDate, UpdateRelease.evaluate("[" + release("Latest APK (build 100)", listOf("a.apk")) + "]", 100, emptyList()))
+        assertEquals(UpdateRelease.Result.UpToDate, UpdateRelease.evaluate("[]", 100, emptyList()))
+        // A newer build whose APK isn't uploaded (or isn't for this ABI) is "can't tell", never "up to date".
+        assertEquals(UpdateRelease.Result.Unreadable, UpdateRelease.evaluate("[" + release("Latest APK (build 120)", listOf("notes.txt")) + "]", 100, emptyList()))
+        assertEquals(UpdateRelease.Result.Unreadable, UpdateRelease.evaluate("[" + release("Latest APK (build 120)", listOf("xs-x86.apk")) + "]", 100, listOf("arm64-v8a")))
+        assertEquals(UpdateRelease.Result.Unreadable, UpdateRelease.evaluate("[" + release("no number", listOf("a.apk")) + "]", 0, emptyList()))
+        assertEquals(UpdateRelease.Result.Unreadable, UpdateRelease.evaluate("not json", 0, emptyList()))
+        assertEquals(UpdateRelease.Result.Unreadable, UpdateRelease.evaluate("{}", 0, emptyList()))
+    }
+
     @Test fun prefersTheRollingLatestRelease() {
         val json = "[" + release("Other (build 999)", listOf("o.apk"), tag = "v1") + "," +
             release("Latest APK (build 5)", listOf("l.apk")) + "]"

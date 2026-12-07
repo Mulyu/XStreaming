@@ -1,8 +1,10 @@
 package com.xstreaming.core.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * The app-wide Material 3 theme for native screens. Same colour roles as
@@ -41,5 +43,9 @@ private val XsColors = darkColorScheme(
 
 @Composable
 fun XsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = XsColors, content = content)
+    MaterialTheme(colorScheme = XsColors) {
+        // MaterialTheme (M3) leaves LocalContentColor at its black default; only Surface/Scaffold
+        // set it. Screens built from plain Columns need the theme's text colour as the baseline.
+        CompositionLocalProvider(LocalContentColor provides XsColors.onSurface, content = content)
+    }
 }

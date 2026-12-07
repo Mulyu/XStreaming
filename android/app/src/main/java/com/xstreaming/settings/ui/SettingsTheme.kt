@@ -1,8 +1,10 @@
 package com.xstreaming.settings.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 // Mirrors src/shared/config/theme.ts (react-native-paper MD3 roles filled
@@ -51,5 +53,10 @@ private val Colors = darkColorScheme(
 
 @Composable
 fun SettingsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, content = content)
+    MaterialTheme(colorScheme = Colors) {
+        // Material3's MaterialTheme does not set LocalContentColor (Surface/Scaffold do). Settings
+        // is a plain Column now, so without this every Text with no explicit color falls back to
+        // the default black and the row titles vanish on the dark ground.
+        CompositionLocalProvider(LocalContentColor provides Colors.onSurface, content = content)
+    }
 }
