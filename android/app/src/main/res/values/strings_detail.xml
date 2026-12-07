@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title detail screen (library/detail). -->
+<resources>
+    <string name="detail_play">Play</string>
+    <string name="detail_other_ways">Other ways to play</string>
+    <string name="detail_features">Features</string>
+    <string name="detail_release_date">Release date</string>
+    <string name="detail_screenshots">Screenshot</string>
+    <string name="detail_free">Free</string>
+    <string name="detail_prev">Previous screenshot</string>
+    <string name="detail_next">Next screenshot</string>
+    <string name="detail_feat_single">Single player</string>
+    <string name="detail_feat_multi">Online multiplayer</string>
+    <string name="detail_feat_coop">Co-op</string>
+    <string name="detail_feat_crossplat">Cross-platform play</string>
+    <string name="detail_feat_optimized">Optimized for Series X|S</string>
+    <string name="detail_feat_4k">4K Ultra HD</string>
+    <string name="detail_feat_hdr">HDR10</string>
+    <string name="detail_feat_dolbyvision">Dolby Vision</string>
+    <string name="detail_feat_atmos">Dolby Atmos</string>
+    <string name="detail_feat_dtsx">DTS:X</string>
+    <string name="detail_feat_spatial">Spatial sound</string>
+    <string name="detail_feat_achievements">Achievements</string>
+    <string name="detail_feat_cloudsaves">Cloud saves</string>
+    <string name="detail_screenshot_page" translatable="false">%1$d / %2$d</string>
+</resources>

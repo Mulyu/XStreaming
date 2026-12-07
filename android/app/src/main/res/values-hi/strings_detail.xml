@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title detail screen (library/detail). -->
+<resources>
+    <string name="detail_play">खेलें</string>
+    <string name="detail_other_ways">खेलने के अन्य तरीके</string>
+    <string name="detail_features">सुविधाएँ</string>
+    <string name="detail_release_date">रिलीज़ की तारीख़</string>
+    <string name="detail_screenshots">स्क्रीनशॉट</string>
+    <string name="detail_free">मुफ़्त</string>
+    <string name="detail_prev">पिछला स्क्रीनशॉट</string>
+    <string name="detail_next">अगला स्क्रीनशॉट</string>
+    <string name="detail_feat_single">सिंगल प्लेयर</string>
+    <string name="detail_feat_multi">ऑनलाइन मल्टीप्लेयर</string>
+    <string name="detail_feat_coop">को-ऑप</string>
+    <string name="detail_feat_crossplat">क्रॉस-प्लेटफ़ॉर्म प्ले</string>
+    <string name="detail_feat_optimized">Series X|S के लिए अनुकूलित</string>
+    <string name="detail_feat_4k">4K Ultra HD</string>
+    <string name="detail_feat_hdr">HDR10</string>
+    <string name="detail_feat_dolbyvision">Dolby Vision</string>
+    <string name="detail_feat_atmos">Dolby Atmos</string>
+    <string name="detail_feat_dtsx">DTS:X</string>
+    <string name="detail_feat_spatial">स्पैशियल साउंड</string>
+    <string name="detail_feat_achievements">उपलब्धियाँ</string>
+    <string name="detail_feat_cloudsaves">क्लाउड सेव</string>
+</resources>

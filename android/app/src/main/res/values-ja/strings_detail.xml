@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title detail screen (library/detail). -->
+<resources>
+    <string name="detail_play">プレイ</string>
+    <string name="detail_other_ways">ほかの方法</string>
+    <string name="detail_features">機能</string>
+    <string name="detail_release_date">発売日</string>
+    <string name="detail_screenshots">スクリーンショット</string>
+    <string name="detail_free">無料</string>
+    <string name="detail_prev">前のスクリーンショット</string>
+    <string name="detail_next">次のスクリーンショット</string>
+    <string name="detail_feat_single">シングルプレイヤー</string>
+    <string name="detail_feat_multi">オンラインマルチプレイ</string>
+    <string name="detail_feat_coop">協力プレイ</string>
+    <string name="detail_feat_crossplat">クロスプラットフォームプレイ</string>
+    <string name="detail_feat_optimized">Series X|S に最適化</string>
+    <string name="detail_feat_4k">4K Ultra HD</string>
+    <string name="detail_feat_hdr">HDR10</string>
+    <string name="detail_feat_dolbyvision">Dolby Vision</string>
+    <string name="detail_feat_atmos">Dolby Atmos</string>
+    <string name="detail_feat_dtsx">DTS:X</string>
+    <string name="detail_feat_spatial">空間サウンド</string>
+    <string name="detail_feat_achievements">実績</string>
+    <string name="detail_feat_cloudsaves">クラウドセーブ</string>
+</resources>
