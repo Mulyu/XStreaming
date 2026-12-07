@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -34,6 +35,9 @@ import androidx.compose.ui.unit.sp
  * app: the title row, the filter pill and the divider between two pill groups.
  */
 
+/** The tallest trailing control any tab puts in its title row (a 36dp round button). */
+private val TAB_HEADER_MIN_HEIGHT = 36.dp
+
 /** The tab's title row: [title], an optional [count], then [trailing] actions pushed to the end. */
 @Composable
 fun TabHeader(
@@ -46,7 +50,10 @@ fun TabHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
+            // Library's header carries 36dp action buttons; Chart and Settings carry none. Without a
+            // shared floor their rows were shorter and the content below sat at different heights.
+            .heightIn(min = TAB_HEADER_MIN_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

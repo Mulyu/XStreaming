@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,15 +85,20 @@ fun FocusRequester.requestFocusSafely(tag: String): Boolean =
         .onFailure { Diagnostics.logError("focus request failed: $tag", it) }
         .isSuccess
 
-/** True on Android TV / Google TV (leanback). */
-fun Context.isTelevision(): Boolean {
+/** What the hardware is: Android TV / Google TV (leanback), ignoring the user's UI-mode choice. */
+fun Context.isTelevisionDevice(): Boolean {
     val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
     return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
         packageManager.hasSystemFeature("android.software.leanback")
 }
 
+/** Whether to use the TV layout and behaviour: the device, unless Settings forces phone or TV. */
+fun Context.isTelevision(): Boolean = UiMode.resolve(UiMode.current(this), isTelevisionDevice())
+
 @Composable
 fun rememberIsTelevision(): Boolean {
     val context = LocalContext.current
-    return remember(context) { context.isTelevision() }
+    UiMode.current(context) // load the stored choice before observing it
+    val mode by UiMode.mode.collectAsState()
+    return remember(context, mode) { UiMode.resolve(mode, context.isTelevisionDevice()) }
 }

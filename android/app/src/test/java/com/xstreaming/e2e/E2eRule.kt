@@ -47,6 +47,7 @@ class E2eRule : TestRule {
     private val environment = object : ExternalResource() {
         override fun before() {
             MmkvDefault.useBackendForTest(store)
+            com.xstreaming.core.ui.UiMode.resetForTest()
             HttpStubHook.stub = network
             AppContainer.installForTest(
                 ApplicationProvider.getApplicationContext(),

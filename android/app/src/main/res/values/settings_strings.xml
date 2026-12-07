@@ -107,6 +107,11 @@
     <string name="try_another_sign_in_method">Try another sign-in method</string>
     <string name="ultra_low_latency_decoding">Ultra low latency decoding</string>
     <string name="UltraLowLatencyDecoderDesc">Enable ultra low latency decoding. Note that this feature does not work on all Android devices. Disable this option if black screen or other issues occur.</string>
+    <string name="ui_mode">UI mode</string>
+    <string name="UiModeDesc">Choose the phone or TV layout. Auto follows this device. Applies right away; a stream already running keeps its mode until it ends.</string>
+    <string name="ui_mode_auto">Auto</string>
+    <string name="ui_mode_phone">Phone</string>
+    <string name="ui_mode_tv">TV</string>
     <string name="stereo_audio">Stereo audio</string>
     <string name="StereoAudioDesc">Play stream audio in stereo. May add latency or audio glitches on some devices. Takes effect at the next stream start.</string>
     <string name="united_states1">United States 1</string>
@@ -130,6 +135,14 @@
     <string name="resolutionTips">\n1. 1080P(HQ) supports bitrates &gt;= 15 Mbps for higher clarity.\n2. Console streaming only supports 720P/1080P/1080P(HQ).\n3. 1440P is only supported by some xCloud games and is not supported for console streaming.\n4. Microsoft is adjusting xCloud resolution policy. Some Xbox Game Pass Ultimate games currently only support 720P/1440P.</string>
     <string name="debug_log_download">Download logs</string>
     <string name="debug_log_download_desc">Save the app log (crashes, startup info) to Downloads for troubleshooting</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_current">Current build: %1$s</string>
+    <string name="update_build_local">local build</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You\'re on the latest version</string>
+    <string name="update_available_found">Build %1$d is available. Use the update dialog to install it.</string>
+    <string name="update_in_progress">Build %1$d is already being downloaded or installed.</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Check your connection and try again.</string>
     <string name="debug_log_empty">No logs yet</string>
     <string name="debug_log_saved">Saved to Downloads: %1$s</string>
     <string name="debug_log_saved_file">Log saved</string>

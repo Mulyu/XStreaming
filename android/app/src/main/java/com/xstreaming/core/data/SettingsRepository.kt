@@ -22,6 +22,7 @@ class SettingsRepository(context: Context) {
     /** Re-read from storage (e.g. after the RN side or SettingsActivity wrote). */
     fun reload() {
         state.value = getSettings(appContext)
+        com.xstreaming.core.ui.UiMode.set(state.value.uiMode)
     }
 
     fun update(transform: (Settings) -> Settings) {

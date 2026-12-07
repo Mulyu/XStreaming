@@ -42,6 +42,7 @@ import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.PillGroupDivider
 import com.xstreaming.core.ui.TabHeader
+import com.xstreaming.core.ui.UiMode
 import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.core.diag.LogDownload
@@ -94,6 +95,9 @@ fun SettingsScreen(
     onOpenInputMapping: () -> Unit,
     onSettingsChanged: (Settings) -> Unit = {},
     onGfnAccountChanged: () -> Unit = {},
+    appBuild: Int = 0,
+    // Null hides the "Check for updates" row (screens/tests with no updater).
+    onCheckUpdate: (suspend () -> UpdateCheckOutcome)? = null,
 ) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(initialSettings) }
@@ -144,7 +148,7 @@ fun SettingsScreen(
         }
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (lane) {
-                SettingsLane.COMMON -> CommonLane(settings, ::update, onOpenInputMapping)
+                SettingsLane.COMMON -> CommonLane(settings, ::update, onOpenInputMapping, appBuild, onCheckUpdate)
                 SettingsLane.XBOX -> XboxLane(settings, ::update)
                 SettingsLane.GFN -> GfnLane(settings, ::update, onGfnAccountChanged)
             }
@@ -160,6 +164,8 @@ private fun CommonLane(
     settings: Settings,
     update: ((Settings) -> Settings) -> Unit,
     onOpenInputMapping: () -> Unit,
+    appBuild: Int,
+    onCheckUpdate: (suspend () -> UpdateCheckOutcome)?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -200,6 +206,19 @@ private fun CommonLane(
             update { it.copy(locale = v, localeFollowSystem = false) }
             restartApp(context)
         },
+    )
+
+    // Applies at once: every screen reads the layout through core/ui/UiMode.
+    ChoiceRow(
+        title = stringResource(R.string.ui_mode),
+        description = stringResource(R.string.UiModeDesc),
+        options = listOf(
+            SettingOption(UiMode.AUTO, stringResource(R.string.ui_mode_auto)),
+            SettingOption(UiMode.PHONE, stringResource(R.string.ui_mode_phone)),
+            SettingOption(UiMode.TV, stringResource(R.string.ui_mode_tv)),
+        ),
+        value = settings.uiMode,
+        onChange = { v -> update { it.copy(uiMode = v) } },
     )
 
     SectionLabel(stringResource(R.string.DisplaySettings))
@@ -296,6 +315,9 @@ private fun CommonLane(
             }
         },
     )
+    if (onCheckUpdate != null) {
+        UpdateCheckRow(appBuild = appBuild, check = onCheckUpdate)
+    }
 }
 
 /**

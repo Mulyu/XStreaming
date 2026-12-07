@@ -7,8 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.xstreaming.app.AppContainer
 import com.xstreaming.platform.PlatformLocale
+import com.xstreaming.platform.PlatformModule
+import com.xstreaming.platform.update.AppUpdater
 import com.xstreaming.settings.ui.SettingsScreen
 import com.xstreaming.settings.ui.SettingsTheme
+import com.xstreaming.settings.ui.UpdateCheckOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +37,7 @@ fun SettingsEntry(
     onOpenInputMapping: () -> Unit,
 ) {
     val baseContext = LocalContext.current
+    val updater = remember(container) { PlatformModule.get(container).updater }
     // Settings may have been written by the RN app since the repository last read.
     val initial = remember(container) {
         container.settings.reload()
@@ -61,6 +65,15 @@ fun SettingsEntry(
                     container.auth.reload()
                     accountRefreshScope.launch {
                         runCatching { container.catalog.refresh(force = true) }
+                    }
+                },
+                appBuild = updater.buildNumber,
+                onCheckUpdate = {
+                    when (val result = updater.checkManually()) {
+                        AppUpdater.ManualCheck.UpToDate -> UpdateCheckOutcome.UpToDate
+                        is AppUpdater.ManualCheck.Available -> UpdateCheckOutcome.Available(result.info.remoteBuild)
+                        is AppUpdater.ManualCheck.InProgress -> UpdateCheckOutcome.InProgress(result.info.remoteBuild)
+                        AppUpdater.ManualCheck.Failed -> UpdateCheckOutcome.Failed
                     }
                 },
             )

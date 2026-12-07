@@ -39,26 +39,42 @@ object UpdateRelease {
 
     data class Asset(val name: String, val url: String)
 
+    /** What the release feed says about this build. */
+    sealed class Result {
+        data class Newer(val info: UpdateInfo) : Result()
+
+        /** The feed is fine and has nothing newer (or no release at all). */
+        object UpToDate : Result()
+
+        /** The feed can't be used: not JSON, no build number, or a newer build with no APK for this device. */
+        object Unreadable : Result()
+    }
+
     /**
      * @param releasesJson the body of GET /repos/{owner}/{repo}/releases
      * @param currentBuild this app's CI build number (0 for local builds)
      * @param deviceAbis Build.SUPPORTED_ABIS, most preferred first
      * @return null when there's nothing newer, or the response can't be read
      */
-    fun parse(releasesJson: String, currentBuild: Int, deviceAbis: List<String>): UpdateInfo? {
+    fun parse(releasesJson: String, currentBuild: Int, deviceAbis: List<String>): UpdateInfo? =
+        (evaluate(releasesJson, currentBuild, deviceAbis) as? Result.Newer)?.info
+
+    /** [parse], keeping "nothing newer" apart from "couldn't tell" (a manual check must not claim the former for the latter). */
+    fun evaluate(releasesJson: String, currentBuild: Int, deviceAbis: List<String>): Result {
         val releases = try {
             JsonParser.parseString(releasesJson)
         } catch (e: Exception) {
-            return null
+            return Result.Unreadable
         }
-        if (!releases.isJsonArray || releases.asJsonArray.size() == 0) return null
+        if (!releases.isJsonArray) return Result.Unreadable
         val list = releases.asJsonArray.filter { it.isJsonObject }.map { it.asJsonObject }
+        if (list.isEmpty()) return Result.UpToDate
         // Prefer the rolling "latest" release; fall back to the newest one.
-        val release = list.firstOrNull { it.str("tag_name") == "latest" } ?: list.firstOrNull() ?: return null
+        val release = list.firstOrNull { it.str("tag_name") == "latest" } ?: list.first()
 
         val remoteBuild = BUILD_NUMBER.find(release.str("name").orEmpty())
-            ?.groupValues?.get(1)?.toIntOrNull() ?: return null
-        if (remoteBuild <= currentBuild) return null
+            ?.groupValues?.get(1)?.toIntOrNull() ?: return Result.Unreadable
+        if (remoteBuild <= currentBuild) return Result.UpToDate
 
         val assets = release.get("assets")?.takeIf { it.isJsonArray }?.asJsonArray
             ?.filter { it.isJsonObject }
@@ -68,18 +84,18 @@ object UpdateRelease {
                 Asset(name, obj.str("browser_download_url").orEmpty())
             }
             .orEmpty()
-        val apk = pickApk(assets, deviceAbis)
-
-        val pageUrl = release.str("html_url").orEmpty()
         // The RN updater offers nothing when there's no APK at all; same here.
-        if (apk == null) return null
-        return UpdateInfo(
-            remoteBuild = remoteBuild,
-            currentBuild = currentBuild,
-            notes = formatNotes(release.str("body").orEmpty()),
-            pageUrl = pageUrl,
-            apkUrl = apk.url.takeIf { it.isNotEmpty() },
-            apkName = apk.name,
+        val apk = pickApk(assets, deviceAbis) ?: return Result.Unreadable
+
+        return Result.Newer(
+            UpdateInfo(
+                remoteBuild = remoteBuild,
+                currentBuild = currentBuild,
+                notes = formatNotes(release.str("body").orEmpty()),
+                pageUrl = release.str("html_url").orEmpty(),
+                apkUrl = apk.url.takeIf { it.isNotEmpty() },
+                apkName = apk.name,
+            ),
         )
     }
 

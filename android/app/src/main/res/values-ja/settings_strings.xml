@@ -107,6 +107,11 @@
     <string name="try_another_sign_in_method">別のログイン方法を試す</string>
     <string name="ultra_low_latency_decoding">超低遅延デコード</string>
     <string name="UltraLowLatencyDecoderDesc">超低遅延デコードを有効にします。この機能はすべてのAndroid端末で動作するわけではありません。黒画面などの問題が発生した場合はこのオプションを無効にしてください。</string>
+    <string name="ui_mode">UIモード</string>
+    <string name="UiModeDesc">スマホ向けとテレビ向けのレイアウトを切り替えます。「自動」はこの端末に合わせます。すぐに反映されます（再生中のストリームは終了するまで元のモードのままです）。</string>
+    <string name="ui_mode_auto">自動</string>
+    <string name="ui_mode_phone">スマホ</string>
+    <string name="ui_mode_tv">テレビ</string>
     <string name="stereo_audio">ステレオ音声</string>
     <string name="StereoAudioDesc">ストリーム音声をステレオで再生します。端末によっては遅延や音の乱れが発生する場合があります。次回のストリーム開始時から有効になります。</string>
     <string name="united_states1">アメリカ 1</string>
@@ -130,6 +135,14 @@
     <string name="resolutionTips">1080P(HQ)には高速な通信環境が必要です。コンソールは最大1080Pまで対応しています。</string>
     <string name="debug_log_download">ログをダウンロード</string>
     <string name="debug_log_download_desc">アプリのログ(クラッシュ・起動情報)をダウンロードに保存して不具合の調査に使えます</string>
+    <string name="update_check">アップデートを確認</string>
+    <string name="update_check_current">現在のビルド: %1$s</string>
+    <string name="update_build_local">ローカルビルド</string>
+    <string name="update_checking">確認中…</string>
+    <string name="update_up_to_date">最新のバージョンです</string>
+    <string name="update_available_found">ビルド %1$d があります。表示されるダイアログから更新できます。</string>
+    <string name="update_in_progress">ビルド %1$d をダウンロード中、またはインストール中です。</string>
+    <string name="update_check_failed">アップデートを確認できませんでした。通信状況を確認してもう一度お試しください。</string>
     <string name="debug_log_empty">まだログがありません</string>
     <string name="debug_log_saved">ダウンロードに保存しました: %1$s</string>
     <string name="debug_log_saved_file">ログを保存しました</string>

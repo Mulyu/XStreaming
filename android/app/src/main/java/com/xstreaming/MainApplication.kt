@@ -13,6 +13,8 @@ class MainApplication : Application() {
         com.xstreaming.core.diag.Diagnostics.install(this)
         // Open the shared MMKV store before any screen, widget or service reads it.
         MmkvKeyValueStore.initialize(this)
+        // Load the phone/TV layout choice now so the first composition doesn't read storage.
+        com.xstreaming.core.ui.UiMode.current(this)
         com.xstreaming.library.RemoteImages.install(cacheDir)
     }
 }
