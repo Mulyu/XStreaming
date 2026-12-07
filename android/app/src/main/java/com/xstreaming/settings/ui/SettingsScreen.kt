@@ -1,6 +1,10 @@
 package com.xstreaming.settings.ui
 
 import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.core.diag.Diagnostics
+import com.xstreaming.core.diag.LogDownload
 import com.xstreaming.settings.GfnAccountLinkingApi
 import com.xstreaming.settings.GfnCatalogCache
 import com.xstreaming.settings.GfnCloudMatchApi
@@ -56,6 +63,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 // Mirrors SettingsView.tsx's Lane type/laneRow -- which tab is showing.
 private enum class SettingsLane { COMMON, XBOX, GFN }
@@ -171,6 +179,18 @@ private fun CommonLane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exportingLog by remember { mutableStateOf(false) }
+    // API < 29 only: set while the file picker is open. Just the offered file name, which survives
+    // a recreation (the log itself, up to ~1 MB, is too big for saved state): the result callback
+    // reads the log again.
+    var pendingLogName by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickLogLocation = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        pendingLogName = null
+        if (uri != null) {
+            scope.launch { saveDebugLogToUri(context, uri) }
+        }
+    }
 
     SectionLabel(stringResource(R.string.BasesSettings))
     ChoiceRow(
@@ -264,11 +284,20 @@ private fun CommonLane(
         title = stringResource(R.string.debug_log_download),
         description = stringResource(R.string.debug_log_download_desc),
         onClick = {
-            if (!exportingLog) {
+            if (!exportingLog && pendingLogName == null) {
                 exportingLog = true
                 scope.launch {
                     try {
-                        shareDebugLog(context)
+                        downloadDebugLog(context) { name ->
+                            try {
+                                pickLogLocation.launch(name)
+                                pendingLogName = name
+                            } catch (e: Exception) {
+                                // ActivityNotFoundException: no file picker on this device (some TV /
+                                // stripped-down ROMs). Nothing is pending, so the row stays usable.
+                                toast(context, context.getString(R.string.debug_log_failed))
+                            }
+                        }
                     } finally {
                         exportingLog = false
                     }
@@ -279,56 +308,64 @@ private fun CommonLane(
 }
 
 /**
- * Shares app_debug.log through the system share sheet (a copy under the
- * cache's `exports/`, which filepaths.xml already exposes), or says there is
- * nothing to share yet.
+ * Saves the redacted app_debug.log to the device's Downloads folder, or says
+ * there is nothing to save yet. Below API 29 (no MediaStore.Downloads) it
+ * hands the suggested file name to [pickLocation], which opens the system
+ * file picker; [saveDebugLogToUri] then writes the chosen document.
  */
-private suspend fun shareDebugLog(context: Context) {
-    var exportFailed = false
-    // Reading and copying up to ~1 MB: off the UI thread.
-    val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+private suspend fun downloadDebugLog(context: Context, pickLocation: (name: String) -> Unit) {
+    val name = LogDownload.fileName(System.currentTimeMillis())
+    // Reading up to ~1 MB and writing it: off the UI thread.
+    val outcome = withContext(Dispatchers.IO) {
         try {
-            com.xstreaming.core.diag.Diagnostics.exportLogFile(context)
+            LogDownload.deleteLegacyShareCopies(context)
+            val text = LogDownload.redactedLog(context) ?: return@withContext LogOutcome.Empty
+            if (LogDownload.canSaveDirectly()) {
+                LogOutcome.Saved(LogDownload.saveToDownloads(context, name, text))
+            } else {
+                LogOutcome.NeedsLocation
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            com.xstreaming.core.diag.Diagnostics.logError("log export", e)
-            exportFailed = true
-            null
+            Diagnostics.logError("log download", e)
+            LogOutcome.Failed
         }
     }
-    if (file == null) {
-        if (exportFailed) {
-            android.widget.Toast.makeText(context, R.string.debug_log_failed, android.widget.Toast.LENGTH_LONG).show()
-            return
-        }
-        android.widget.Toast.makeText(context, R.string.debug_log_empty, android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
-    val uri = try {
-        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-    } catch (e: IllegalArgumentException) {
-        android.widget.Toast.makeText(context, R.string.debug_log_failed, android.widget.Toast.LENGTH_LONG).show()
-        return
-    }
-    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-        putExtra(android.content.Intent.EXTRA_SUBJECT, file.name)
-        clipData = android.content.ClipData.newRawUri(null, uri)
-        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    val chooser = android.content.Intent.createChooser(send, context.getString(R.string.debug_log_download))
-    // Application/Activity context: only an Activity context can start without NEW_TASK.
-    var host: Context = context
-    while (host is android.content.ContextWrapper && host !is android.app.Activity) host = host.baseContext
-    if (host !is android.app.Activity) chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(chooser)
-    } catch (e: android.content.ActivityNotFoundException) {
-        android.widget.Toast.makeText(context, R.string.debug_log_no_app, android.widget.Toast.LENGTH_LONG).show()
+    when (outcome) {
+        LogOutcome.Empty -> toast(context, context.getString(R.string.debug_log_empty))
+        LogOutcome.Failed -> toast(context, context.getString(R.string.debug_log_failed))
+        is LogOutcome.Saved -> toast(context, context.getString(R.string.debug_log_saved, outcome.savedName))
+        LogOutcome.NeedsLocation -> pickLocation(name)
     }
 }
+
+/** API < 29: writes the log to the document the user picked. */
+private suspend fun saveDebugLogToUri(context: Context, uri: Uri) {
+    val ok = withContext(Dispatchers.IO) {
+        try {
+            val text = LogDownload.redactedLog(context) ?: throw IOException("The log is empty")
+            LogDownload.saveToUri(context, uri, text)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Diagnostics.logError("log download", e)
+            false
+        }
+    }
+    toast(context, context.getString(if (ok) R.string.debug_log_saved_file else R.string.debug_log_failed))
+}
+
+private sealed interface LogOutcome {
+    object Empty : LogOutcome
+    object Failed : LogOutcome
+    class Saved(val savedName: String) : LogOutcome
+    object NeedsLocation : LogOutcome
+}
+
+private fun toast(context: Context, message: String) =
+    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
 // Mirrors SettingsView.tsx's 'xbox' lane: SectionAccount (the Xbox account
 // row + its playtime row), SectionVideo (resolution/codec),
