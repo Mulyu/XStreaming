@@ -118,6 +118,29 @@ class DetailLogicTest {
         assertEquals(50, bar.discountPercent)
     }
 
+    @Test fun priceBarShowsSteamsSaleWhenXboxIsFullPrice() {
+        val bar = PriceBar.of(
+            PriceInfo(listPrice = 30.0, msrp = 30.0, currencyCode = "USD", onSale = false),
+            SteamPriceInfo("USD", initial = 3000, final = 2400, discountPercent = 20),
+            gamePass = false,
+            format = ::format,
+        )
+        assertEquals("USD 24", bar.current)
+        assertEquals("USD 30", bar.original)
+        assertEquals(20, bar.discountPercent)
+    }
+
+    @Test fun priceBarKeepsXboxWhenItsSaleIsAsBigOrBigger() {
+        val xbox = PriceInfo(listPrice = 15.0, msrp = 20.0, currencyCode = "USD", onSale = true)
+        val tie = PriceBar.of(xbox, SteamPriceInfo("USD", 2000, 1500, 25), false, ::format)
+        assertEquals("$15.00", tie.current)
+        val xboxBigger = PriceBar.of(xbox, SteamPriceInfo("USD", 2000, 1800, 10), false, ::format)
+        assertEquals(25, xboxBigger.discountPercent)
+        // Steam at full price never replaces the Xbox price.
+        val steamFull = PriceBar.of(PriceInfo(30.0, 30.0, "USD", false), SteamPriceInfo("USD", 2500, 2500, 0), false, ::format)
+        assertEquals("$30.00", steamFull.current)
+    }
+
     @Test fun freeTitlesAreMarkedFreeNotZero() {
         assertTrue(PriceBar.of(PriceInfo(0.0, 0.0, "USD", false), null, false, ::format).free)
         assertTrue(PriceBar.of(null, SteamPriceInfo("USD", 0, 0, 0), false, ::format).free)

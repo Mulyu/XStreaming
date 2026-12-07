@@ -10,6 +10,7 @@ import com.xstreaming.catalog.CatalogTitle
 import com.xstreaming.catalog.GfnCatalogClient
 import com.xstreaming.catalog.PopularOrderClient
 import com.xstreaming.catalog.SteamPriceClient
+import com.xstreaming.catalog.SteamPriceFetch
 import com.xstreaming.catalog.SteamPriceInfo
 import com.xstreaming.catalog.XcloudCatalogClient
 import com.xstreaming.chart.StorePrice
@@ -58,6 +59,10 @@ class LibraryExtrasLoader(
     // Signatures of what is already loaded or loading, as the RN refs were.
     @Volatile private var priceSig = ""
     @Volatile private var steamSig = ""
+    /** Steam ids the last sweep could not get an answer for, and when they may be asked again. */
+    @Volatile private var steamFailed: Set<String> = emptySet()
+    @Volatile private var steamRetryAt = 0L
+    @Volatile private var steamRetrying = false
     @Volatile private var releaseIds: Set<String> = emptySet()
     @Volatile private var popularMarket = ""
     private val gfnRankLoading = HashSet<String>()
@@ -175,21 +180,70 @@ class LibraryExtrasLoader(
         if (appIds.isEmpty()) return
         val cc = deviceRegion()?.uppercase(Locale.ROOT) ?: "US"
         val sig = "$cc:${appIds.size}"
-        if (steamSig == sig) return
+        if (steamSig == sig) {
+            retryMissingSteamPrices(cc, sig)
+            return
+        }
         steamSig = sig
+        steamFailed = emptySet()
         scope.launch {
             val cache = readSteamCache(cc)
             if (cache != null) {
-                mutableState.update { it.copy(steamPrices = cache.first) }
+                // What this session already holds is newer than the cache.
+                mutableState.update { it.copy(steamPrices = cache.first + it.steamPrices) }
                 if (cache.second == sig) return@launch
             }
-            val fetched = runCatching { SteamPriceClient.fetchPrices(appIds, cc) }.getOrDefault(emptyMap())
-            if (fetched.isEmpty()) {
+            val fetched = runCatching { SteamPriceClient.fetchPricesDetailed(appIds, cc) }
+                .getOrDefault(SteamPriceFetch(emptyMap(), appIds.toSet()))
+            if (fetched.prices.isEmpty()) {
                 steamSig = ""
                 return@launch
             }
-            mutableState.update { it.copy(steamPrices = it.steamPrices + fetched) }
-            saveSteamCache(mutableState.value.steamPrices, cc, sig)
+            mutableState.update { it.copy(steamPrices = it.steamPrices + fetched.prices) }
+            noteSteamSweep(fetched, cc, sig)
+        }
+    }
+
+    /**
+     * After a sweep Steam throttled part of, the ids it missed are asked for again on a later
+     * catalog update (not the whole catalog, and not before the cooldown), so those titles do not
+     * go without their Steam sale until the cache expires.
+     */
+    private fun retryMissingSteamPrices(cc: String, sig: String) {
+        val missing = steamFailed
+        if (missing.isEmpty() || steamRetrying || now() < steamRetryAt) return
+        steamRetrying = true
+        scope.launch {
+            try {
+                val fetched = runCatching { SteamPriceClient.fetchPricesDetailed(missing.toList(), cc) }
+                    .getOrDefault(SteamPriceFetch(emptyMap(), missing))
+                if (fetched.prices.isNotEmpty()) mutableState.update { it.copy(steamPrices = it.steamPrices + fetched.prices) }
+                noteSteamSweep(fetched, cc, sig)
+            } finally {
+                steamRetrying = false
+            }
+        }
+    }
+
+    /**
+     * Keeps what a sweep got. Only a complete sweep is saved as done for this catalog; a partial
+     * one is saved with an empty signature, so the next app start asks again too.
+     */
+    private fun noteSteamSweep(fetched: SteamPriceFetch, cc: String, sig: String) {
+        steamFailed = fetched.failedIds
+        steamRetryAt = if (fetched.complete) 0L else now() + STEAM_RETRY_COOLDOWN_MS
+        saveSteamCache(mutableState.value.steamPrices, cc, if (fetched.complete) sig else "")
+    }
+
+    /**
+     * Steam prices fetched elsewhere (the title detail asks Steam afresh each time it opens) so the
+     * list shows the same sale the detail does instead of a cache up to a day old.
+     */
+    fun mergeSteamPrices(prices: Map<String, SteamPriceInfo>) {
+        if (prices.isEmpty()) return
+        mutableState.update { current ->
+            if (prices.all { (id, p) -> current.steamPrices[id] == p }) current
+            else current.copy(steamPrices = current.steamPrices + prices)
         }
     }
 
@@ -342,6 +396,7 @@ class LibraryExtrasLoader(
         const val GFN_POPULAR = "popular"
         const val GFN_NEWEST = "newest"
         const val TTL_MS = 24L * 60 * 60 * 1000
+        private const val STEAM_RETRY_COOLDOWN_MS = 5L * 60 * 1000
 
         /** gfnCatalog.ts's GFN_SORT_MOST_POPULAR / GFN_SORT_LAST_ADDED. */
         const val GFN_SORT_MOST_POPULAR = "itemMetadata.gfnPopularityRank:ASC,sortName:ASC"

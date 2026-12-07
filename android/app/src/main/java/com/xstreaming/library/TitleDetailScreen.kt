@@ -141,6 +141,8 @@ internal fun TitleDetailScreen(
         if (steamIds.isEmpty()) return@LaunchedEffect
         val cc = Locale.getDefault().country.takeIf { it.length == 2 } ?: "US"
         steamPrices = SteamPriceClient.fetchPrices(steamIds, cc)
+        // The list shows these too, instead of a cache up to a day old.
+        library.extras.mergeSteamPrices(steamPrices)
     }
 
     // A GFN launch waiting on the sign-in dialog.

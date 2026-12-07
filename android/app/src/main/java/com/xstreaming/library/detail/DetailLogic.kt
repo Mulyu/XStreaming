@@ -10,6 +10,9 @@ import com.xstreaming.chart.RatingInfo
 import com.xstreaming.chart.StorePrice
 import com.xstreaming.chart.StoreRating
 import com.xstreaming.library.CatalogPreference
+import com.xstreaming.library.Sale
+import com.xstreaming.library.SaleProvider
+import com.xstreaming.library.SaleRule
 import java.text.DateFormat
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -90,8 +93,10 @@ internal data class PriceBar(
 
     companion object {
         /**
-         * The Microsoft Store price when there is one, else Steam's (formatted through [format],
-         * which takes minor units). Game Pass adds its chip whatever the price is.
+         * The service with the bigger sale ([SaleRule]: Xbox on a tie), else the Microsoft Store
+         * price when there is one, else Steam's (formatted through [format], which takes minor
+         * units). A title at full price on Xbox but discounted on Steam therefore shows Steam's
+         * sale here, as it does on the list card. Game Pass adds its chip whatever the price is.
          */
         fun of(
             xbox: PriceInfo?,
@@ -99,7 +104,12 @@ internal data class PriceBar(
             gamePass: Boolean,
             format: (amountMinor: Long, currency: String) -> String,
         ): PriceBar {
-            if (xbox != null) {
+            val xboxPercent = if (xbox != null && StorePrice.isSaleForDisplay(xbox)) StorePrice.discountPercent(xbox) else 0
+            val steamPercent = if (steam != null && steam.final > 0L && steam.discountPercent > 0) steam.discountPercent else 0
+            val steamWins = steam != null &&
+                SaleRule.best(listOf(Sale(xboxPercent, SaleProvider.XBOX), Sale(steamPercent, SaleProvider.GFN))).provider ==
+                SaleProvider.GFN && steamPercent > 0
+            if (xbox != null && !steamWins) {
                 val sale = StorePrice.isSaleForDisplay(xbox)
                 if (xbox.listPrice <= 0.0) {
                     return PriceBar(free = true, current = null, original = null, discountPercent = null, gamePass = gamePass)
