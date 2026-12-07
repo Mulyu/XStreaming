@@ -32,9 +32,6 @@
     <string name="stream_position_top">Top</string>
     <string name="stream_position_center">Center</string>
     <string name="stream_position_bottom">Bottom</string>
-    <string name="stream_aspect_ratio">Keep aspect ratio (16:9)</string>
-    <string name="stream_stretch">Stretch</string>
-    <string name="stream_zoom">Zoom</string>
     <string name="stream_fsr">FSR</string>
     <string name="stream_group_session">Session</string>
     <string name="stream_press_nexus">Press Nexus</string>

@@ -63,7 +63,6 @@ internal data class RailState(
     val coverAvailable: Boolean = false,
     val coverOn: Boolean = false,
     val screenPosition: ScreenPosition,
-    val videoFormat: String,
     val fsr: Boolean,
 )
 
@@ -79,7 +78,6 @@ internal interface RailActions {
     fun setShowPerf(enabled: Boolean)
     fun setCoverControls(enabled: Boolean)
     fun setScreenPosition(position: ScreenPosition)
-    fun cycleVideoFormat()
     fun setFsr(enabled: Boolean)
     fun pressNexus()
     fun disconnect()
@@ -252,7 +250,6 @@ private fun ColumnScope.ConnectedGroups(state: RailState, actions: RailActions, 
             ) { actions.setScreenPosition(position) }
         }
         SegmentRow(positions, accent, null)
-        RailButton(RailIcons.AspectRatio, videoFormatLabel(state.videoFormat), accent = accent) { actions.cycleVideoFormat() }
         RailButton(RailIcons.AutoFix, stringResource(R.string.stream_fsr), active = state.fsr, toggle = true, accent = accent) {
             actions.setFsr(!state.fsr)
         }
@@ -271,14 +268,6 @@ internal fun railPositionIcon(position: ScreenPosition): ImageVector = when (pos
     ScreenPosition.TOP -> RailIcons.AlignTop
     ScreenPosition.CENTER -> RailIcons.AlignCenter
     ScreenPosition.BOTTOM -> RailIcons.AlignBottom
-}
-
-@Composable
-private fun videoFormatLabel(format: String): String = when (format.trim()) {
-    VideoFormat.AUTO -> stringResource(R.string.stream_aspect_ratio)
-    VideoFormat.STRETCH -> stringResource(R.string.stream_stretch)
-    VideoFormat.ZOOM -> stringResource(R.string.stream_zoom)
-    else -> format.trim()
 }
 
 private class Segment(val icon: ImageVector, val label: String, val active: Boolean, val onClick: () -> Unit)

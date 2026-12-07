@@ -61,53 +61,24 @@ enum class ScreenPosition(val key: String) {
     }
 }
 
-/**
- * The "video_format" setting: "" (keep the stream's own aspect), "Stretch",
- * "Zoom" or a fixed "W:H". The rail's button cycles [OPTIONS] in order.
- */
-object VideoFormat {
-    const val AUTO = ""
-    const val STRETCH = "Stretch"
-    const val ZOOM = "Zoom"
-
-    val OPTIONS = listOf(AUTO, STRETCH, ZOOM, "16:10", "18:9", "20:9", "21:9", "4:3")
-
-    fun next(current: String?): String {
-        val index = OPTIONS.indexOf(current?.trim().orEmpty())
-        return OPTIONS[(index + 1) % OPTIONS.size]
-    }
-
-    /** Width / height of a fixed "W:H" format, or 0 when [format] is not one. */
-    fun aspectRatio(format: String?): Float {
-        val parts = format?.trim()?.split(":") ?: return 0f
-        if (parts.size != 2) return 0f
-        val w = parts[0].toFloatOrNull() ?: return 0f
-        val h = parts[1].toFloatOrNull() ?: return 0f
-        return if (w > 0f && h > 0f) w / h else 0f
-    }
-}
-
 data class VideoRect(val x: Float, val y: Float, val width: Float, val height: Float) {
     fun contains(px: Float, py: Float): Boolean = px >= x && px <= x + width && py >= y && py <= y + height
 }
 
 /**
  * Where the picture sits inside a [width] x [height] box, the way the video
- * view lays it out (NativeTouchOverlay.resolveVideoRect). [streamAspect] is
- * the decoded frame's aspect when known; RN always assumed 16:9.
+ * view lays it out (NativeTouchOverlay.resolveVideoRect). The picture always
+ * keeps the stream's own aspect; [streamAspect] is the decoded frame's aspect
+ * when known; RN always assumed 16:9.
  */
 fun resolveVideoRect(
     width: Float,
     height: Float,
-    videoFormat: String?,
     position: ScreenPosition,
     streamAspect: Float = 16f / 9f,
 ): VideoRect {
     if (width <= 0f || height <= 0f) return VideoRect(0f, 0f, 1f, 1f)
-    val format = videoFormat?.trim().orEmpty()
-    if (format == VideoFormat.STRETCH || format == VideoFormat.ZOOM) return VideoRect(0f, 0f, width, height)
-    val fixed = VideoFormat.aspectRatio(format)
-    val aspect = if (fixed > 0f) fixed else if (streamAspect > 0f) streamAspect else 16f / 9f
+    val aspect = if (streamAspect > 0f) streamAspect else 16f / 9f
     val containerAspect = width / height
     val fittedWidth = if (containerAspect > aspect) height * aspect else width
     val fittedHeight = if (containerAspect > aspect) height else width / aspect

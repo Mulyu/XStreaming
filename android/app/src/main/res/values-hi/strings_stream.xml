@@ -13,9 +13,6 @@
     <string name="stream_position_top">ऊपर</string>
     <string name="stream_position_center">बीच</string>
     <string name="stream_position_bottom">नीचे</string>
-    <string name="stream_aspect_ratio">पहलू अनुपात</string>
-    <string name="stream_stretch">स्ट्रेच</string>
-    <string name="stream_zoom">ज़ूम</string>
     <string name="stream_press_nexus">Nexus दबाएं</string>
     <string name="stream_disconnect">डिस्कनेक्ट करें</string>
     <string name="stream_connecting">कनेक्ट हो रहा है...</string>

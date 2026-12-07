@@ -13,9 +13,6 @@
     <string name="stream_position_top">위</string>
     <string name="stream_position_center">가운데</string>
     <string name="stream_position_bottom">아래</string>
-    <string name="stream_aspect_ratio">화면 비율</string>
-    <string name="stream_stretch">늘리기</string>
-    <string name="stream_zoom">확장</string>
     <string name="stream_press_nexus">Nexus 누르기</string>
     <string name="stream_disconnect">연결 끊기</string>
     <string name="stream_connecting">연결 중...</string>
