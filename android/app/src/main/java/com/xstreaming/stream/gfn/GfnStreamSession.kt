@@ -13,6 +13,7 @@ import com.xstreaming.gfn.GfnWebRtcFactory
 import com.xstreaming.input.GamepadFrame
 import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
+import com.xstreaming.settings.parseGfnResolution
 import com.xstreaming.stream.ConnectPhase
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
@@ -159,7 +160,8 @@ class GfnStreamSession(
             val streamSettings = GfnSettingsMapping.streamSettings(settings)
             StreamTrace.step(
                 request,
-                "settings res=${streamSettings.resolution} fps=${streamSettings.fps} " +
+                "settings res=${streamSettings.resolution} " +
+                    "ratio=${parseGfnResolution(streamSettings.resolution)?.ratio ?: "?"} fps=${streamSettings.fps} " +
                     "maxMbps=${streamSettings.maxBitrateMbps} codec=${streamSettings.codec} " +
                     "regionOverride=${settings.gfnRegion.isNotBlank()}",
             )

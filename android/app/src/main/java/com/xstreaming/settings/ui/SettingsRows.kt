@@ -49,7 +49,11 @@ val XboxAccent = Color(0xFF3FBF3F)
 val GfnAccent = Color(0xFF76B900)
 
 /** One labeled value this settings row can be set to. */
-data class SettingOption<T>(val value: T, val label: String)
+/**
+ * One choice in a [ChoiceRow]. [group], when set, is a heading the dialog shows above the first
+ * option of each run of equal groups (e.g. the aspect ratio in the resolution picker).
+ */
+data class SettingOption<T>(val value: T, val label: String, val group: String? = null)
 
 /**
  * A single-line row (title, current value, a trailing chevron only when
@@ -161,8 +165,18 @@ private fun <T> OptionsDialog(
 ) {
     SettingsDialog(title = title, description = description, onDismiss = onDismiss) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            var lastGroup: String? = null
             options.forEach { option ->
                 val active = option.value == value
+                if (option.group != null && option.group != lastGroup) {
+                    Text(
+                        option.group,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                    )
+                }
+                lastGroup = option.group
                 Row(
                     // selectable(), not plain clickable(): sets the
                     // selected/RadioButton accessibility semantics a
