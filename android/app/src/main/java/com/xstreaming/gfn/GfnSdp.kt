@@ -258,3 +258,24 @@ fun describeMedia(media: List<SdpMedia>): String =
             " ptime=${m.ptime ?: "-"} [${m.rtpmaps.joinToString(" | ")}]"
         if (m.fmtps.isNotEmpty()) base + " fmtp[${m.fmtps.joinToString(" | ")}]" else base
     }
+
+/**
+ * The shape of an ICE candidate line for the log: protocol, type and the kind of
+ * address (never the address itself), e.g. "udp host ipv4" or "udp host hostname".
+ */
+private val WHITESPACE = Regex("\\s+")
+private val IPV4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
+
+fun describeIceCandidate(candidate: String): String {
+    val parts = candidate.trim().removePrefix("a=").split(WHITESPACE)
+    val protocol = parts.getOrNull(2)?.lowercase() ?: "?"
+    val address = parts.getOrNull(4).orEmpty()
+    val type = parts.indexOf("typ").takeIf { it >= 0 }?.let { parts.getOrNull(it + 1) } ?: "?"
+    val kind = when {
+        address.isEmpty() -> "noaddr"
+        address.contains(':') -> "ipv6"
+        IPV4.matches(address) -> "ipv4"
+        else -> "hostname"
+    }
+    return "$protocol $type $kind"
+}

@@ -1,6 +1,7 @@
 package com.xstreaming.gfn
 
 import com.xstreaming.core.diag.Diagnostics
+import org.webrtc.AddIceObserver
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.DataChannel
@@ -105,6 +106,10 @@ class GfnWebRtcClient(
     private var answerSent = false
     @Volatile private var disposed = false
     private var partialReliableThresholdMs = DEFAULT_PARTIAL_RELIABLE_MS
+    // Both queues, answerSent and the flush are touched from the signaling and the
+    // WebRTC threads: every check-and-queue and the flush take [iceLock], so a candidate
+    // can neither be queued after the flush nor lost between toList() and clear().
+    private val iceLock = Any()
     private val queuedLocalIce = mutableListOf<GfnIceCandidate>()
     private val queuedRemoteIce = mutableListOf<GfnIceCandidate>()
 
@@ -228,11 +233,15 @@ class GfnWebRtcClient(
             override fun onIceCandidate(candidate: IceCandidate) {
                 safeCallback("onIceCandidate") {
                     val c = GfnIceCandidate(candidate.sdp, candidate.sdpMid, candidate.sdpMLineIndex, null)
-                    if (!answerSent) {
-                        queuedLocalIce.add(c)
-                    } else {
-                        signaling.sendIceCandidate(c)
+                    val queued = synchronized(iceLock) {
+                        if (!answerSent) {
+                            queuedLocalIce.add(c)
+                            true
+                        } else {
+                            false
+                        }
                     }
+                    if (!queued) signaling.sendIceCandidate(c)
                 }
             }
 
@@ -365,16 +374,19 @@ class GfnWebRtcClient(
         )
 
         signaling.sendAnswer(GfnAnswer(finalSdp, nvstSdp))
-        answerSent = true
         Diagnostics.trace("gfn", "signaling: answer sent ${finalSdp.length}B nvst=${nvstSdp.length}B")
 
         // Flush candidates queued in both directions.
-        val localQueued = queuedLocalIce.toList()
-        queuedLocalIce.clear()
+        val localQueued: List<GfnIceCandidate>
+        val remoteQueued: List<GfnIceCandidate>
+        synchronized(iceLock) {
+            answerSent = true
+            localQueued = queuedLocalIce.toList()
+            queuedLocalIce.clear()
+            remoteQueued = queuedRemoteIce.toList()
+            queuedRemoteIce.clear()
+        }
         localQueued.forEach { signaling.sendIceCandidate(it) }
-
-        val remoteQueued = queuedRemoteIce.toList()
-        queuedRemoteIce.clear()
         remoteQueued.forEach { addRemoteCandidateNow(it) }
     }
 
@@ -644,21 +656,46 @@ class GfnWebRtcClient(
     }
 
     private fun addRemoteCandidate(candidate: GfnIceCandidate) {
-        val connection = pc
-        if (connection == null || connection.remoteDescription == null) {
-            queuedRemoteIce.add(candidate)
-            return
+        val queued = synchronized(iceLock) {
+            val connection = pc
+            if (connection == null || connection.remoteDescription == null) {
+                queuedRemoteIce.add(candidate)
+                true
+            } else {
+                false
+            }
         }
-        addRemoteCandidateNow(candidate)
+        if (!queued) addRemoteCandidateNow(candidate)
     }
 
     private fun addRemoteCandidateNow(candidate: GfnIceCandidate) {
         val connection = pc ?: return
+        // The same text goes to the log and to native code: no "a=" prefix, no line end.
+        val text = candidate.candidate.trim().removePrefix("a=").trim()
+        // An empty candidate is the end-of-candidates marker, not something to add.
+        if (text.isEmpty()) {
+            Diagnostics.trace("gfn", "peerconnection: end of remote candidates")
+            return
+        }
+        // Written before the native call: a crash inside it must leave this line behind.
+        Diagnostics.trace("gfn", "peerconnection: add remote candidate ${describeIceCandidate(text)} mid=${candidate.sdpMid} index=${candidate.sdpMLineIndex}")
         try {
+            // The observer overload, as react-native-webrtc used. The plain
+            // addIceCandidate(IceCandidate) one aborted the process (SIGABRT inside
+            // libjingle_peerconnection_so, right after the answer was sent) on the
+            // first candidate GFN sent; this one reports a bad candidate instead.
             connection.addIceCandidate(
-                IceCandidate(candidate.sdpMid, candidate.sdpMLineIndex ?: 0, candidate.candidate),
+                IceCandidate(candidate.sdpMid, candidate.sdpMLineIndex ?: 0, text),
+                object : AddIceObserver {
+                    override fun onAddSuccess() = Unit
+
+                    override fun onAddFailure(error: String?) {
+                        Diagnostics.trace("gfn", "peerconnection: remote candidate rejected: $error")
+                    }
+                },
             )
         } catch (e: Exception) {
+            Diagnostics.trace("gfn", "peerconnection: adding a remote candidate threw ${e.javaClass.simpleName}")
         }
     }
 
