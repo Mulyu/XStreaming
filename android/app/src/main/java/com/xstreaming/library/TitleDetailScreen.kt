@@ -43,6 +43,7 @@ import com.xstreaming.catalog.isOwned
 import com.xstreaming.chart.StorePrice
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.rememberIsTelevision
+import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.library.detail.DetailActions
 import com.xstreaming.library.detail.DetailMedia
 import com.xstreaming.library.detail.DetailModel
@@ -238,7 +239,7 @@ internal fun TitleDetailScreen(
     fun showProviders() {
         scope.launch {
             runCatching { providerAnchor.bringIntoView() }
-            if (isTv) runCatching { focus.firstProvider.requestFocus() }
+            if (isTv) focus.firstProvider.requestFocusSafely("detail-provider")
         }
     }
 
@@ -258,7 +259,7 @@ internal fun TitleDetailScreen(
         // Focus starts on Play (on the favourite button when there is nothing to play).
         LaunchedEffect(Unit) {
             androidx.compose.runtime.withFrameNanos { }
-            runCatching { (if (storeOnly) focus.save else focus.play).requestFocus() }
+            (if (storeOnly) focus.save else focus.play).requestFocusSafely("detail-initial")
         }
     }
 

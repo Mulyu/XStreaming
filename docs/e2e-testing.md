@@ -64,6 +64,8 @@ class MyE2eTest {
 - プロセス全体の `object`（`RemoteImages` の画像キャッシュなど）はテスト間で作り直さない。各テストは新しい `AppContainer` と空の保存先で始まるので、今あるシナリオは実行順に依存しないが、`object` にキャッシュを足したら確認する。
 - Robolectric 4.10 は API 33 まで（`robolectric.properties`）。ツールチェーン更新（S12 以降）で上げる。
 - 画面サイズは `w411dp-h891dp-xhdpi` 固定（`robolectric.properties`）。TV 向けレイアウト（`rememberIsTelevision`）はこの層では試していない。
+- D-pad のフォーカス移動（`performKeyInput` の `DirectionDown` など）は、部品単位なら再現できる（`core/ui/TvFocusNavigationTest`: 長い LazyColumn / LazyVerticalGrid / 配信中のサイドパネルを実際のフォーカス表示つきで走らせる）。ただし、キー入力を使う Compose テストクラスをもう 1 つ足すと、同じ JVM の 2 つ目以降が「Compose did not get idle」で固まることがある。足すときは `TvFocusNavigationTest` に同居させる。`Robolectric.buildActivity` ではなく `launchComposeContent`（`ActivityScenario` 経由）で起動する。
+- フォーカスの見た目の modifier（`tvFocusRing` / `tvFocusBold` / `tvFocusRow`）は、フォーカスの有無で modifier の並びを変えない（透明な枠・倍率 1f・zIndex 0f のまま値だけ変える）。並びを変えると、遅延リスト内で次の D-pad 操作が `FocusTargetModifierNode.fetchFocusProperties` で落ちる（Compose 1.4）。
 - ストリーム画面は未カバー（WebRTC のネイティブ依存）。`FakeStreamSessionFactory` は用意してあり、映像なしの導線（`StreamRequest` が作られるところまで）から足せる。
 
 ## 次の層: エミュレータ（androidTest）
