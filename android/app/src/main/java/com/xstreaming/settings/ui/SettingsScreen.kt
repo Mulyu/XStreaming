@@ -95,6 +95,9 @@ fun SettingsScreen(
     onOpenInputMapping: () -> Unit,
     onSettingsChanged: (Settings) -> Unit = {},
     onGfnAccountChanged: () -> Unit = {},
+    appBuild: Int = 0,
+    // Null hides the "Check for updates" row (screens/tests with no updater).
+    onCheckUpdate: (suspend () -> UpdateCheckOutcome)? = null,
 ) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(initialSettings) }
@@ -145,7 +148,7 @@ fun SettingsScreen(
         }
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             when (lane) {
-                SettingsLane.COMMON -> CommonLane(settings, ::update, onOpenInputMapping)
+                SettingsLane.COMMON -> CommonLane(settings, ::update, onOpenInputMapping, appBuild, onCheckUpdate)
                 SettingsLane.XBOX -> XboxLane(settings, ::update)
                 SettingsLane.GFN -> GfnLane(settings, ::update, onGfnAccountChanged)
             }
@@ -161,6 +164,8 @@ private fun CommonLane(
     settings: Settings,
     update: ((Settings) -> Settings) -> Unit,
     onOpenInputMapping: () -> Unit,
+    appBuild: Int,
+    onCheckUpdate: (suspend () -> UpdateCheckOutcome)?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -310,6 +315,9 @@ private fun CommonLane(
             }
         },
     )
+    if (onCheckUpdate != null) {
+        UpdateCheckRow(appBuild = appBuild, check = onCheckUpdate)
+    }
 }
 
 /**

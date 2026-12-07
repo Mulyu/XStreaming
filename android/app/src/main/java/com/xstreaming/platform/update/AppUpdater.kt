@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,26 +82,82 @@ class AppUpdater(
     suspend fun checkOnce() {
         if (checked) return
         checked = true
-        check()?.let { mutableState.value = State.Available(it) }
+        check()?.let { publishAvailable(it) }
+    }
+
+    /** Offers [info] unless a download/install is already running; false when it was left alone. */
+    private fun publishAvailable(info: UpdateInfo): Boolean {
+        var published = false
+        mutableState.update { current ->
+            when (current) {
+                is State.Downloading, is State.Installing, is State.PermissionRequired -> {
+                    published = false
+                    current
+                }
+                else -> {
+                    published = true
+                    State.Available(info)
+                }
+            }
+        }
+        return published
     }
 
     /** Null when there's nothing newer or the release can't be read. */
-    suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun check(): UpdateInfo? = (fetchRelease() as? Fetch.Newer)?.info
+
+    /** The release feed, read once: newer build / nothing newer / unreadable. */
+    private sealed class Fetch {
+        data class Newer(val info: UpdateInfo) : Fetch()
+        object UpToDate : Fetch()
+        object Failed : Fetch()
+    }
+
+    private suspend fun fetchRelease(): Fetch = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url(RELEASES_URL)
                 .header("Accept", "application/vnd.github+json")
                 .build()
             http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string() ?: return@withContext null
-                UpdateRelease.parse(body, currentBuild, Build.SUPPORTED_ABIS.toList())
+                if (!response.isSuccessful) return@withContext Fetch.Failed
+                val body = response.body?.string() ?: return@withContext Fetch.Failed
+                when (val result = UpdateRelease.evaluate(body, currentBuild, Build.SUPPORTED_ABIS.toList())) {
+                    is UpdateRelease.Result.Newer -> Fetch.Newer(result.info)
+                    UpdateRelease.Result.UpToDate -> Fetch.UpToDate
+                    UpdateRelease.Result.Unreadable -> Fetch.Failed
+                }
             }
         } catch (e: Exception) {
             log("update check failed: $e")
-            null
+            Fetch.Failed
         }
     }
+
+    /** The result of a check the user asked for (Settings > Check for updates). */
+    sealed class ManualCheck {
+        object UpToDate : ManualCheck()
+        data class Available(val info: UpdateInfo) : ManualCheck()
+
+        /** A newer build exists, but a download or install is already running, so no new dialog opens. */
+        data class InProgress(val info: UpdateInfo) : ManualCheck()
+        object Failed : ManualCheck()
+    }
+
+    /**
+     * Same release lookup as the start-up check, run on demand. A newer build is also published
+     * on [state], so the app-wide [UpdatePrompt] opens the usual "Update available" dialog (manual
+     * download / auto install) -- unless a download or install is already in progress.
+     */
+    suspend fun checkManually(): ManualCheck = when (val fetched = fetchRelease()) {
+        is Fetch.Newer ->
+            if (publishAvailable(fetched.info)) ManualCheck.Available(fetched.info) else ManualCheck.InProgress(fetched.info)
+        Fetch.UpToDate -> ManualCheck.UpToDate
+        Fetch.Failed -> ManualCheck.Failed
+    }
+
+    /** This build's CI build number (0 for a local build). */
+    val buildNumber: Int get() = currentBuild
 
     fun dismiss() {
         download?.cancel()
