@@ -6,6 +6,7 @@ import com.xstreaming.R
 import com.xstreaming.StreamKeepAliveService
 import com.xstreaming.auth.AuthRepository
 import com.xstreaming.core.data.SettingsRepository
+import com.xstreaming.core.ui.isTelevision
 import com.xstreaming.gfn.GfnConnectionState
 import com.xstreaming.gfn.GfnWebRtcClient
 import com.xstreaming.gfn.GfnWebRtcFactory
@@ -180,7 +181,7 @@ class GfnStreamSession(
             StreamTrace.step(request, "cloudmatch session ready region=$regionLabel")
 
             // Seat is ready. If the user left the app during the queue, tell them.
-            if (!isAppInForeground()) {
+            if (!onTelevision && !isAppInForeground()) {
                 StreamKeepAliveService.notifyReady(
                     appContext,
                     request.title,
@@ -450,7 +451,12 @@ class GfnStreamSession(
 
     // ---- keep-alive notification (queue phase) ----
 
+    // Google TV ends the stream when the app is backgrounded (StreamController),
+    // so no queue/keep-alive foreground service is ever started there.
+    private val onTelevision: Boolean by lazy { runCatching { appContext.isTelevision() }.getOrDefault(false) }
+
     private fun showKeepAlive(text: String) {
+        if (onTelevision) return
         if (keepAliveShown && keepAliveText == text) return
         keepAliveText = text
         val disconnect = appContext.getString(R.string.gfn_disconnect)

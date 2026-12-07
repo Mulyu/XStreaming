@@ -285,7 +285,7 @@ internal class StreamController(
             StreamTrace.step(request, "state ${StreamTrace.describe(next)}")
         }
         when (next) {
-            is StreamState.Connecting -> if (!isGfn && previous !is StreamState.Connecting && !everConnected) {
+            is StreamState.Connecting -> if (!isGfn && !isTelevision && previous !is StreamState.Connecting && !everConnected) {
                 // GFN runs its own queue keep-alive; xCloud's starts here (RN "Connecting...").
                 keepAlive.start(
                     request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
@@ -316,13 +316,13 @@ internal class StreamController(
         }
         // Clean slate for the in-stream keep-alive (GFN already stopped its queue one).
         keepAlive.stop()
-        if (!isGfn && !inForeground) {
+        if (!isGfn && !isTelevision && !inForeground) {
             keepAlive.notifyReady(
                 request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
                 activity.getString(R.string.stream_ready_body),
             )
         }
-        keepAlive.arm()
+        if (!isTelevision) keepAlive.arm()
         // Connected while in the background: no ON_STOP will come to promote the service.
         if (!inForeground) promoteBackground()
         // Cover-screen buttons follow this game's profile.
@@ -804,12 +804,22 @@ internal class StreamController(
         if (!inForeground) return
         inForeground = false
         releaseGameInput(keepLatches = false)
+        if (isTelevision) {
+            // Google TV: leaving the app (Home, another app) ends the stream and
+            // frees the seat -- nobody is there to keep it for, and a notification
+            // service is no use on a TV. This is ON_STOP, so a system overlay
+            // (volume / input pickers) that only pauses the activity does not end it.
+            StreamTrace.step(request, "screen: app backgrounded on TV; disconnecting")
+            disconnect()
+            return
+        }
         promoteBackground()
     }
 
     /** Keeps the live session alive while the app is in the background (foreground service, anti-idle). */
     private fun promoteBackground() {
-        if (state != StreamState.Streaming) return
+        // Never on TV: backgrounding there ends the stream instead (onBackground).
+        if (isTelevision || state != StreamState.Streaming) return
         if (settings.backgroundMute) {
             backgroundMuted = true
             applyVolume()

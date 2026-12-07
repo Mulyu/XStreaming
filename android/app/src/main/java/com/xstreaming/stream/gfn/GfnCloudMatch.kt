@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.xstreaming.core.data.CoreHttp
 import com.xstreaming.core.data.KeyValueStore
+import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.gfn.GfnIceServerInfo
 import com.xstreaming.gfn.GfnSessionInfo
 import com.xstreaming.gfn.GfnStreamSettingsInfo
@@ -86,7 +87,12 @@ data class GfnCloudMatchSession(
 
 data class GfnLaunchProgress(val status: Int, val queuePosition: Int?, val seatSetupStep: Int?)
 
-class GfnCloudMatchException(message: String) : IOException(message)
+class GfnCloudMatchException(
+    message: String,
+    val errorCode: Long? = null,
+    /** The HTTP status of the failed call; null when the failure was not an HTTP answer. */
+    val httpStatus: Int? = null,
+) : IOException(message)
 
 object GfnCloudMatchCodec {
     const val DEFAULT_BASE_URL = "https://prod.cloudmatchbeta.nvidiagrid.net"
@@ -360,6 +366,7 @@ object GfnCloudMatchCodec {
             throw GfnCloudMatchException(
                 "CloudMatch error: ${requestStatus?.str("statusDescription") ?: "unknown"} " +
                     "(code ${requestStatus?.int("statusCode")})",
+                GfnActiveSessions.errorCode(requestStatus),
             )
         }
         val connections = parseConnections(session)
@@ -406,6 +413,14 @@ object GfnCloudMatchCodec {
         } catch (e: Exception) {
         }
         return "CloudMatch HTTP $status: ${text.take(200)}"
+    }
+
+    /** [GfnActiveSessions.errorCode] of an error response body; null when it is not a CloudMatch body. */
+    fun errorCodeOf(text: String): Long? = try {
+        val body = JsonParser.parseString(text)
+        if (body.isJsonObject) GfnActiveSessions.errorCode(body.asJsonObject.obj("requestStatus")) else null
+    } catch (e: Exception) {
+        null
     }
 
     /** The nearest region's base URL out of /v2/serverInfo's metaData, or null. */
@@ -496,7 +511,11 @@ class GfnCloudMatchApi(
     private suspend fun readJson(response: Response): JsonObject = response.use {
         val text = withContext(Dispatchers.IO) { it.body?.string() ?: "" }
         if (!it.isSuccessful) {
-            throw GfnCloudMatchException(GfnCloudMatchCodec.describeError(it.code, text))
+            throw GfnCloudMatchException(
+                GfnCloudMatchCodec.describeError(it.code, text),
+                GfnCloudMatchCodec.errorCodeOf(text),
+                it.code,
+            )
         }
         val parsed = JsonParser.parseString(text)
         if (!parsed.isJsonObject) throw GfnCloudMatchException("CloudMatch: unexpected response")
@@ -526,13 +545,28 @@ class GfnCloudMatchApi(
 
     /** Create a session for a numeric CloudMatch appId; usually still queuing. */
     suspend fun create(appId: String, token: String, settings: GfnStreamSettings, regionOverrideUrl: String?): GfnCloudMatchSession {
+        val clientId = GfnCloudMatchCodec.GFN_CLIENT_ID
+        val deviceId = stableDeviceId()
+        val base = resolveBase(token, clientId, deviceId, regionOverrideUrl)
+        return createAt(base, clientId, deviceId, appId, token, settings)
+    }
+
+    private suspend fun resolveBase(token: String, clientId: String, deviceId: String, regionOverrideUrl: String?): String {
+        val plain = GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = false)
+        return resolveRegionBase(GfnCloudMatchCodec.DEFAULT_BASE_URL, plain, regionOverrideUrl)
+    }
+
+    private suspend fun createAt(
+        base: String,
+        clientId: String,
+        deviceId: String,
+        appId: String,
+        token: String,
+        settings: GfnStreamSettings,
+    ): GfnCloudMatchSession {
         if (!GfnCloudMatchCodec.isNumericAppId(appId)) {
             throw GfnCloudMatchException("Invalid GFN appId '$appId' (must be numeric)")
         }
-        val clientId = GfnCloudMatchCodec.GFN_CLIENT_ID
-        val deviceId = stableDeviceId()
-        val plain = GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = false)
-        val base = resolveRegionBase(GfnCloudMatchCodec.DEFAULT_BASE_URL, plain, regionOverrideUrl)
         val body = GfnCloudMatchCodec.buildSessionRequestBody(appId, settings, deviceId)
         val (keyboardLayout, languageCode) = locale()
         val url = "$base/v2/session?keyboardLayout=${enc(keyboardLayout)}&languageCode=${enc(languageCode)}"
@@ -544,6 +578,110 @@ class GfnCloudMatchApi(
             .build()
         val payload = readJson(call(request))
         return GfnCloudMatchCodec.toSession(payload, base, clientId, deviceId, settings)
+    }
+
+    private fun trace(message: String) = Diagnostics.trace("gfn-cloudmatch", message)
+
+    /**
+     * The account's sessions NVIDIA still holds (GET /v2/session). Best effort:
+     * any failure is an empty list, never an exception (but cancellation).
+     */
+    suspend fun listActive(
+        base: String,
+        token: String,
+        clientId: String,
+        deviceId: String,
+        includeSetup: Boolean = false,
+    ): List<GfnActiveSession> {
+        return try {
+            val request = Request.Builder()
+                .url("$base/v2/session")
+                .headers(GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = false))
+                .get()
+                .build()
+            val found = call(request).use { response ->
+                val text = withContext(Dispatchers.IO) { response.body?.string() } ?: ""
+                if (!response.isSuccessful) {
+                    trace("list active: HTTP ${response.code}")
+                    return emptyList()
+                }
+                val parsed = JsonParser.parseString(text)
+                if (!parsed.isJsonObject) {
+                    trace("list active: unexpected body")
+                    return emptyList()
+                }
+                GfnActiveSessions.parse(parsed.asJsonObject, includeSetup)
+            }
+            trace("list active: ${GfnActiveSessions.describe(found)}")
+            found
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            trace("list active failed: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+    }
+
+    /**
+     * Resume a running session (PUT on the game server's own address) and
+     * return it as the same [GfnCloudMatchSession] a create would give, so the
+     * caller can go straight to signaling once it is ready.
+     */
+    suspend fun claim(
+        active: GfnActiveSession,
+        token: String,
+        settings: GfnStreamSettings,
+        clientId: String,
+        deviceId: String,
+    ): GfnCloudMatchSession {
+        val base = "https://${active.serverIp}"
+        val body = GfnActiveSessions.buildClaimRequestBody(active.appId)
+        val (keyboardLayout, languageCode) = locale()
+        val request = Request.Builder()
+            .url("$base/v2/session/${active.sessionId}?keyboardLayout=${enc(keyboardLayout)}&languageCode=${enc(languageCode)}")
+            .headers(GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = true))
+            .put(body.toString().toRequestBody(TEXT_PLAIN))
+            .build()
+        val response = call(request)
+        trace("claim ${active.sessionId.take(8)}: HTTP ${response.code}")
+        val payload = readJson(response)
+        // The session keeps the resolution/fps it was created with; the SDP must agree.
+        val effective = settings.copy(
+            resolution = active.resolution ?: settings.resolution,
+            fps = active.fps ?: settings.fps,
+        )
+        return GfnCloudMatchCodec.toSession(payload, base, clientId, deviceId, effective)
+    }
+
+    /** Close one existing session; tries the game server first, then the region. Never throws. */
+    suspend fun stopActive(
+        active: GfnActiveSession,
+        token: String,
+        regionBase: String,
+        clientId: String,
+        deviceId: String,
+    ): Boolean {
+        val headers = GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = false)
+        val bases = listOfNotNull(active.serverIp.takeIf { it.isNotEmpty() }?.let { "https://$it" }, regionBase).distinct()
+        for (b in bases) {
+            try {
+                val request = Request.Builder()
+                    .url("$b/v2/session/${active.sessionId}")
+                    .headers(headers)
+                    .delete()
+                    .build()
+                val ok = call(request).use { response ->
+                    trace("stop ${active.sessionId.take(8)} via ${if (b == regionBase) "region" else "server"}: HTTP ${response.code}")
+                    response.isSuccessful
+                }
+                if (ok) return true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                trace("stop ${active.sessionId.take(8)} failed: ${e.javaClass.simpleName}")
+            }
+        }
+        return false
     }
 
     /**
@@ -617,10 +755,12 @@ class GfnCloudMatchApi(
     }
 
     /**
-     * Create, then poll every 2s until a seat is ready (status 2/3 with a
-     * signaling URL), a terminal state, or ~30 minutes. [onProgress] gets the
-     * queue progress; [onCreated] gets each newer session so the caller can
-     * delete it if it is cancelled mid-queue.
+     * Get a ready seat for [appId]. Sessions NVIDIA still holds are dealt with
+     * first, silently: the same title is resumed, other titles are closed. Then
+     * create, poll every 2s until a seat is ready (status 2/3 with a signaling
+     * URL), a terminal state, or ~30 minutes. [onProgress] gets the queue
+     * progress; [onCreated] gets each newer session so the caller can delete it
+     * if it is cancelled mid-queue.
      */
     suspend fun launch(
         appId: String,
@@ -632,9 +772,81 @@ class GfnCloudMatchApi(
         maxAttempts: Int = 900,
         pollIntervalMs: Long = 2000,
     ): GfnCloudMatchSession {
-        var session = create(appId, token, settings, regionOverrideUrl)
-        onCreated(session)
-        onProgress(GfnLaunchProgress(session.status, session.queuePosition, session.seatSetupStep))
+        // Before any session is touched: a bad id must not close the user's running game.
+        if (!GfnCloudMatchCodec.isNumericAppId(appId)) {
+            throw GfnCloudMatchException("Invalid GFN appId '$appId' (must be numeric)")
+        }
+        val clientId = GfnCloudMatchCodec.GFN_CLIENT_ID
+        val deviceId = stableDeviceId()
+        val base = resolveBase(token, clientId, deviceId, regionOverrideUrl)
+
+        val plan =GfnSessionPlanner.plan(listActive(base, token, clientId, deviceId), appId)
+        trace("plan: ${GfnActiveSessions.describe(plan)}")
+        when (plan) {
+            is GfnSessionPlan.Resume -> {
+                plan.stopFirst.forEach { stopActive(it, token, base, clientId, deviceId) }
+                try {
+                    val claimed = claim(plan.target, token, settings, clientId, deviceId)
+                    onCreated(claimed)
+                    onProgress(GfnLaunchProgress(claimed.status, claimed.queuePosition, claimed.seatSetupStep))
+                    val ready = awaitReady(
+                        claimed, token, onCreated, onProgress,
+                        minOf(maxAttempts, RESUME_MAX_ATTEMPTS), minOf(pollIntervalMs, RESUME_POLL_MS),
+                    )
+                    trace("resumed ${plan.target.sessionId.take(8)}")
+                    return ready
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Only a session the server refuses (or never readies) is closed. A network
+                    // error or a 5xx says nothing about the game: fail the launch, keep the session.
+                    if (isTransient(e)) {
+                        trace("resume failed transiently (${e.javaClass.simpleName}); keeping the session")
+                        throw e
+                    }
+                    val code = (e as? GfnCloudMatchException)?.let { "http=${it.httpStatus} code=${it.errorCode}" } ?: "-"
+                    trace("resume failed (${e.javaClass.simpleName} $code); closing it and creating anew")
+                    stopActive(plan.target, token, base, clientId, deviceId)
+                }
+            }
+            is GfnSessionPlan.StopThenCreate ->
+                plan.stop.forEach { stopActive(it, token, base, clientId, deviceId) }
+            GfnSessionPlan.Create -> Unit
+        }
+
+        val created = try {
+            createAt(base, clientId, deviceId, appId, token, settings)
+        } catch (e: GfnCloudMatchException) {
+            if (!GfnActiveSessions.isSessionLimit(e.errorCode)) throw e
+            // The server still counts a session we did not see (or could not close).
+            trace("session limit (code ${e.errorCode}); closing existing sessions and retrying once")
+            val stale = listActive(base, token, clientId, deviceId, includeSetup = true)
+            if (stale.isEmpty()) throw e
+            stale.forEach { stopActive(it, token, base, clientId, deviceId) }
+            delay(RETRY_AFTER_STOP_MS)
+            createAt(base, clientId, deviceId, appId, token, settings)
+        }
+        onCreated(created)
+        onProgress(GfnLaunchProgress(created.status, created.queuePosition, created.seatSetupStep))
+        return awaitReady(created, token, onCreated, onProgress, maxAttempts, pollIntervalMs)
+    }
+
+    // A failure that does not prove the running session is unusable.
+    private fun isTransient(e: Exception): Boolean = when (e) {
+        is GfnCloudMatchException -> e.httpStatus?.let { it >= 500 || it == 408 || it == 425 || it == 429 } ?: false
+        is IOException -> true
+        else -> false
+    }
+
+    private suspend fun awaitReady(
+        first: GfnCloudMatchSession,
+        token: String,
+        onCreated: (GfnCloudMatchSession) -> Unit,
+        onProgress: (GfnLaunchProgress) -> Unit,
+        maxAttempts: Int,
+        pollIntervalMs: Long,
+    ): GfnCloudMatchSession {
+        var session = first
         repeat(maxAttempts) {
             if (session.isReady && session.signalingUrl.isNotEmpty()) {
                 return session
@@ -657,6 +869,9 @@ class GfnCloudMatchApi(
         const val DEVICE_ID_KEY = "gfn.cloudMatchDeviceId"
         private const val CLOUDMATCH_TIMEOUT_MS = 30_000L
         private const val GET_RETRIES = 2
+        private const val RESUME_MAX_ATTEMPTS = 60
+        private const val RESUME_POLL_MS = 1000L
+        private const val RETRY_AFTER_STOP_MS = 1500L
         private val RETRY_DELAYS_MS = longArrayOf(250, 750)
         private val RETRY_STATUSES = setOf(408, 425, 429, 500, 502, 503, 504)
         private val TEXT_PLAIN = "text/plain".toMediaType()
