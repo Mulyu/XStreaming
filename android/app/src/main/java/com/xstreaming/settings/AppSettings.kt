@@ -57,6 +57,7 @@ data class Settings(
     @SerializedName("gfn_mouse_trackpad_sensitivity") val gfnMouseTrackpadSensitivity: Double,
     @SerializedName("gfn_native_webrtc") val gfnNativeWebrtc: Boolean,
     @SerializedName("xcloud_native_webrtc") val xcloudNativeWebrtc: Boolean,
+    @SerializedName("stereo_audio") val stereoAudio: Boolean = false,
 )
 
 val defaultSettings = Settings(
@@ -91,6 +92,7 @@ val defaultSettings = Settings(
     gfnMouseTrackpadSensitivity = 1.4,
     gfnNativeWebrtc = true,
     xcloudNativeWebrtc = true,
+    stereoAudio = false,
 )
 
 private val gson = Gson()
@@ -203,6 +205,7 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         ),
         gfnNativeWebrtc = bool("gfn_native_webrtc", defaultSettings.gfnNativeWebrtc),
         xcloudNativeWebrtc = bool("xcloud_native_webrtc", defaultSettings.xcloudNativeWebrtc),
+        stereoAudio = bool("stereo_audio", defaultSettings.stereoAudio),
     )
 }
 
@@ -249,10 +252,9 @@ fun saveSettings(context: Context, settings: Settings) {
     ensureMmkvInitialized(context)
     NativeSettingsStore.nativeSetUserSettingsJson(gson.toJson(settings))
     try {
-        // Stereo separation doesn't survive the stream's own latency, so
-        // mono is now the only mode -- always force it rather than
-        // exposing a toggle (matches shared/lib/settings.ts exactly).
-        AudioConfig.setStereoEnabled(context, false)
+        // Mono unless the user opts in via the "stereo_audio" setting
+        // (default off); read again at each stream start by the factory.
+        AudioConfig.setStereoEnabled(context, settings.stereoAudio)
         LowLatencyDecoderConfig.setEnabled(context, settings.nativeLowLatencyDecoder)
     } catch (e: Exception) {
         // Best-effort, matching the TS version's own catch-and-log.
@@ -265,4 +267,5 @@ fun saveSettings(context: Context, settings: Settings) {
 fun resetSettings(context: Context) {
     ensureMmkvInitialized(context)
     NativeSettingsStore.nativeSetUserSettingsJson(gson.toJson(defaultSettings))
+    runCatching { AudioConfig.setStereoEnabled(context, defaultSettings.stereoAudio) }
 }

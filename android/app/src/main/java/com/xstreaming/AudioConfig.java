@@ -11,7 +11,7 @@ public final class AudioConfig {
 
     public static boolean isStereoEnabled(Context context) {
         SharedPreferences preferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        return preferences.getBoolean(KEY_STEREO_ENABLED, true);
+        return preferences.getBoolean(KEY_STEREO_ENABLED, false);
     }
 
     public static void setStereoEnabled(Context context, boolean enabled) {
