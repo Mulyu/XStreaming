@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,12 +40,11 @@ import com.xstreaming.core.ui.Palette
 import com.xstreaming.library.RoundIconButton
 
 /** The focus handles the TV layout wires together; the screen keeps them so it can move focus on open and from Play. */
-internal class TvFocusMap(thumbCount: Int) {
+internal class TvFocusMap {
     val back = FocusRequester()
     val play = FocusRequester()
     val save = FocusRequester()
     val other = FocusRequester()
-    val thumbs: List<FocusRequester> = List(thumbCount) { FocusRequester() }
 
     /** First row of the provider list (or of the store rows). */
     val firstProvider = FocusRequester()
@@ -54,12 +52,11 @@ internal class TvFocusMap(thumbCount: Int) {
 
 /**
  * The TV layout: the slideshow fills the screen behind a dark fade, with the title, price, ratings,
- * description and buttons in a left panel and the screenshot row along the bottom. Features, facts
- * and the provider list sit below, reached by scrolling.
+ * description and buttons in a left panel. Features, facts and the provider list sit below,
+ * reached by scrolling.
  *
  * D-pad order is explicit instead of left to the geometric search: Back, then the buttons top to
- * bottom (Play, favourite, Other ways), then the screenshot row (left / right), then the provider
- * rows (up / down). Nothing else takes focus.
+ * bottom (Play, favourite, Other ways), then the provider rows (up / down). Nothing else takes focus.
  */
 @Composable
 internal fun DetailTv(
@@ -72,13 +69,12 @@ internal fun DetailTv(
 ) {
     val scroll = rememberScrollState()
     val save = saveVisual(model.owned, model.saveOn)
-    val thumbs = model.media
     val hasPlay = !model.storeOnly
     // Buttons from top to bottom; each one's neighbours follow from this list.
     val buttons = listOfNotNull(focus.play.takeIf { hasPlay }, focus.save, focus.other.takeIf { hasPlay })
     // Where Down goes from the last button, and Up from the first provider row.
-    fun belowButtons(): FocusRequester = focus.thumbs.getOrNull(Slideshow.clamp(model.heroIndex, thumbs.size)) ?: focus.firstProvider
-    fun aboveProviders(): FocusRequester = focus.thumbs.getOrNull(Slideshow.clamp(model.heroIndex, thumbs.size)) ?: buttons.last()
+    fun belowButtons(): FocusRequester = focus.firstProvider
+    fun aboveProviders(): FocusRequester = buttons.last()
 
     fun Modifier.buttonFocus(self: FocusRequester, name: String): Modifier {
         val i = buttons.indexOf(self)
@@ -120,7 +116,7 @@ internal fun DetailTv(
                     Modifier
                         .align(Alignment.TopStart)
                         .widthIn(max = 520.dp)
-                        .padding(start = 48.dp, top = 28.dp, bottom = if (thumbs.isNotEmpty()) 116.dp else 24.dp),
+                        .padding(start = 48.dp, top = 28.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     RoundIconButton(
@@ -180,29 +176,6 @@ internal fun DetailTv(
                             )
                         }
                     }
-                }
-                if (thumbs.isNotEmpty()) {
-                    ThumbnailStrip(
-                        items = thumbs,
-                        selected = model.heroIndex,
-                        thumbWidth = 156.dp,
-                        onChoose = { actions.onHeroIndex(it); actions.onUserTouch(); actions.onOpenViewer(it) },
-                        onFocused = { actions.onUserTouch(); actions.onHeroIndex(it) },
-                        itemModifier = { i ->
-                            Modifier
-                                .focusRequester(focus.thumbs[i])
-                                .focusProperties {
-                                    left = focus.thumbs.getOrNull(i - 1) ?: FocusRequester.Cancel
-                                    right = focus.thumbs.getOrNull(i + 1) ?: FocusRequester.Cancel
-                                    up = buttons.last()
-                                    down = focus.firstProvider
-                                }
-                                .traceFocus(trace, "thumb-$i")
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 48.dp, end = 48.dp, bottom = 24.dp),
-                    )
                 }
             }
             Column(

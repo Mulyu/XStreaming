@@ -230,7 +230,7 @@ internal fun TitleDetailScreen(
     LaunchedEffect(media.size) { if (heroIndex >= media.size) heroIndex = 0 }
 
     val providerAnchor = remember { BringIntoViewRequester() }
-    val focus = remember(media.size) { TvFocusMap(media.size) }
+    val focus = remember { TvFocusMap() }
     val trace = remember(isTv) { if (isTv) FocusTrace() else null }
     val openGuard = remember { OpenGuard() }
 

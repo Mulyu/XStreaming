@@ -25,18 +25,13 @@ sealed interface MediaItem {
     /** Full-size picture (hero, viewer). */
     val url: String
 
-    /** Small picture for the thumbnail strip. */
-    val thumbUrl: String
-
-    data class Image(override val url: String, private val thumb: String? = null) : MediaItem {
-        override val thumbUrl: String get() = thumb ?: url
-    }
+    data class Image(override val url: String) : MediaItem
 }
 
 internal object DetailMedia {
     /** The slides for a title: its screenshots, or nothing (the screen then shows its static art). */
     fun items(screenshots: List<MediaImage>): List<MediaItem> =
-        screenshots.filter { it.url.isNotBlank() }.map { MediaItem.Image(it.url, it.thumbUrl) }
+        screenshots.filter { it.url.isNotBlank() }.map { MediaItem.Image(it.url) }
 }
 
 /** What the Play button does. */
@@ -61,7 +56,7 @@ internal sealed interface PlayTarget {
 
 /** The screenshot slideshow's rules, kept out of the composables so they can be tested. */
 internal object Slideshow {
-    const val SLIDE_MS = 4_000
+    const val SLIDE_MS = 2_000
 
     /** The slide after [index], wrapping. */
     fun next(index: Int, count: Int): Int = if (count <= 0) 0 else (index + 1) % count
@@ -252,7 +247,7 @@ internal object DetailFeatures {
     fun known(ids: List<String>): List<String> = ids.filter { it in LABELS }.distinct()
 }
 
-/** Thumbnail-strip and viewer index arithmetic. */
+/** Hero swipe and viewer index arithmetic. */
 internal object DetailViewer {
     /** The slide [delta] pages from [index], wrapping at both ends. */
     fun step(index: Int, delta: Int, count: Int): Int =

@@ -5,19 +5,12 @@ package com.xstreaming.library.detail
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,62 +35,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.focus.onFocusChanged
 import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.tvFocusBold
 import com.xstreaming.library.RemoteImage
 import kotlinx.coroutines.launch
-
-/**
- * The row of small screenshots under the description. The one the hero is showing has the accent
- * border; choosing one (tap, or D-pad centre) jumps the hero there and opens the viewer.
- *
- * [itemModifier] lets the TV layout attach each thumbnail's focus requester and neighbours;
- * [onFocused] reports D-pad focus landing on a thumbnail (the TV hero follows it).
- */
-@Composable
-internal fun ThumbnailStrip(
-    items: List<MediaItem>,
-    selected: Int,
-    onChoose: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    thumbWidth: androidx.compose.ui.unit.Dp = 132.dp,
-    onFocused: ((Int) -> Unit)? = null,
-    itemModifier: (Int) -> Modifier = { Modifier },
-) {
-    // A plain scrolling Row: a dozen small thumbnails, and every one must exist for D-pad focus to reach it.
-    Row(
-        modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items.forEachIndexed { i, item ->
-            val shape = RoundedCornerShape(8.dp)
-            val isSelected = i == selected
-            Box(
-                itemModifier(i)
-                    .testTag("detail-thumb-$i")
-                    .width(thumbWidth)
-                    .aspectRatio(16f / 9f)
-                    .tvFocusBold(shape)
-                    .clip(shape)
-                    .background(Palette.surfaceHigh)
-                    .then(if (isSelected) Modifier.border(2.dp, Palette.accent, shape) else Modifier)
-                    .onFocusChanged { if (it.isFocused) onFocused?.invoke(i) }
-                    .clickable(role = Role.Button) { onChoose(i) },
-            ) {
-                RemoteImage(url = item.thumbUrl, modifier = Modifier.fillMaxSize(), maxPx = 360)
-            }
-        }
-    }
-}
 
 /**
  * The full-screen screenshot viewer: swipe (or Left/Right on a remote or keyboard) between

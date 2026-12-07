@@ -50,7 +50,7 @@ class TitleDetailE2eTest {
         assertTrue("description ($description) should sit above the provider list ($playOn)", description.top < playOn.top)
     }
 
-    @Test fun showsTheStoreFactsThumbnailsAndPlayBar() {
+    @Test fun showsTheStoreFactsAndPlayBar() {
         openStubRacerDetail()
 
         e2e.compose.onNodeWithText("Stub Studio").assertExists()
@@ -58,17 +58,18 @@ class TitleDetailE2eTest {
         e2e.compose.onNodeWithText("Single player").assertExists()
         e2e.compose.onNodeWithText("Achievements").assertExists()
         e2e.compose.onNodeWithText("ESRB T").assertExists()
-        (0..2).forEach { e2e.compose.onNodeWithTag("detail-thumb-$it").assertExists() }
+        e2e.compose.onNodeWithTag("detail-hero").assertExists()
+        e2e.compose.onNodeWithTag("detail-thumb-0").assertDoesNotExist()
         e2e.compose.onNodeWithTag("detail-play").assertIsDisplayed()
         e2e.compose.onNodeWithText("Other ways to play").assertIsDisplayed()
     }
 
-    @Test fun tappingAThumbnailOpensTheViewerAtThatSlide() {
+    @Test fun tappingTheHeroOpensTheViewer() {
         openStubRacerDetail()
 
-        e2e.compose.onNodeWithTag("detail-thumb-1").performClick()
-        e2e.waitForText("2 / 3")
-        e2e.compose.onNodeWithText("2 / 3").assertExists()
+        e2e.compose.onNodeWithTag("detail-hero").performClick()
+        e2e.waitForText("1 / 3")
+        e2e.compose.onNodeWithText("1 / 3").assertExists()
     }
 
     private companion object {
