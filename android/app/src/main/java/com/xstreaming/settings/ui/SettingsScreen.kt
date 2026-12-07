@@ -46,11 +46,13 @@ import com.xstreaming.core.ui.UiMode
 import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.core.diag.LogDownload
+import com.xstreaming.settings.GFN_RESOLUTIONS
 import com.xstreaming.settings.GfnAccountLinkingApi
 import com.xstreaming.settings.GfnCatalogCache
 import com.xstreaming.settings.GfnCloudMatchApi
 import com.xstreaming.settings.GfnQueueStatus
 import com.xstreaming.settings.GfnQueueStatusApi
+import com.xstreaming.settings.parseGfnResolution
 import com.xstreaming.settings.GfnRegionOption
 import com.xstreaming.settings.GfnSubscriptionInfo
 import com.xstreaming.settings.GfnTokenRefresh
@@ -823,11 +825,9 @@ private fun GfnLane(
     ChoiceRow(
         title = stringResource(R.string.GfnResolutionTitle),
         description = stringResource(R.string.GfnResolutionDesc),
-        options = listOf(
-            SettingOption("1280x720", "720P"),
-            SettingOption("1920x1080", "1080P"),
-            SettingOption("2560x1440", "1440P"),
-        ),
+        // Grouped by aspect ratio; the row itself shows "1080P · 16:9" so the ratio is visible
+        // without opening the dialog.
+        options = gfnResolutionOptions(settings.gfnResolution),
         value = settings.gfnResolution,
         onChange = { v -> update { it.copy(gfnResolution = v) } },
         accent = GfnAccent,
@@ -877,6 +877,15 @@ private fun GfnLane(
         accent = GfnAccent,
     )
     // No gfn_native_webrtc switch, for the same reason as xcloud_native_webrtc.
+}
+
+// The picker's options. A stored size that is not in the list (a value written by an older or a
+// hand-edited build) is kept as one more choice so the row never shows a raw "WxH" string.
+private fun gfnResolutionOptions(current: String): List<SettingOption<String>> {
+    val listed = GFN_RESOLUTIONS.map { SettingOption(it.value, it.label, group = it.ratio) }
+    if (listed.any { it.value == current }) return listed
+    val extra = parseGfnResolution(current) ?: return listed
+    return listOf(SettingOption(extra.value, extra.label, group = extra.ratio)) + listed
 }
 
 // Mirrors useSettingsScreen.ts's gfnPlaytimeDescription().
