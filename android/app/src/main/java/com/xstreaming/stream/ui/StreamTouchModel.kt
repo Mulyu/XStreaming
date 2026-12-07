@@ -20,15 +20,24 @@ data class TouchPoint(val id: Int, val x: Float, val y: Float)
 
 /**
  * Port of entities/gfn-input/ui/MouseTrackpadZone: touch gestures as a
- * laptop trackpad for GFN's mouse. One finger moves the cursor
- * ([sensitivity] x the finger delta), a quick still tap clicks, a finger
- * held still for [HOLD_TO_DRAG_MS] presses the left button until it lifts,
- * a two-finger tap right-clicks and a two-finger vertical drag scrolls.
+ * laptop trackpad for GFN's mouse.
+ *
+ * | Gesture                                              | Result                                   |
+ * |------------------------------------------------------|------------------------------------------|
+ * | one finger drag                                      | moves the cursor ([sensitivity] x delta) |
+ * | quick still tap (within [TAP_MAX_DURATION_MS])       | left click                               |
+ * | long tap (finger held still for [LONG_TAP_MS])       | right click, sent when the time is up    |
+ * | tap, then touch again within [DOUBLE_TAP_WINDOW_MS]  | left button held until that finger lifts |
+ * |                                                      | (drag; a still second tap = double click)|
+ * | two-finger vertical drag                             | scroll; a two-finger tap does nothing    |
+ *
+ * Holding still no longer presses the left button: that moved to the
+ * tap-then-drag above so a long tap can be the right click.
  *
  * Feed it the fingers on every touch event, positions in dp as RN's
  * pageX/pageY were (so the speed and the tap slop don't scale with screen
  * density); it returns what to send. Call
- * [onHoldTimeout] [HOLD_TO_DRAG_MS] after [onDown] (it checks the time itself).
+ * [onLongTapTimeout] [LONG_TAP_MS] after [onDown] (it checks the time itself).
  */
 class MouseTrackpad(var sensitivity: Float = 1.4f) {
     private var buttons = 0
@@ -40,6 +49,8 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
     private var moved = false
     private var everTwoFinger = false
     private var leftHeld = false
+    private var longTapFired = false
+    private var lastTapUpMs = -1L
 
     val gestureActive: Boolean get() = startMs >= 0
 
@@ -50,9 +61,17 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
         startY = primary.y
         startMs = nowMs
         moved = false
+        longTapFired = false
         everTwoFinger = points.size >= 2
         lastTwoFingerY = if (points.size >= 2) (points[0].y + points[1].y) / 2f else null
-        return emptyList()
+        // A touch right after a tap: left button down now, so dragging drags and a still
+        // lift is a second click.
+        val armed = !everTwoFinger && lastTapUpMs >= 0 && nowMs - lastTapUpMs <= DOUBLE_TAP_WINDOW_MS
+        lastTapUpMs = -1L
+        if (!armed) return emptyList()
+        leftHeld = true
+        buttons = buttons or MouseButtonBits.LEFT
+        return listOf(PointerInput(buttons = buttons))
     }
 
     /** A finger was added, lifted (others remain) or moved. */
@@ -94,13 +113,12 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
         }
     }
 
-    /** The hold-to-drag timer: presses the left button if the finger stayed put. */
-    fun onHoldTimeout(nowMs: Long, fingers: Int): List<PointerInput> {
-        if (!gestureActive || moved || leftHeld || everTwoFinger || fingers != 1) return emptyList()
-        if (nowMs - startMs < HOLD_TO_DRAG_MS) return emptyList()
-        leftHeld = true
-        buttons = buttons or MouseButtonBits.LEFT
-        return listOf(PointerInput(buttons = buttons))
+    /** The long-tap timer: right-clicks if the finger stayed put (and is not a drag or two-finger gesture). */
+    fun onLongTapTimeout(nowMs: Long, fingers: Int): List<PointerInput> {
+        if (!gestureActive || moved || leftHeld || longTapFired || everTwoFinger || fingers != 1) return emptyList()
+        if (nowMs - startMs < LONG_TAP_MS) return emptyList()
+        longTapFired = true
+        return listOf(PointerInput(buttons = buttons or MouseButtonBits.RIGHT), PointerInput(buttons = buttons))
     }
 
     /** The last finger lifted. */
@@ -111,10 +129,10 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
             leftHeld = false
             buttons = buttons and MouseButtonBits.LEFT.inv()
             out += PointerInput(buttons = buttons)
-        } else if (!moved && nowMs - startMs <= TAP_MAX_DURATION_MS) {
-            val bit = if (everTwoFinger) MouseButtonBits.RIGHT else MouseButtonBits.LEFT
-            out += PointerInput(buttons = buttons or bit)
+        } else if (!longTapFired && !everTwoFinger && !moved && nowMs - startMs <= TAP_MAX_DURATION_MS) {
+            out += PointerInput(buttons = buttons or MouseButtonBits.LEFT)
             out += PointerInput(buttons = buttons)
+            lastTapUpMs = nowMs
         }
         reset()
         return out
@@ -125,6 +143,7 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
         val out = if (leftHeld || buttons != 0) listOf(PointerInput(buttons = 0)) else emptyList()
         leftHeld = false
         buttons = 0
+        lastTapUpMs = -1L
         reset()
         return out
     }
@@ -135,12 +154,14 @@ class MouseTrackpad(var sensitivity: Float = 1.4f) {
         startMs = -1L
         moved = false
         everTwoFinger = false
+        longTapFired = false
     }
 
     companion object {
         const val MOVE_CANCEL_DISTANCE_DP = 10f
         const val TAP_MAX_DURATION_MS = 250L
-        const val HOLD_TO_DRAG_MS = 350L
+        const val LONG_TAP_MS = 500L
+        const val DOUBLE_TAP_WINDOW_MS = 300L
     }
 }
 
