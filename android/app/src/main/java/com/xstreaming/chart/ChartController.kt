@@ -438,12 +438,14 @@ class ChartController internal constructor(
                 publish()
                 if (cache.sig == sig && cache.complete) return@launch
             }
-            val fetched = priceClient.fetchWithRetry(ids, region.market, region.language)
+            // The Library asks for the same prices; the sweeper runs one sweep for both and saves it.
+            val fetched = library.priceSweeper.sweep(ids, region.market, region.language, sig)
             prices = prices + fetched.prices
             ratings = ratings + fetched.ratings
             genres = genres + fetched.genres
             publish()
-            if (fetched.ok) withContext(Dispatchers.IO) { priceCache.save(fetched, region.market, sig) }
+            // After a failure a later catalog update asks again (the sweeper fetches only after its cooldown).
+            if (!fetched.ok && priceSig == sig) priceSig = null
         }
     }
 
