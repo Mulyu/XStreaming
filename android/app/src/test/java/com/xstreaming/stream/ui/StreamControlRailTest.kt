@@ -53,7 +53,6 @@ class StreamControlRailTest {
         override fun setShowPerf(enabled: Boolean) = Unit
         override fun setCoverControls(enabled: Boolean) = Unit
         override fun setScreenPosition(position: ScreenPosition) { this.position = position }
-        override fun cycleVideoFormat() = Unit
         override fun setFsr(enabled: Boolean) = Unit
         override fun pressNexus() = Unit
         override fun disconnect() = Unit
@@ -70,7 +69,6 @@ class StreamControlRailTest {
         volume = 0.5f,
         showPerf = false,
         screenPosition = ScreenPosition.CENTER,
-        videoFormat = "",
         fsr = false,
     )
 
@@ -88,7 +86,7 @@ class StreamControlRailTest {
             RailIcons.InputOff, RailIcons.Gamepad, RailIcons.Mouse, RailIcons.Touch, RailIcons.Vibration,
             RailIcons.VibrationOff, RailIcons.Keyboard, RailIcons.Mic, RailIcons.MicOff, RailIcons.Volume,
             RailIcons.Chart, RailIcons.Image, RailIcons.AlignTop, RailIcons.AlignCenter, RailIcons.AlignBottom,
-            RailIcons.AspectRatio, RailIcons.AutoFix, RailIcons.Nexus, RailIcons.Power, RailIcons.Close, RailIcons.Edit,
+            RailIcons.AutoFix, RailIcons.Nexus, RailIcons.Power, RailIcons.Close, RailIcons.Edit,
         ).forEach { assertEquals(24f, it.defaultWidth.value, 0f) }
     }
 

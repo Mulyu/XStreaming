@@ -132,8 +132,6 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
     val state = controller.state
     val streaming = state == StreamState.Streaming
     val touchMode = controller.inputMode == StreamInputMode.TOUCH
-    // Native touch maps fingers onto the 16:9 picture, so the picture keeps its own shape.
-    val videoFormat = if (touchMode) VideoFormat.AUTO else settings.videoFormat
     val position = ScreenPosition.of(settings.screenPosition)
     var frameAspect by remember { mutableStateOf(16f / 9f) }
     var boxWidth by remember { mutableStateOf(0) }
@@ -159,7 +157,6 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             modifier = Modifier.fillMaxSize(),
             update = { view ->
                 view.bind(controller.session)
-                view.setVideoFormat(videoFormat)
                 view.setScreenPosition(position)
                 view.setFsr(settings.fsr, settings.fsrDisplayOptions.sharpness.toFloat())
             },
@@ -168,7 +165,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
         if (streaming && !controller.railOpen) {
             when (controller.inputMode) {
                 StreamInputMode.TOUCH -> NativeTouchLayer(
-                    rect = resolveVideoRect(boxWidth.toFloat(), boxHeight.toFloat(), videoFormat, position, frameAspect),
+                    rect = resolveVideoRect(boxWidth.toFloat(), boxHeight.toFloat(), position, frameAspect),
                     onEvents = controller::onTouch,
                     onCleanup = controller::onTouchCleanup,
                 )
@@ -231,7 +228,6 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     coverAvailable = controller.coverAvailable,
                     coverOn = controller.coverPresented,
                     screenPosition = position,
-                    videoFormat = videoFormat,
                     fsr = settings.fsr,
                 ),
                 actions = remember(controller) { ControllerRailActions(controller) { enable -> toggleMic(enable) } },
@@ -317,7 +313,6 @@ private class ControllerRailActions(
     }
     override fun setCoverControls(enabled: Boolean) = controller.setCoverControls(enabled)
     override fun setScreenPosition(position: ScreenPosition) = controller.setScreenPosition(position)
-    override fun cycleVideoFormat() = controller.cycleVideoFormat()
     override fun setFsr(enabled: Boolean) = controller.setFsr(enabled)
     override fun pressNexus() = controller.pressNexus()
     override fun disconnect() = controller.disconnect()

@@ -93,15 +93,6 @@ internal object RailIcons {
         icon("AlignCenter", "M8,19h3v4h2v-4h3l-4,-4 -4,4z M16,5h-3V1h-2v4H8l4,4 4,-4z M4,11v2h16v-2H4z")
     }
     val AlignBottom: ImageVector by lazy { icon("AlignBottom", "M16,13h-3V3h-2v10H8l4,4 4,-4z M4,19v2h16v-2H4z") }
-    val AspectRatio: ImageVector by lazy {
-        icon(
-            "AspectRatio",
-            "M19,12h-2v3h-3v2h5v-5z M7,9h3L10,7L5,7v5h2L7,9z" +
-                "M21,3L3,3c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2L23,5c0,-1.1 -0.9,-2 -2,-2z" +
-                "M21,19.01L3,19.01L3,4.99h18v14.02z",
-            evenOdd = true,
-        )
-    }
     val AutoFix: ImageVector by lazy {
         icon(
             "AutoFix",

@@ -31,9 +31,6 @@
     <string name="stream_position_top">上寄せ</string>
     <string name="stream_position_center">中央</string>
     <string name="stream_position_bottom">下寄せ</string>
-    <string name="stream_aspect_ratio">アスペクト比</string>
-    <string name="stream_stretch">引き伸ばし</string>
-    <string name="stream_zoom">ズーム</string>
     <string name="stream_group_session">セッション</string>
     <string name="stream_press_nexus">Nexusを押す</string>
     <string name="stream_disconnect">切断</string>

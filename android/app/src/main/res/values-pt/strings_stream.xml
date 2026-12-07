@@ -13,9 +13,6 @@
     <string name="stream_position_top">Cima</string>
     <string name="stream_position_center">Centro</string>
     <string name="stream_position_bottom">Baixo</string>
-    <string name="stream_aspect_ratio">Manter proporção (16:9)</string>
-    <string name="stream_stretch">Esticar</string>
-    <string name="stream_zoom">Zoom</string>
     <string name="stream_press_nexus">Pressionar Nexus</string>
     <string name="stream_disconnect">Desconectar</string>
     <string name="stream_connecting">Conectando...</string>

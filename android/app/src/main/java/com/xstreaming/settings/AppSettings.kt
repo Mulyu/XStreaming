@@ -37,6 +37,8 @@ data class Settings(
     val codec: String,
     val vibration: Boolean,
     @SerializedName("dead_zone") val deadZone: Double,
+    // No longer read: the stream always keeps its own aspect ratio. Kept only so stored data and the
+    // saved JSON keep their shape; an old non-default value is ignored.
     @SerializedName("video_format") val videoFormat: String,
     @SerializedName("screen_position") val screenPosition: String,
     @SerializedName("anti_idle_max_minutes") val antiIdleMaxMinutes: Double,

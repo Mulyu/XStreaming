@@ -12,7 +12,6 @@ import com.xstreaming.webrtc.EglUtils
 import com.xstreaming.fsr.FsrVideoProcessor
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.ui.ScreenPosition
-import com.xstreaming.stream.ui.VideoFormat
 import org.webrtc.EglBase
 import org.webrtc.EglRenderer
 import org.webrtc.GlRectDrawer
@@ -27,7 +26,7 @@ import org.webrtc.SurfaceViewRenderer
  * is a plain [org.webrtc.VideoSink] handed to [StreamSession.attachVideo]
  * instead of a track looked up by stream URL or NativeVideoTrackHolder id.
  *
- * Layout follows the "video_format" and "screen_position" settings exactly
+ * Layout keeps the stream's own aspect ratio and follows the "screen_position" setting exactly
  * as RTCFsrVideoView did: Stretch fills the box, Zoom crops to fill, a fixed
  * "W:H" letterboxes to that ratio, and the picture sits at the top, centre
  * or bottom of the free vertical space.
@@ -43,9 +42,6 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
     private var frameWidth = 0
     private var frameHeight = 0
     private var frameRotation = 0
-    private var formatMode = MODE_AUTO
-    private var formatAspect = 0f
-    private var videoFormat = ""
     private var position = ScreenPosition.CENTER
 
     private var session: StreamSession? = null
@@ -113,25 +109,6 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
         if (newSession == null || session != null) clearPicture()
         session = newSession
         attachSink()
-    }
-
-    fun setVideoFormat(format: String?) {
-        val normalized = format?.trim().orEmpty()
-        if (normalized == videoFormat) return
-        videoFormat = normalized
-        synchronized(layoutLock) {
-            when (normalized) {
-                VideoFormat.AUTO -> { formatMode = MODE_AUTO; formatAspect = 0f }
-                VideoFormat.STRETCH -> { formatMode = MODE_STRETCH; formatAspect = 0f }
-                VideoFormat.ZOOM -> { formatMode = MODE_ZOOM; formatAspect = 0f }
-                else -> {
-                    val ratio = VideoFormat.aspectRatio(normalized)
-                    formatMode = if (ratio > 0f) MODE_FIXED else MODE_AUTO
-                    formatAspect = ratio
-                }
-            }
-        }
-        relayoutRenderer()
     }
 
     fun setScreenPosition(newPosition: ScreenPosition) {
@@ -251,21 +228,15 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
             val fw: Int
             val fh: Int
             val rot: Int
-            val mode: Int
-            val fixedAspect: Float
             val pos: ScreenPosition
             synchronized(layoutLock) {
                 fw = frameWidth; fh = frameHeight; rot = frameRotation
-                mode = formatMode; fixedAspect = formatAspect; pos = position
+                pos = position
             }
-            if (mode == MODE_STRETCH) {
-                right = width
-                bottom = height
-            } else if (fw > 0 && fh > 0) {
+            if (fw > 0 && fh > 0) {
+                // The picture always keeps the stream's own aspect ratio, fitted inside the view.
                 val frameAspect = if (rot % 180 == 0) fw / fh.toFloat() else fh / fw.toFloat()
-                val target = if (mode == MODE_FIXED) fixedAspect else frameAspect
-                val scaling = if (mode == MODE_ZOOM) ScalingType.SCALE_ASPECT_FILL else ScalingType.SCALE_ASPECT_FIT
-                val size = RendererCommon.getDisplaySize(scaling, target, width, height)
+                val size = RendererCommon.getDisplaySize(ScalingType.SCALE_ASPECT_FIT, frameAspect, width, height)
                 val verticalSpace = height - size.y
                 left = (width - size.x) / 2
                 top = when (pos) {
@@ -282,21 +253,12 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
     }
 
     /**
-     * SurfaceViewRenderer crops the frame to its own layout aspect. For
-     * Stretch and fixed ratios the picture must instead be squeezed, so the
-     * renderer is told the frame's own aspect (RTCFsrVideoView's
+     * SurfaceViewRenderer crops the frame to its own layout aspect; the picture is already fitted
+     * to the frame's aspect, so the renderer is told the layout's own aspect (RTCFsrVideoView's
      * EglRenderer#setLayoutAspectRatio override).
      */
     private fun applyLayoutAspect(layoutWidth: Int, layoutHeight: Int) {
-        var aspect = if (layoutWidth > 0 && layoutHeight > 0) layoutWidth / layoutHeight.toFloat() else 0f
-        val mode: Int
-        val fw: Int
-        val fh: Int
-        val rot: Int
-        synchronized(layoutLock) { mode = formatMode; fw = frameWidth; fh = frameHeight; rot = frameRotation }
-        if (mode == MODE_STRETCH || mode == MODE_FIXED) {
-            aspect = if (fw > 0 && fh > 0) (if (rot % 180 == 0) fw / fh.toFloat() else fh / fw.toFloat()) else 0f
-        }
+        val aspect = if (layoutWidth > 0 && layoutHeight > 0) layoutWidth / layoutHeight.toFloat() else 0f
         eglRenderer()?.let { runCatching { it.setLayoutAspectRatio(aspect) } }
     }
 
@@ -396,10 +358,6 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
     companion object {
         private const val TAG = "StreamVideoView"
         private const val MAX_FRAME_SIZE_LOGS = 5
-        private const val MODE_AUTO = 0
-        private const val MODE_STRETCH = 1
-        private const val MODE_ZOOM = 2
-        private const val MODE_FIXED = 3
 
         private var eglRendererField: java.lang.reflect.Field? = null
         private var layoutAspectUnavailable = false

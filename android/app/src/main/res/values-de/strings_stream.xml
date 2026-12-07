@@ -13,9 +13,6 @@
     <string name="stream_position_top">Oben</string>
     <string name="stream_position_center">Mitte</string>
     <string name="stream_position_bottom">Unten</string>
-    <string name="stream_aspect_ratio">Seitenverhältnis beibehalten (16:9)</string>
-    <string name="stream_stretch">Strecken</string>
-    <string name="stream_zoom">Zoomen</string>
     <string name="stream_press_nexus">Nexus drücken</string>
     <string name="stream_disconnect">Trennen</string>
     <string name="stream_connecting">Verbindung wird hergestellt...</string>

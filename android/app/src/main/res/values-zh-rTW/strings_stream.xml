@@ -13,9 +13,6 @@
     <string name="stream_position_top">靠上</string>
     <string name="stream_position_center">置中</string>
     <string name="stream_position_bottom">靠下</string>
-    <string name="stream_aspect_ratio">保持長寬比(16:9)</string>
-    <string name="stream_stretch">拉伸</string>
-    <string name="stream_zoom">縮放</string>
     <string name="stream_press_nexus">按下西瓜鍵</string>
     <string name="stream_disconnect">斷開連接</string>
     <string name="stream_connecting">正在連接...</string>

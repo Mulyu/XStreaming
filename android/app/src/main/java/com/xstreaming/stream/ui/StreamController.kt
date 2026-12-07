@@ -155,6 +155,9 @@ internal class StreamController(
         .getOrDefault(GamepadProfileStore.DEFAULT_PROFILE)
     val padProfileStore: GamepadProfileStore get() = padStore
 
+    /** The input mode chosen per game (restored in [start], saved when the player changes it). */
+    private val inputModeStore = StreamInputModeStore(container.keyValueStore)
+
     /** Bumped whenever the profile's layout is saved or reset, so the overlay reloads it. */
     var padVersion by mutableStateOf(0)
         private set
@@ -221,6 +224,8 @@ internal class StreamController(
     }
 
     fun start() {
+        // The mode this game was last played in; a game with no stored choice keeps the default.
+        applyInputMode(StreamInputModeStore.restore(inputModeStore.get(gameProfileKey), isGfn))
         keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
         if (!isTelevision) {
             CoverDisplay.watch()
@@ -489,7 +494,14 @@ internal class StreamController(
 
     // ---- virtual gamepad ----
 
+    /** The player picked [mode] in the rail: switch to it and remember it for this game. */
     fun switchInputMode(mode: StreamInputMode) {
+        if (mode == inputMode) return
+        applyInputMode(mode)
+        inputModeStore.put(gameProfileKey, mode)
+    }
+
+    private fun applyInputMode(mode: StreamInputMode) {
         if (mode == inputMode) return
         if (inputMode == StreamInputMode.GAMEPAD) pad.reset()
         if (inputMode == StreamInputMode.TOUCH) {
@@ -546,6 +558,7 @@ internal class StreamController(
         padVersion++
         padEditorOpen = false
         inputMode = StreamInputMode.GAMEPAD
+        inputModeStore.put(gameProfileKey, StreamInputMode.GAMEPAD)
     }
 
     private fun refreshPadConfig() {
@@ -727,10 +740,6 @@ internal class StreamController(
 
     fun setScreenPosition(position: ScreenPosition) {
         container.settings.update { it.copy(screenPosition = position.key) }
-    }
-
-    fun cycleVideoFormat() {
-        container.settings.update { it.copy(videoFormat = VideoFormat.next(it.videoFormat)) }
     }
 
     fun setFsr(enabled: Boolean) {

@@ -40,37 +40,24 @@ class StreamUiModelTest {
     }
 
     @Test
-    fun videoFormatCyclesThroughEveryOption() {
-        var format = VideoFormat.AUTO
-        val seen = mutableListOf<String>()
-        repeat(VideoFormat.OPTIONS.size) {
-            seen += format
-            format = VideoFormat.next(format)
-        }
-        assertEquals(VideoFormat.OPTIONS, seen)
-        assertEquals(VideoFormat.AUTO, format)
-        assertEquals(VideoFormat.AUTO, VideoFormat.next("unknown"))
-        assertEquals(21f / 9f, VideoFormat.aspectRatio("21:9"), 1e-4f)
-        assertEquals(0f, VideoFormat.aspectRatio("Zoom"), 0f)
-    }
-
-    @Test
     fun videoRectLetterboxesAndHonoursPosition() {
         // 2400x1080 phone, 16:9 stream: pillarboxed, full height.
-        val wide = resolveVideoRect(2400f, 1080f, "", ScreenPosition.CENTER)
+        val wide = resolveVideoRect(2400f, 1080f, ScreenPosition.CENTER)
         assertEquals(1920f, wide.width, 0.5f)
         assertEquals(240f, wide.x, 0.5f)
         assertEquals(0f, wide.y, 0.5f)
         // 4:3 tablet: letterboxed, the free space goes below/above per position.
-        val top = resolveVideoRect(1600f, 1200f, "", ScreenPosition.TOP)
+        val top = resolveVideoRect(1600f, 1200f, ScreenPosition.TOP)
         assertEquals(900f, top.height, 0.5f)
         assertEquals(0f, top.y, 0.5f)
-        val bottom = resolveVideoRect(1600f, 1200f, "", ScreenPosition.BOTTOM)
+        val bottom = resolveVideoRect(1600f, 1200f, ScreenPosition.BOTTOM)
         assertEquals(300f, bottom.y, 0.5f)
-        val center = resolveVideoRect(1600f, 1200f, "", ScreenPosition.CENTER)
+        val center = resolveVideoRect(1600f, 1200f, ScreenPosition.CENTER)
         assertEquals(150f, center.y, 0.5f)
-        // Stretch fills.
-        assertEquals(VideoRect(0f, 0f, 1600f, 1200f), resolveVideoRect(1600f, 1200f, "Stretch", ScreenPosition.TOP))
+        // A wider stream aspect (e.g. 21:9) is letterboxed on the same 4:3 box, never stretched.
+        val ultrawide = resolveVideoRect(1600f, 1200f, ScreenPosition.TOP, 21f / 9f)
+        assertEquals(1600f, ultrawide.width, 0.5f)
+        assertEquals(1600f / (21f / 9f), ultrawide.height, 0.5f)
     }
 
     @Test
