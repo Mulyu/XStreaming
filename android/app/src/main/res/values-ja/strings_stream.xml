@@ -31,7 +31,6 @@
     <string name="stream_position_top">上寄せ</string>
     <string name="stream_position_center">中央</string>
     <string name="stream_position_bottom">下寄せ</string>
-    <string name="stream_group_session">セッション</string>
     <string name="stream_press_nexus">Nexusを押す</string>
     <string name="stream_disconnect">切断</string>
     <string name="stream_game_time_warning">クラウドゲームの残り時間は、あと約%1$d分です</string>

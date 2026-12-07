@@ -229,6 +229,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     coverOn = controller.coverPresented,
                     screenPosition = position,
                     fsr = settings.fsr,
+                    tab = controller.railTab,
                 ),
                 actions = remember(controller) { ControllerRailActions(controller) { enable -> toggleMic(enable) } },
                 autoFocus = isTv || controller.railOpenedByKeys,
@@ -314,6 +315,9 @@ private class ControllerRailActions(
     override fun setCoverControls(enabled: Boolean) = controller.setCoverControls(enabled)
     override fun setScreenPosition(position: ScreenPosition) = controller.setScreenPosition(position)
     override fun setFsr(enabled: Boolean) = controller.setFsr(enabled)
+    override fun selectTab(tab: RailTab) {
+        controller.railTab = tab
+    }
     override fun pressNexus() = controller.pressNexus()
     override fun disconnect() = controller.disconnect()
 }

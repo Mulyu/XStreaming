@@ -100,6 +100,9 @@ internal class StreamController(
     /** The rail was opened from a controller or keyboard: start D-pad focus on it. */
     var railOpenedByKeys by mutableStateOf(false)
         private set
+
+    /** The control rail's last-used tab: kept for this stream session, not across launches. */
+    var railTab by mutableStateOf(RailTab.INPUT)
     var inputMode by mutableStateOf(StreamInputMode.OFF)
         private set
     var showPerf by mutableStateOf(false)
