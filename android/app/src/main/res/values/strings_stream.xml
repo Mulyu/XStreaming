@@ -33,7 +33,6 @@
     <string name="stream_position_center">Center</string>
     <string name="stream_position_bottom">Bottom</string>
     <string name="stream_fsr">FSR</string>
-    <string name="stream_group_session">Session</string>
     <string name="stream_press_nexus">Press Nexus</string>
     <string name="stream_disconnect">Disconnect</string>
     <string name="stream_game_time_warning">About %1$d min of cloud gaming time left</string>

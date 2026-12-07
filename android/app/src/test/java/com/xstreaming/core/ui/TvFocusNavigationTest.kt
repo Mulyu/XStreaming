@@ -25,6 +25,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -197,10 +199,29 @@ class TvFocusNavigationTest {
         assertEquals(0, gridFocused)
         assertEquals(0, gridFirstVisible)
 
-        // --- Control rail: the last action is far below its 220dp viewport
+        // --- Control rail: the footer is always reachable on a short screen, past the tab's controls
         compose.onNodeWithContentDescription("Virtual gamepad")
             .performSemanticsAction(SemanticsActions.RequestFocus)
         press(Key.DirectionDown, 40)
         compose.onNodeWithText("Disconnect").assertIsDisplayed()
+
+        // --- Control rail tabs: Right flips the tab and keeps focus on the tab row,
+        // Down enters the tab's first control, Up returns to the tab.
+        compose.onNodeWithText("Input").performSemanticsAction(SemanticsActions.RequestFocus)
+        press(Key.DirectionRight, 1)
+        compose.onNodeWithText("Audio").assertIsFocused()
+        compose.onNodeWithText("Audio").assertIsSelected()
+        compose.onNodeWithText("Microphone").assertExists()
+        press(Key.DirectionDown, 1)
+        compose.onNodeWithText("Microphone").assertIsFocused()
+        press(Key.DirectionUp, 1)
+        compose.onNodeWithText("Audio").assertIsFocused()
+        press(Key.DirectionRight, 1)
+        compose.onNodeWithText("Display").assertIsFocused()
+        compose.onNodeWithText("Display").assertIsSelected()
+        compose.onNodeWithText("Perf stats").assertExists()
+        press(Key.DirectionLeft, 2)
+        compose.onNodeWithText("Input").assertIsFocused()
+        compose.onNodeWithText("Vibration").assertExists()
     }
 }
