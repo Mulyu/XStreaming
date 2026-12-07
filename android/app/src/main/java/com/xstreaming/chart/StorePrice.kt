@@ -4,6 +4,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.xstreaming.catalog.DisplayCatalogClient
 import com.xstreaming.core.data.KeyValueStore
+import com.xstreaming.core.diag.Diagnostics
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -237,22 +239,59 @@ data class StoreProducts(
     val ok: Boolean = true,
 )
 
+/** What one batch of a sweep yielded, already reduced to the fields the app keeps. */
+private class StoreBatch {
+    val prices = HashMap<String, PriceInfo>()
+    val ratings = HashMap<String, RatingInfo>()
+    val genres = HashMap<String, String>()
+    val gamePass = HashSet<String>()
+    val basics = HashMap<String, ProductBasics>()
+
+    /** One product with an unexpected shape is skipped; it must not fail the other 99 of its batch. */
+    fun add(product: Map<*, *>) {
+        val id = product["ProductId"] as? String ?: return
+        val key = id.uppercase(Locale.ROOT)
+        try {
+            StorePrice.extractPrice(product)?.let { prices[key] = it }
+            StorePrice.extractRating(product)?.let { ratings[key] = it }
+            StorePrice.extractCategory(product)?.let { genres[key] = it }
+            if (StorePrice.extractInGamePass(product)) gamePass += key
+            StorePrice.extractBasics(product)?.let { basics[key] = it }
+        } catch (e: RuntimeException) {
+            // Keep whatever this product already contributed; the rest of the batch goes on.
+            runCatching { Diagnostics.logError("store price product", e) }
+        }
+    }
+}
+
 /** fetchPrices / fetchProductBasics / fetchPricesWithRetry, over [DisplayCatalogClient]. */
 class StorePriceClient(
-    private val fetchProducts: (bigIds: String, market: String, language: String) -> List<Any?> =
+    private val fetchProducts: (bigIds: String, market: String, language: String, onProduct: (Map<*, *>) -> Unit) -> Unit =
         DisplayCatalogClient::fetchProducts,
 ) {
     suspend fun fetch(storeIds: List<String>, market: String, language: String): StoreProducts {
         val ids = storeIds.filter { it.isNotEmpty() }.distinct()
         if (ids.isEmpty()) return StoreProducts()
         val semaphore = Semaphore(CHUNK_CONCURRENCY)
-        val chunks = coroutineScope {
+        // Each batch is reduced to the small result maps as it streams in, so the
+        // raw product JSON of a batch is garbage by the time the next one starts.
+        // Keeping every batch's parsed JSON until the end ran the heap out.
+        val batches = coroutineScope {
             ids.chunked(BATCH_SIZE).map { chunk ->
                 async(Dispatchers.IO) {
                     semaphore.withPermit {
                         try {
-                            fetchProducts(chunk.joinToString(","), market, language)
+                            val batch = StoreBatch()
+                            fetchProducts(chunk.joinToString(","), market, language, batch::add)
+                            batch
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
+                            null
+                        } catch (e: OutOfMemoryError) {
+                            // The batch is out of scope here, so its heap is free again.
+                            // A failed batch is retried by fetchWithRetry.
+                            runCatching { Diagnostics.logError("store price batch", e) }
                             null
                         }
                     }
@@ -264,19 +303,15 @@ class StorePriceClient(
         val genres = HashMap<String, String>()
         val gamePass = HashSet<String>()
         val basics = HashMap<String, ProductBasics>()
-        for (products in chunks) {
-            products?.forEach { item ->
-                val product = item as? Map<*, *> ?: return@forEach
-                val id = product["ProductId"] as? String ?: return@forEach
-                val key = id.uppercase(Locale.ROOT)
-                StorePrice.extractPrice(product)?.let { prices[key] = it }
-                StorePrice.extractRating(product)?.let { ratings[key] = it }
-                StorePrice.extractCategory(product)?.let { genres[key] = it }
-                if (StorePrice.extractInGamePass(product)) gamePass += key
-                StorePrice.extractBasics(product)?.let { basics[key] = it }
-            }
+        for (batch in batches) {
+            if (batch == null) continue
+            prices += batch.prices
+            ratings += batch.ratings
+            genres += batch.genres
+            gamePass += batch.gamePass
+            basics += batch.basics
         }
-        return StoreProducts(prices, ratings, genres, gamePass, basics, ok = chunks.none { it == null })
+        return StoreProducts(prices, ratings, genres, gamePass, basics, ok = batches.none { it == null })
     }
 
     /** [fetch], retried with backoff while a batch fails (fetchPricesWithRetry). */
