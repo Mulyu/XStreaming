@@ -93,8 +93,8 @@ internal fun MouseTrackpadLayer(
                     fingers[0] = 1
                     holdJob[0]?.cancel()
                     holdJob[0] = scope.launch {
-                        delay(MouseTrackpad.HOLD_TO_DRAG_MS)
-                        trackpad.onHoldTimeout(SystemClock.uptimeMillis(), fingers[0]).forEach { send(it) }
+                        delay(MouseTrackpad.LONG_TAP_MS)
+                        trackpad.onLongTapTimeout(SystemClock.uptimeMillis(), fingers[0]).forEach { send(it) }
                     }
                     trackpad.onDown(event.dpPoints(), now)
                 }

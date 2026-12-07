@@ -10,7 +10,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Same cases as features/gfn-session/lib/__tests__/touchGesture.test.ts.
+// Gesture table: see GfnTouchGestureTracker (quick tap = left, long tap = right, drag = left drag,
+// two-finger drag = wheel, two-finger tap = nothing).
 class GfnTouchGestureTrackerTest {
     private class FakeTimer : GfnTimer {
         private var now = 0L
@@ -57,54 +58,113 @@ class GfnTouchGestureTrackerTest {
     private val tracker = GfnTouchGestureTracker(calls, timer)
 
     @Test
-    fun singleFingerCommitsAfterWindowThenMovesLive() {
-        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f)))
-        assertTrue(calls.log.isEmpty())
-        timer.advance(60)
-        assertEquals(listOf("move 0.2 0.3 true", "down $MOUSE_LEFT"), calls.log)
-        tracker.handleEvents(listOf(move(1, 0.25f, 0.35f)))
-        assertEquals("move 0.25 0.35 false", calls.last("move"))
-        tracker.handleEvents(listOf(up(1, 0.3f, 0.4f)))
-        assertEquals("move 0.3 0.4 true", calls.last("move"))
-        assertEquals("up $MOUSE_LEFT", calls.last("up"))
-    }
-
-    @Test
-    fun fastTapCommitsOnRelease() {
-        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), up(1, 0.5f, 0.5f)))
-        assertEquals("down $MOUSE_LEFT", calls.last("down"))
-        assertEquals("up $MOUSE_LEFT", calls.last("up"))
-        timer.advance(60)
+    fun quickTapIsALeftClickAtTheLiftPosition() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), up(1, 0.5f, 0.52f)))
+        assertEquals(listOf("move 0.5 0.52 true", "down $MOUSE_LEFT", "move 0.5 0.52 true", "up $MOUSE_LEFT"), calls.log)
+        timer.advance(1_000)
         assertEquals(1, calls.count("down"))
     }
 
     @Test
-    fun secondFingerInsideWindowSuppressesLeftClick() {
-        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), down(2, 0.5f, 0.6f)))
-        timer.advance(60)
+    fun touchDownAloneSendsNothing() {
+        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f)))
+        timer.advance(GfnTouchGestureTracker.LONG_TAP_MS - 1)
         assertTrue(calls.log.isEmpty())
     }
 
     @Test
-    fun twoFingerTapIsRightClickAtFirstFinger() {
-        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), down(2, 0.5f, 0.6f), up(1, 0.5f, 0.5f), up(2, 0.5f, 0.6f)))
+    fun longTapIsARightClickAtTheFinger() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f)))
+        timer.advance(GfnTouchGestureTracker.LONG_TAP_MS)
         assertEquals(listOf("move 0.5 0.5 true", "down $MOUSE_RIGHT", "up $MOUSE_RIGHT"), calls.log)
+        calls.log.clear()
+        tracker.handleEvents(listOf(up(1, 0.5f, 0.5f)))
+        assertTrue(calls.log.isEmpty())
+        timer.advance(1_000)
+        assertTrue(calls.log.isEmpty())
     }
 
     @Test
-    fun twoFingerDragScrollsInsteadOfRightClick() {
+    fun longTapToleratesSmallDriftAndClicksWhereTheFingerIs() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), move(1, 0.505f, 0.505f)))
+        assertTrue(calls.log.isEmpty())
+        timer.advance(GfnTouchGestureTracker.LONG_TAP_MS)
+        assertEquals(listOf("move 0.505 0.505 true", "down $MOUSE_RIGHT", "up $MOUSE_RIGHT"), calls.log)
+    }
+
+    @Test
+    fun movingAfterALongTapDoesNothingMore() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f)))
+        timer.advance(GfnTouchGestureTracker.LONG_TAP_MS)
+        calls.log.clear()
+        tracker.handleEvents(listOf(move(1, 0.8f, 0.8f), up(1, 0.8f, 0.8f)))
+        assertTrue(calls.log.isEmpty())
+    }
+
+    @Test
+    fun dragPressesLeftWhereTheFingerWentDownThenFollows() {
+        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f)))
+        assertTrue(calls.log.isEmpty())
+        tracker.handleEvents(listOf(move(1, 0.25f, 0.35f)))
+        assertEquals(listOf("move 0.2 0.3 true", "down $MOUSE_LEFT", "move 0.25 0.35 false"), calls.log)
+        tracker.handleEvents(listOf(move(1, 0.3f, 0.4f)))
+        assertEquals("move 0.3 0.4 false", calls.last("move"))
+        tracker.handleEvents(listOf(up(1, 0.31f, 0.41f)))
+        assertEquals("move 0.31 0.41 true", calls.last("move"))
+        assertEquals("up $MOUSE_LEFT", calls.last("up"))
+        // The pending long tap was cancelled by the drag.
+        timer.advance(1_000)
+        assertFalse(calls.log.contains("down $MOUSE_RIGHT"))
+    }
+
+    @Test
+    fun aDragLongerThanTheLongTapStaysADrag() {
+        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f), move(1, 0.3f, 0.3f)))
+        timer.advance(2_000)
+        assertFalse(calls.log.contains("down $MOUSE_RIGHT"))
+        tracker.handleEvents(listOf(up(1, 0.3f, 0.3f)))
+        assertEquals("up $MOUSE_LEFT", calls.last("up"))
+    }
+
+    @Test
+    fun aSlowTapThatNeverReachesTheLongTapIsStillLeft() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f)))
+        timer.advance(GfnTouchGestureTracker.LONG_TAP_MS - 1)
+        tracker.handleEvents(listOf(up(1, 0.5f, 0.5f)))
+        assertEquals("down $MOUSE_LEFT", calls.last("down"))
+        assertEquals("up $MOUSE_LEFT", calls.last("up"))
+        assertEquals(0, calls.count("down $MOUSE_RIGHT"))
+    }
+
+    @Test
+    fun secondFingerBeforeTheLongTapSuppressesBothClicks() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), down(2, 0.5f, 0.6f)))
+        timer.advance(2_000)
+        assertTrue(calls.log.isEmpty())
+    }
+
+    @Test
+    fun twoFingerTapDoesNothing() {
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), down(2, 0.5f, 0.6f), up(1, 0.5f, 0.5f), up(2, 0.5f, 0.6f)))
+        assertTrue(calls.log.isEmpty())
+        timer.advance(2_000)
+        assertTrue(calls.log.isEmpty())
+    }
+
+    @Test
+    fun twoFingerDragScrolls() {
         tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), down(2, 0.5f, 0.6f), move(1, 0.5f, 0.4f), move(2, 0.5f, 0.5f)))
         val wheel = calls.last("wheel")
         assertTrue(wheel != null)
         assertNotEquals("wheel 0", wheel)
         tracker.handleEvents(listOf(up(1, 0.5f, 0.4f), up(2, 0.5f, 0.5f)))
-        assertFalse(calls.log.contains("down $MOUSE_RIGHT"))
+        assertEquals(0, calls.count("down"))
+        assertEquals(0, calls.count("up"))
     }
 
     @Test
-    fun laterSecondFingerSwitchesToRightButton() {
-        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f)))
-        timer.advance(60)
+    fun laterSecondFingerWhileDraggingSwitchesToRightButton() {
+        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f), move(1, 0.3f, 0.3f)))
         assertEquals("down $MOUSE_LEFT", calls.last("down"))
         calls.log.clear()
         tracker.handleEvents(listOf(down(2, 0.9f, 0.1f)))
@@ -117,14 +177,13 @@ class GfnTouchGestureTrackerTest {
 
     @Test
     fun modifierLiftingFirstRevertsToLeft() {
-        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f)))
-        timer.advance(60)
+        tracker.handleEvents(listOf(down(1, 0.2f, 0.3f), move(1, 0.3f, 0.3f)))
         tracker.handleEvents(listOf(down(2, 0.9f, 0.1f)))
         assertEquals("down $MOUSE_RIGHT", calls.last("down"))
         tracker.handleEvents(listOf(up(2, 0.9f, 0.1f)))
         assertEquals("up $MOUSE_RIGHT", calls.last("up"))
         assertEquals("down $MOUSE_LEFT", calls.last("down"))
-        tracker.handleEvents(listOf(up(1, 0.2f, 0.3f)))
+        tracker.handleEvents(listOf(up(1, 0.3f, 0.3f)))
         assertEquals("up $MOUSE_LEFT", calls.last("up"))
     }
 
@@ -135,20 +194,20 @@ class GfnTouchGestureTrackerTest {
     }
 
     @Test
-    fun disposeReleasesCommittedButtonOnly() {
+    fun disposeReleasesAHeldButtonOnly() {
         tracker.handleEvents(listOf(down(1, 0.5f, 0.5f)))
-        timer.advance(60)
+        tracker.dispose()
+        assertTrue(calls.log.isEmpty())
+        timer.advance(2_000)
+        assertTrue(calls.log.isEmpty())
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), move(1, 0.7f, 0.5f)))
         tracker.dispose()
         assertEquals("up $MOUSE_LEFT", calls.last("up"))
-        calls.log.clear()
-        GfnTouchGestureTracker(calls, timer).dispose()
-        assertTrue(calls.log.isEmpty())
     }
 
     @Test
     fun disposeReleasesRightButtonAfterModifier() {
-        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f)))
-        timer.advance(60)
+        tracker.handleEvents(listOf(down(1, 0.5f, 0.5f), move(1, 0.7f, 0.5f)))
         tracker.handleEvents(listOf(down(2, 0.9f, 0.1f)))
         tracker.dispose()
         assertEquals("up $MOUSE_RIGHT", calls.last("up"))

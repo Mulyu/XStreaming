@@ -130,7 +130,7 @@ class StreamUiModelTest {
     }
 
     @Test
-    fun trackpadMovesTapsAndDrags() {
+    fun trackpadMovesAndTaps() {
         val t = MouseTrackpad(sensitivity = 2f)
         // Quick still tap = left click.
         t.onDown(listOf(TouchPoint(0, 10f, 10f)), 0)
@@ -143,26 +143,66 @@ class StreamUiModelTest {
         assertEquals(listOf(PointerInput(dx = 10f, dy = 4f)), t.onMove(listOf(TouchPoint(0, 15f, 12f))))
         t.onMove(listOf(TouchPoint(0, 40f, 12f)))
         assertTrue(t.onUp(1_100).isEmpty())
-        // Hold still, then drag = left button held until lift.
+    }
+
+    @Test
+    fun trackpadLongTapIsARightClick() {
+        val t = MouseTrackpad()
         t.onDown(listOf(TouchPoint(0, 10f, 10f)), 2_000)
-        assertTrue(t.onHoldTimeout(2_200, fingers = 1).isEmpty())
-        assertEquals(listOf(PointerInput(buttons = MouseButtonBits.LEFT)), t.onHoldTimeout(2_350, fingers = 1))
+        assertTrue(t.onLongTapTimeout(2_300, fingers = 1).isEmpty())
+        assertEquals(
+            listOf(PointerInput(buttons = MouseButtonBits.RIGHT), PointerInput(buttons = 0)),
+            t.onLongTapTimeout(2_500, fingers = 1),
+        )
+        // Once, and lifting afterwards is not a click.
+        assertTrue(t.onLongTapTimeout(2_600, fingers = 1).isEmpty())
+        assertTrue(t.onUp(3_000).isEmpty())
+    }
+
+    @Test
+    fun trackpadLongTapNeedsAStillSingleFinger() {
+        val t = MouseTrackpad()
+        t.onDown(listOf(TouchPoint(0, 10f, 10f)), 0)
+        t.onMove(listOf(TouchPoint(0, 40f, 10f)))
+        assertTrue(t.onLongTapTimeout(600, fingers = 1).isEmpty())
+        t.onUp(700)
+        t.onDown(listOf(TouchPoint(0, 10f, 10f)), 5_000)
+        assertTrue(t.onLongTapTimeout(5_600, fingers = 2).isEmpty())
+    }
+
+    @Test
+    fun trackpadTapThenTouchAgainDragsWithTheLeftButton() {
+        val t = MouseTrackpad(sensitivity = 2f)
+        t.onDown(listOf(TouchPoint(0, 10f, 10f)), 0)
+        t.onUp(100)
+        // Touch again within the window: left goes down at once.
+        assertEquals(listOf(PointerInput(buttons = MouseButtonBits.LEFT)), t.onDown(listOf(TouchPoint(0, 10f, 10f)), 250))
         assertEquals(
             listOf(PointerInput(dx = 40f, dy = 0f, buttons = MouseButtonBits.LEFT)),
             t.onMove(listOf(TouchPoint(0, 30f, 10f))),
         )
-        assertEquals(listOf(PointerInput(buttons = 0)), t.onUp(3_000))
+        // Holding still while the button is down is not a right click.
+        assertTrue(t.onLongTapTimeout(900, fingers = 1).isEmpty())
+        assertEquals(listOf(PointerInput(buttons = 0)), t.onUp(1_000))
+        // A touch after the window starts a normal gesture again.
+        assertTrue(t.onDown(listOf(TouchPoint(0, 10f, 10f)), 3_000).isEmpty())
     }
 
     @Test
-    fun trackpadTwoFingersRightClickAndScroll() {
+    fun trackpadStillSecondTapIsADoubleClick() {
+        val t = MouseTrackpad()
+        t.onDown(listOf(TouchPoint(0, 10f, 10f)), 0)
+        t.onUp(80)
+        assertEquals(listOf(PointerInput(buttons = MouseButtonBits.LEFT)), t.onDown(listOf(TouchPoint(0, 10f, 10f)), 200))
+        assertEquals(listOf(PointerInput(buttons = 0)), t.onUp(260))
+    }
+
+    @Test
+    fun trackpadTwoFingerTapDoesNothingAndDragScrolls() {
         val t = MouseTrackpad()
         t.onDown(listOf(TouchPoint(0, 10f, 10f)), 0)
         t.onMove(listOf(TouchPoint(0, 10f, 10f), TouchPoint(1, 50f, 10f)))
-        assertEquals(
-            listOf(PointerInput(buttons = MouseButtonBits.RIGHT), PointerInput(buttons = 0)),
-            t.onUp(120),
-        )
+        assertTrue(t.onUp(120).isEmpty())
         t.onDown(listOf(TouchPoint(0, 10f, 10f)), 1_000)
         t.onMove(listOf(TouchPoint(0, 10f, 10f), TouchPoint(1, 50f, 10f)))
         assertEquals(
@@ -178,7 +218,8 @@ class StreamUiModelTest {
     fun trackpadCancelReleasesAHeldButton() {
         val t = MouseTrackpad()
         t.onDown(listOf(TouchPoint(0, 0f, 0f)), 0)
-        t.onHoldTimeout(400, fingers = 1)
+        t.onUp(50)
+        t.onDown(listOf(TouchPoint(0, 0f, 0f)), 200)
         assertEquals(listOf(PointerInput(buttons = 0)), t.cancel())
         assertTrue(t.cancel().isEmpty())
     }
