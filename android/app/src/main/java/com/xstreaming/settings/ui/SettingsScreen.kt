@@ -42,6 +42,7 @@ import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.PillGroupDivider
 import com.xstreaming.core.ui.TabHeader
+import com.xstreaming.core.ui.UiMode
 import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.diag.Diagnostics
 import com.xstreaming.core.diag.LogDownload
@@ -200,6 +201,19 @@ private fun CommonLane(
             update { it.copy(locale = v, localeFollowSystem = false) }
             restartApp(context)
         },
+    )
+
+    // Applies at once: every screen reads the layout through core/ui/UiMode.
+    ChoiceRow(
+        title = stringResource(R.string.ui_mode),
+        description = stringResource(R.string.UiModeDesc),
+        options = listOf(
+            SettingOption(UiMode.AUTO, stringResource(R.string.ui_mode_auto)),
+            SettingOption(UiMode.PHONE, stringResource(R.string.ui_mode_phone)),
+            SettingOption(UiMode.TV, stringResource(R.string.ui_mode_tv)),
+        ),
+        value = settings.uiMode,
+        onChange = { v -> update { it.copy(uiMode = v) } },
     )
 
     SectionLabel(stringResource(R.string.DisplaySettings))

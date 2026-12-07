@@ -6,6 +6,8 @@ import com.google.gson.JsonParser
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.xstreaming.AudioConfig
+import com.xstreaming.core.ui.UiMode
+import com.xstreaming.core.ui.isTelevision
 import com.xstreaming.settings.defaultSettings
 import com.xstreaming.settings.getSettings
 import com.xstreaming.settings.resetSettings
@@ -73,5 +75,49 @@ class SettingsE2eTest {
         resetSettings(context)
         assertFalse(getSettings(context).stereoAudio)
         assertFalse(AudioConfig.isStereoEnabled(context))
+    }
+
+    @Test
+    fun uiModeChoiceIsSavedAndDecidesTheLayout() {
+        e2e.network.stubEverything()
+        e2e.launchApp()
+        e2e.waitForText("Stub Racer")
+
+        e2e.compose.tab("Settings").performClick()
+        e2e.waitForText("UI mode")
+        e2e.compose.onNodeWithText("UI mode").performScrollTo().performClick()
+        e2e.compose.onNodeWithText("TV").performClick()
+
+        val saved = JsonParser.parseString(e2e.store.getString("user.settings")).asJsonObject
+        assertEquals("tv", saved.get("ui_mode").asString)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // The test device is not a TV; the choice alone makes the app use the TV layout.
+        assertTrue(context.isTelevision())
+    }
+
+    @Test
+    fun uiModeDefaultsToAutoAndFollowsTheStoredChoice() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Settings saved before this option existed.
+        e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
+        val old = getSettings(context)
+        assertEquals("auto", old.uiMode)
+        assertEquals(250.0, old.pollingRate, 0.0)
+        assertFalse(context.isTelevision()) // auto: this test device is not a TV
+
+        saveSettings(context, old.copy(uiMode = UiMode.TV))
+        assertEquals("tv", getSettings(context).uiMode)
+        assertTrue(context.isTelevision())
+        saveSettings(context, old.copy(uiMode = UiMode.PHONE))
+        assertFalse(context.isTelevision())
+
+        // A stored choice is picked up on the next process start.
+        saveSettings(context, old.copy(uiMode = UiMode.TV))
+        UiMode.resetForTest()
+        assertTrue(context.isTelevision())
+
+        resetSettings(context)
+        assertEquals("auto", getSettings(context).uiMode)
+        assertFalse(context.isTelevision())
     }
 }

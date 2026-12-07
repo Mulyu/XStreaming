@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -81,15 +83,21 @@ fun XsApp(
         onLaunchHandled()
     }
 
+    // One NavHost instance moved between the two layouts: switching the UI mode in Settings must
+    // not rebuild the screen (scroll position, selected lane, saved state) it was changed from.
+    val navHost = remember(container, navController) {
+        movableContentOf { XsNavHost(container, navController) }
+    }
+
     Box(Modifier.fillMaxSize()) {
         if (isTv) {
             Row(Modifier.fillMaxSize().background(Palette.bg)) {
                 if (showTabs) TabRail(currentRoute, navController)
-                Box(Modifier.weight(1f)) { XsNavHost(container, navController) }
+                Box(Modifier.weight(1f)) { navHost() }
             }
         } else {
             Column(Modifier.fillMaxSize().background(Palette.bg)) {
-                Box(Modifier.weight(1f)) { XsNavHost(container, navController) }
+                Box(Modifier.weight(1f)) { navHost() }
                 if (showTabs) TabBar(currentRoute, navController)
             }
         }

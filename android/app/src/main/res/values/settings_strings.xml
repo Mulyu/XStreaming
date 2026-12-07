@@ -107,6 +107,11 @@
     <string name="try_another_sign_in_method">Try another sign-in method</string>
     <string name="ultra_low_latency_decoding">Ultra low latency decoding</string>
     <string name="UltraLowLatencyDecoderDesc">Enable ultra low latency decoding. Note that this feature does not work on all Android devices. Disable this option if black screen or other issues occur.</string>
+    <string name="ui_mode">UI mode</string>
+    <string name="UiModeDesc">Choose the phone or TV layout. Auto follows this device. Applies right away; a stream already running keeps its mode until it ends.</string>
+    <string name="ui_mode_auto">Auto</string>
+    <string name="ui_mode_phone">Phone</string>
+    <string name="ui_mode_tv">TV</string>
     <string name="stereo_audio">Stereo audio</string>
     <string name="StereoAudioDesc">Play stream audio in stereo. May add latency or audio glitches on some devices. Takes effect at the next stream start.</string>
     <string name="united_states1">United States 1</string>
