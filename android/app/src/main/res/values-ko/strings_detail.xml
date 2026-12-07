@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title detail screen (library/detail). -->
+<resources>
+    <string name="detail_play">플레이</string>
+    <string name="detail_other_ways">다른 방법</string>
+    <string name="detail_features">기능</string>
+    <string name="detail_release_date">출시일</string>
+    <string name="detail_screenshots">스크린샷</string>
+    <string name="detail_free">무료</string>
+    <string name="detail_prev">이전 스크린샷</string>
+    <string name="detail_next">다음 스크린샷</string>
+    <string name="detail_feat_single">싱글 플레이어</string>
+    <string name="detail_feat_multi">온라인 멀티플레이어</string>
+    <string name="detail_feat_coop">협동</string>
+    <string name="detail_feat_crossplat">크로스 플랫폼 플레이</string>
+    <string name="detail_feat_optimized">Series X|S 최적화</string>
+    <string name="detail_feat_4k">4K Ultra HD</string>
+    <string name="detail_feat_hdr">HDR10</string>
+    <string name="detail_feat_dolbyvision">Dolby Vision</string>
+    <string name="detail_feat_atmos">Dolby Atmos</string>
+    <string name="detail_feat_dtsx">DTS:X</string>
+    <string name="detail_feat_spatial">공간 음향</string>
+    <string name="detail_feat_achievements">업적</string>
+    <string name="detail_feat_cloudsaves">클라우드 저장</string>
+</resources>

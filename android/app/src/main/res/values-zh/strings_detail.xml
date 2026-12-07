@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title detail screen (library/detail). -->
+<resources>
+    <string name="detail_play">开玩</string>
+    <string name="detail_other_ways">其他玩法</string>
+    <string name="detail_features">功能</string>
+    <string name="detail_release_date">发行日期</string>
+    <string name="detail_screenshots">截图</string>
+    <string name="detail_free">免费</string>
+    <string name="detail_prev">上一张截图</string>
+    <string name="detail_next">下一张截图</string>
+    <string name="detail_feat_single">单人游戏</string>
+    <string name="detail_feat_multi">在线多人</string>
+    <string name="detail_feat_coop">合作</string>
+    <string name="detail_feat_crossplat">跨平台游戏</string>
+    <string name="detail_feat_optimized">已针对 Series X|S 优化</string>
+    <string name="detail_feat_4k">4K Ultra HD</string>
+    <string name="detail_feat_hdr">HDR10</string>
+    <string name="detail_feat_dolbyvision">杜比视界</string>
+    <string name="detail_feat_atmos">杜比全景声</string>
+    <string name="detail_feat_dtsx">DTS:X</string>
+    <string name="detail_feat_spatial">空间音效</string>
+    <string name="detail_feat_achievements">成就</string>
+    <string name="detail_feat_cloudsaves">云存档</string>
+</resources>

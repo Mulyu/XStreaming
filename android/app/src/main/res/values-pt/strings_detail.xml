@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title detail screen (library/detail). -->
+<resources>
+    <string name="detail_play">Jogar</string>
+    <string name="detail_other_ways">Outras formas de jogar</string>
+    <string name="detail_features">Recursos</string>
+    <string name="detail_release_date">Data de lançamento</string>
+    <string name="detail_screenshots">Captura de tela</string>
+    <string name="detail_free">Grátis</string>
+    <string name="detail_prev">Captura anterior</string>
+    <string name="detail_next">Próxima captura</string>
+    <string name="detail_feat_single">Um jogador</string>
+    <string name="detail_feat_multi">Multijogador online</string>
+    <string name="detail_feat_coop">Cooperativo</string>
+    <string name="detail_feat_crossplat">Jogo multiplataforma</string>
+    <string name="detail_feat_optimized">Otimizado para Series X|S</string>
+    <string name="detail_feat_4k">4K Ultra HD</string>
+    <string name="detail_feat_hdr">HDR10</string>
+    <string name="detail_feat_dolbyvision">Dolby Vision</string>
+    <string name="detail_feat_atmos">Dolby Atmos</string>
+    <string name="detail_feat_dtsx">DTS:X</string>
+    <string name="detail_feat_spatial">Som espacial</string>
+    <string name="detail_feat_achievements">Conquistas</string>
+    <string name="detail_feat_cloudsaves">Salvamentos na nuvem</string>
+</resources>

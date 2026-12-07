@@ -28,6 +28,20 @@ fun StubNetwork.stubXboxChart() {
     stubFixture("emerald.xboxservices.com", "/xboxcomfd/browse", "xbox_browse.json", method = "POST")
 }
 
+/**
+ * The Microsoft Store details of the stub racer (description, three screenshots, features, release
+ * date, age rating) for the title detail screen. Answers the same DisplayCatalog URL the price
+ * sweep uses, so register it after [stubXcloudCatalog] (the newest stub wins).
+ */
+fun StubNetwork.stubTitleDetails() {
+    stubFixture("displaycatalog.mp.microsoft.com", "/v7.0/products", "display_catalog_details.json", method = "GET")
+}
+
+/** Screenshots and covers from the Microsoft image service: an empty body, so they stay placeholders. */
+fun StubNetwork.stubStoreImages() {
+    stub("store-images.s-microsoft.com", "/", "", method = "GET", prefix = true, contentType = "image/jpeg")
+}
+
 /** Everything the app asks for while it is open on any tab with the stub catalog. */
 fun StubNetwork.stubEverything() {
     stubXcloudCatalog()
