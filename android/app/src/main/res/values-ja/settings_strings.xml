@@ -107,6 +107,11 @@
     <string name="try_another_sign_in_method">別のログイン方法を試す</string>
     <string name="ultra_low_latency_decoding">超低遅延デコード</string>
     <string name="UltraLowLatencyDecoderDesc">超低遅延デコードを有効にします。この機能はすべてのAndroid端末で動作するわけではありません。黒画面などの問題が発生した場合はこのオプションを無効にしてください。</string>
+    <string name="ui_mode">UIモード</string>
+    <string name="UiModeDesc">スマホ向けとテレビ向けのレイアウトを切り替えます。「自動」はこの端末に合わせます。すぐに反映されます（再生中のストリームは終了するまで元のモードのままです）。</string>
+    <string name="ui_mode_auto">自動</string>
+    <string name="ui_mode_phone">スマホ</string>
+    <string name="ui_mode_tv">テレビ</string>
     <string name="stereo_audio">ステレオ音声</string>
     <string name="StereoAudioDesc">ストリーム音声をステレオで再生します。端末によっては遅延や音の乱れが発生する場合があります。次回のストリーム開始時から有効になります。</string>
     <string name="united_states1">アメリカ 1</string>

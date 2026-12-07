@@ -33,7 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.xstreaming.app.AppContainer
 import com.xstreaming.core.ui.Palette
-import com.xstreaming.core.ui.rememberIsTelevision
+import com.xstreaming.core.ui.isTelevision
 import com.xstreaming.gamepad.ui.VirtualGamepadEditor
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
@@ -56,7 +56,9 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
         LaunchedEffect(Unit) { onExit() }
         return
     }
-    val isTv = rememberIsTelevision()
+    // Fixed for this stream: the controller, window and focus all use the same mode (the UI-mode
+    // setting can't be changed while streaming).
+    val isTv = remember(request) { context.isTelevision() }
     val exit by rememberUpdatedState(onExit)
     val controller = remember(request) {
         StreamController(container, request, activity, isTv) { exit() }

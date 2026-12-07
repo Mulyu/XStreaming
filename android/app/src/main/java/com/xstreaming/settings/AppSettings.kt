@@ -2,6 +2,7 @@ package com.xstreaming.settings
 
 import android.content.Context
 import com.xstreaming.core.data.MmkvDefault
+import com.xstreaming.core.ui.UiMode
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -58,6 +59,8 @@ data class Settings(
     @SerializedName("gfn_native_webrtc") val gfnNativeWebrtc: Boolean,
     @SerializedName("xcloud_native_webrtc") val xcloudNativeWebrtc: Boolean,
     @SerializedName("stereo_audio") val stereoAudio: Boolean = false,
+    /** "auto" | "phone" | "tv": which layout to use; auto follows the device. */
+    @SerializedName("ui_mode") val uiMode: String = "auto",
 )
 
 val defaultSettings = Settings(
@@ -93,6 +96,7 @@ val defaultSettings = Settings(
     gfnNativeWebrtc = true,
     xcloudNativeWebrtc = true,
     stereoAudio = false,
+    uiMode = "auto",
 )
 
 private val gson = Gson()
@@ -206,6 +210,7 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         gfnNativeWebrtc = bool("gfn_native_webrtc", defaultSettings.gfnNativeWebrtc),
         xcloudNativeWebrtc = bool("xcloud_native_webrtc", defaultSettings.xcloudNativeWebrtc),
         stereoAudio = bool("stereo_audio", defaultSettings.stereoAudio),
+        uiMode = str("ui_mode", defaultSettings.uiMode),
     )
 }
 
@@ -251,6 +256,8 @@ fun getSettings(context: Context): Settings {
 fun saveSettings(context: Context, settings: Settings) {
     ensureMmkvInitialized(context)
     NativeSettingsStore.nativeSetUserSettingsJson(gson.toJson(settings))
+    // Phone/TV layout choice: every screen and the stream controller read it through UiMode.
+    UiMode.set(settings.uiMode)
     try {
         // Mono unless the user opts in via the "stereo_audio" setting
         // (default off); read again at each stream start by the factory.
@@ -267,5 +274,6 @@ fun saveSettings(context: Context, settings: Settings) {
 fun resetSettings(context: Context) {
     ensureMmkvInitialized(context)
     NativeSettingsStore.nativeSetUserSettingsJson(gson.toJson(defaultSettings))
+    UiMode.set(defaultSettings.uiMode)
     runCatching { AudioConfig.setStereoEnabled(context, defaultSettings.stereoAudio) }
 }
