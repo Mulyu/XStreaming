@@ -3,6 +3,9 @@ package com.xstreaming.library
 import com.xstreaming.app.AppContainer
 import com.xstreaming.catalog.CatalogState
 import com.xstreaming.catalog.CatalogTitle
+import com.xstreaming.chart.StorePriceCache
+import com.xstreaming.chart.StorePriceClient
+import com.xstreaming.chart.StorePriceSweeper
 import com.xstreaming.platform.PlatformModule
 import com.xstreaming.stream.StreamRequest
 import kotlinx.coroutines.CoroutineScope
@@ -23,9 +26,13 @@ class Library internal constructor(private val container: AppContainer) {
     /** For writes that must finish even if the screen that started them goes away. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** The one price sweep the Library and the Chart share. */
+    internal val priceSweeper = StorePriceSweeper(StorePriceClient(), StorePriceCache(container.keyValueStore), scope)
+
     /** Prices, Game Pass ids and rank orders for the sale badge, Catalog chip and sorts. */
     val extras = LibraryExtrasLoader(
         kv = container.keyValueStore,
+        priceSweeper = priceSweeper,
         auth = container.auth,
         scope = scope,
         preferredGameLanguage = { container.settings.settings.value.preferredGameLanguage },

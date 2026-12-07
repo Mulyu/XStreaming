@@ -15,8 +15,9 @@ import com.xstreaming.catalog.XcloudCatalogClient
 import com.xstreaming.chart.StorePrice
 import com.xstreaming.chart.StorePriceCache
 import com.xstreaming.chart.StorePriceClient
-import com.xstreaming.chart.StoreProducts
+import com.xstreaming.chart.StorePriceSweeper
 import com.xstreaming.core.data.KeyValueStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ import java.util.Locale
  */
 class LibraryExtrasLoader(
     private val kv: KeyValueStore,
+    private val priceSweeper: StorePriceSweeper,
     private val auth: AuthRepository,
     private val scope: CoroutineScope,
     private val preferredGameLanguage: () -> String?,
@@ -125,14 +127,23 @@ class LibraryExtrasLoader(
                 }
                 if (cache.sig == sig && cache.complete) return@launch
             }
-            val fetched = runCatching { priceClient.fetchWithRetry(productIds, market, language) }
-                .getOrElse { StoreProducts(ok = false) }
-            if (fetched.prices.isNotEmpty() || fetched.gamePass.isNotEmpty()) {
+            // One sweep for the Library and the Chart together; after a failure the same ids are
+            // not fetched again for a while (the sweeper hands back what that sweep did get).
+            val fetched = try {
+                priceSweeper.sweep(productIds, market, language, sig)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (fetched != null && (fetched.prices.isNotEmpty() || fetched.gamePass.isNotEmpty())) {
                 mutableState.update {
                     it.copy(xboxPrices = it.xboxPrices + fetched.prices, gamePass = it.gamePass + fetched.gamePass)
                 }
             }
-            if (fetched.ok) priceCache.save(fetched, market, sig) else priceSig = ""
+            // A failed sweep is asked for again on a later catalog update; the sweeper only
+            // fetches once its cooldown is over, so this costs nothing in between.
+            if (fetched?.ok != true && priceSig == sig) priceSig = ""
         }
     }
 
