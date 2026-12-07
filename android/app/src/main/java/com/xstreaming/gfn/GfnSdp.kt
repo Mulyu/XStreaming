@@ -66,6 +66,22 @@ fun preferVideoCodec(sdp: String, codecName: String): String {
     return lines.joinToString(lineEnding)
 }
 
+// The video codecs of an SDP in the order its m=video line lists them ("H264, H264, VP8"),
+// for the app log: which codec the answer prefers is what the hardware decoder gets.
+fun videoCodecOrder(sdp: String): List<String> = try {
+    val lines = sdp.split(Regex("\r?\n"))
+    val names = HashMap<String, String>()
+    val rtpmap = Regex("^a=rtpmap:(\\d+) ([^/\\s]+)/")
+    for (line in lines) {
+        rtpmap.find(line)?.let { names[it.groupValues[1]] = it.groupValues[2] }
+    }
+    val video = lines.firstOrNull { it.startsWith("m=video") }
+    video?.trim()?.split(Regex("\\s+"))?.drop(3)?.map { names[it] ?: it } ?: emptyList()
+} catch (e: Exception) {
+    // Log-only helper: a malformed SDP must not fail the connection.
+    emptyList()
+}
+
 // Munge the WebRTC answer (not the nvstSdp blob) to match the official GFN web
 // client: a "b=AS:<kbps>" bandwidth line after each m= section, and
 // "stereo=1" on the opus fmtp line.

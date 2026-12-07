@@ -5,6 +5,8 @@ package com.xstreaming.webrtc;
 
 import androidx.annotation.Nullable;
 
+import com.xstreaming.core.diag.Diagnostics;
+
 import org.webrtc.EglBase;
 import org.webrtc.HardwareVideoDecoderFactory;
 import org.webrtc.VideoCodecInfo;
@@ -34,11 +36,14 @@ public class H264AndSoftwareVideoDecoderFactory implements VideoDecoderFactory {
     @Nullable
     @Override
     public VideoDecoder createDecoder(VideoCodecInfo codecInfo) {
-        if (codecInfo.name.equalsIgnoreCase("H264")) {
-            return this.hardwareVideoDecoderFactory.createDecoder(codecInfo);
-        }
-
-        return this.softwareVideoDecoderFactory.createDecoder(codecInfo);
+        // Before the call, so a native crash inside MediaCodec leaves this as the last line.
+        Diagnostics.INSTANCE.trace("webrtc", "decoder: creating " + codecInfo.name);
+        VideoDecoder decoder = codecInfo.name.equalsIgnoreCase("H264")
+                ? this.hardwareVideoDecoderFactory.createDecoder(codecInfo)
+                : this.softwareVideoDecoderFactory.createDecoder(codecInfo);
+        Diagnostics.INSTANCE.trace("webrtc", "decoder: create " + codecInfo.name + " -> "
+                + (decoder == null ? "none" : decoder.getImplementationName()));
+        return decoder;
     }
 
     @Override

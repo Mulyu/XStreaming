@@ -33,6 +33,7 @@ import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSession
 import com.xstreaming.stream.StreamState
+import com.xstreaming.stream.StreamTrace
 import com.xstreaming.stream.StreamStats
 import com.xstreaming.stream.TouchPointerEvent
 import kotlinx.coroutines.CancellationException
@@ -248,6 +249,7 @@ internal class StreamController(
     }
 
     private fun startSession() {
+        StreamTrace.step(request, "screen: start session")
         val created = try {
             container.streams.create(request)
         } catch (e: Exception) {
@@ -284,6 +286,10 @@ internal class StreamController(
         if (owner !== session) return
         val previous = state
         state = next
+        // A queue position changes every few seconds; the session logs those itself, once each.
+        if (next !is StreamState.Queued || previous !is StreamState.Queued) {
+            StreamTrace.step(request, "state ${StreamTrace.describe(next)}")
+        }
         when (next) {
             is StreamState.Connecting -> if (!isGfn && previous !is StreamState.Connecting && !everConnected) {
                 // GFN runs its own queue keep-alive; xCloud's starts here (RN "Connecting...").
@@ -897,6 +903,7 @@ internal class StreamController(
 
     /** The player chose Disconnect (rail, notification, or a QUIT dialog button). */
     fun disconnect() {
+        StreamTrace.step(request, "screen: disconnect")
         stopSession()
         exit()
     }
