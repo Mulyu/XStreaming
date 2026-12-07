@@ -29,7 +29,6 @@
     <string name="gamepad_move_duration">이동 시간</string>
     <string name="gamepad_move">이동</string>
     <string name="gamepad_no_action_steps">단계 없음, + 추가</string>
-    <string name="gamepad_off">꺼짐</string>
     <string name="gamepad_reset">초기화</string>
     <string name="gamepad_save_mapping">매핑 저장</string>
     <string name="gamepad_save">저장</string>
@@ -43,6 +42,5 @@
     <string name="gamepad_warning">경고</string>
     <string name="gamepad_joystick_title">가상 조이스틱 레이아웃</string>
     <string name="gamepad_grid">격자</string>
-    <string name="gamepad_gyro_aim">자이로 조준</string>
     <string name="gamepad_cover">커버 화면</string>
 </resources>

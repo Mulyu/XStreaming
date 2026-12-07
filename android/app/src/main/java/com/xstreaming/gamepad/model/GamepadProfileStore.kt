@@ -28,7 +28,10 @@ data class SwipeConfig(
     val acceleration: Int = 0,
 )
 
-/** Gyro-aim settings of one profile. */
+/**
+ * Gyro aim was removed and nothing reads or writes this any more. Kept only to
+ * document the stored "user.profileSensor" shape, which is left untouched.
+ */
 data class SensorConfig(
     /** 0 = off, 1 = this device, 2 = the controller's own gyroscope. */
     val mode: Int = 0,

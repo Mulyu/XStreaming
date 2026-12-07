@@ -29,7 +29,6 @@
     <string name="gamepad_move_duration">Duração do movimento</string>
     <string name="gamepad_move">Mover</string>
     <string name="gamepad_no_action_steps">Sem etapas de ação, toque em + para adicionar</string>
-    <string name="gamepad_off">Desligado</string>
     <string name="gamepad_reset">Restaurar padrão</string>
     <string name="gamepad_save_mapping">Salvar mapeamento</string>
     <string name="gamepad_save">Salvar</string>
@@ -43,6 +42,5 @@
     <string name="gamepad_warning">Aviso</string>
     <string name="gamepad_joystick_title">Layout do joystick virtual</string>
     <string name="gamepad_grid">Grade</string>
-    <string name="gamepad_gyro_aim">Mira por giroscópio</string>
     <string name="gamepad_cover">Tela externa</string>
 </resources>
