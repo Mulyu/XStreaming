@@ -104,6 +104,7 @@ class GfnStreamSession(
     private val firstFrameSink = VideoSink { _: VideoFrame -> onFirstFrame() }
 
     @Volatile private var remoteAudio: AudioTrack? = null
+    @Volatile private var audioVolume = 1f
 
     @Volatile private var lastFrame: GamepadFrame? = null
     private var inputJob: Job? = null
@@ -312,7 +313,11 @@ class GfnStreamSession(
                 StreamTrace.step(request, "webrtc: remote track video=${video != null} audio=${audio != null}")
                 if (!stopped.get()) {
                     video?.let { onVideoTrack(it) }
-                    audio?.let { remoteAudio = it }
+                    audio?.let {
+                        remoteAudio = it
+                        // A mute set before the track existed (session started in the background).
+                        safe { it.setVolume(audioVolume.toDouble()) }
+                    }
                 }
             },
             onState = { s, detail -> if (gen == clientGen) onConnectionState(s, detail) },
@@ -498,7 +503,8 @@ class GfnStreamSession(
     }
 
     override fun setAudioVolume(volume: Float) {
-        safe { remoteAudio?.setVolume(volume.toDouble()) }
+        audioVolume = volume.coerceIn(0f, 1f)
+        safe { remoteAudio?.setVolume(audioVolume.toDouble()) }
     }
 
     // ---- stats ----

@@ -340,6 +340,11 @@ internal class StreamController(
             return
         }
         session = created
+        // Started from the background (e.g. a notification action): silent from the first sound.
+        if (!inForeground && !isTelevision && settings.backgroundMute) {
+            backgroundMuted = true
+            applyVolume()
+        }
         val jobs = SupervisorJob(scope.coroutineContext[Job])
         sessionJobs = jobs
         val sessionScope = CoroutineScope(scope.coroutineContext + jobs)
@@ -405,6 +410,9 @@ internal class StreamController(
         val first = !everConnected
         everConnected = true
         wifiLock.acquire()
+        // Connected while the app is in the background: mute from the first sound, not only
+        // once the keep-alive is promoted (that waits for the session timer).
+        if (!inForeground && !isTelevision && settings.backgroundMute) backgroundMuted = true
         applyVolume()
         if (first) {
             toast(activity.getString(R.string.stream_connected))
