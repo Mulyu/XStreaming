@@ -40,6 +40,8 @@ internal class DetailModel(
     val media: List<MediaItem>,
     /** The static picture when there are no screenshots. */
     val artUrl: String?,
+    /** A muted trailer for the hero (see [TrailerAutoplay]); null when off, metered or there is none. */
+    val trailerUrl: String? = null,
     val genresLine: String?,
     val priceBar: PriceBar,
     val chips: List<RatingChip>,

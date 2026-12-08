@@ -115,6 +115,11 @@
     <string name="ui_mode_tv">TV</string>
     <string name="stereo_audio">Stereo audio</string>
     <string name="StereoAudioDesc">Play stream audio in stereo. May add latency or audio glitches on some devices. Takes effect at the next stream start.</string>
+    <string name="trailer_autoplay">Autoplay trailers</string>
+    <string name="TrailerAutoplayDesc">Plays a muted trailer at the top of a title\'s page when it has one. Wi-Fi only skips metered (mobile data) connections.</string>
+    <string name="trailer_autoplay_off">Off</string>
+    <string name="trailer_autoplay_wifi">Wi-Fi only</string>
+    <string name="trailer_autoplay_always">Always</string>
     <string name="session_time_position">Remaining time in stream</string>
     <string name="SessionTimePositionDesc">Shows the time left on the stream screen when the service reports it, in the corner you choose.</string>
     <string name="session_time_position_off">Off</string>

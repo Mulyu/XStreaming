@@ -2,6 +2,7 @@ package com.xstreaming.library.detail
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,6 +59,7 @@ private const val TV_SLIDE_PX = 1920
 internal fun DetailHero(
     items: List<MediaItem>,
     fallbackUrl: String?,
+    trailerUrl: String?,
     index: Int,
     userTouched: Boolean,
     isTv: Boolean,
@@ -74,7 +78,14 @@ internal fun DetailHero(
     val resumed = rememberResumed()
     val animationsOn = rememberAnimationsEnabled()
     var onScreen by remember { mutableStateOf(true) }
-    val auto = Slideshow.autoAdvance(count, resumed, onScreen, userTouched, animationsOn)
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    // The trailer: shown once its first frame is up, until it has played through, failed or the user took over.
+    var trailerFrame by remember(trailerUrl) { mutableStateOf(false) }
+    var trailerOver by remember(trailerUrl) { mutableStateOf(false) }
+    val trailerPlay = trailerUrl != null && !trailerOver &&
+        TrailerAutoplay.shouldPlay(true, true, resumed, onScreen, windowFocused, userTouched, animationsOn)
+    val trailerVisible = trailerFrame && !trailerOver && !userTouched
+    val auto = Slideshow.autoAdvance(count, resumed, onScreen, userTouched, animationsOn) && !trailerVisible
     val maxPx = if (isTv) TV_SLIDE_PX else PHONE_SLIDE_PX
 
     val progress = remember { Animatable(0f) }
@@ -133,8 +144,19 @@ internal fun DetailHero(
                 )
             }
         }
+        if (trailerUrl != null && !trailerOver && !userTouched) {
+            val alpha by animateFloatAsState(if (trailerVisible) 1f else 0f, tween(if (animationsOn) 400 else 0), label = "trailer")
+            TrailerSurface(
+                url = trailerUrl,
+                play = trailerPlay,
+                onFirstFrame = { trailerFrame = true },
+                onEnded = { trailerOver = true },
+                onFailed = { trailerOver = true },
+                modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
+            )
+        }
         content()
-        if (showSegments && count > 1) {
+        if (showSegments && count > 1 && !trailerVisible) {
             StorySegments(
                 count = count,
                 current = current,

@@ -56,6 +56,7 @@ internal fun DetailPhone(
             DetailHero(
                 items = model.media,
                 fallbackUrl = model.artUrl,
+            trailerUrl = model.trailerUrl,
                 index = model.heroIndex,
                 userTouched = model.userTouched,
                 isTv = false,

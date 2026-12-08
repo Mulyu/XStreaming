@@ -58,14 +58,17 @@ import com.xstreaming.library.detail.PriceBar
 import com.xstreaming.library.detail.ProviderActions
 import com.xstreaming.library.detail.ProviderModel
 import com.xstreaming.library.detail.ScreenshotViewer
+import com.xstreaming.library.detail.TrailerAutoplay
 import com.xstreaming.library.detail.TvFocusMap
 import com.xstreaming.library.detail.formatMinor
+import com.xstreaming.library.detail.isActiveNetworkMetered
 import com.xstreaming.library.detail.rememberTitleDetails
 import com.xstreaming.library.detail.rememberXboxRating
 import com.xstreaming.library.detail.swallowConfirmWhile
 import com.xstreaming.platform.PlatformModule
 import com.xstreaming.platform.launch.TitleLaunch
 import com.xstreaming.platform.launch.TitleShortcuts
+import com.xstreaming.settings.getSettings
 import com.xstreaming.settings.ui.GfnSignInDialog
 import com.xstreaming.stream.StreamRequest
 import kotlinx.coroutines.launch
@@ -219,6 +222,11 @@ internal fun TitleDetailScreen(
         )
     }
     val media = remember(details) { DetailMedia.items(details?.screenshots.orEmpty()) }
+    val trailerUrl = remember(details) {
+        val s = getSettings(context)
+        TrailerAutoplay.pick(details?.trailers.orEmpty())
+            ?.takeIf { TrailerAutoplay.allowed(s.trailerAutoplay, isActiveNetworkMetered(context)) }
+    }
     val priceBar = remember(extras, steamPrices, xboxProductId, steamAppId) {
         PriceBar.of(
             xbox = StorePrice.lookup(extras.xboxPrices, xboxProductId),
@@ -272,6 +280,7 @@ internal fun TitleDetailScreen(
         owned = owned,
         saveOn = if (owned) isFavorite else isWishlisted,
         media = media,
+        trailerUrl = trailerUrl,
         artUrl = TitleLauncher.artUrl(raw, "Image_Hero") ?: TitleLauncher.artUrl(raw, "Image_BoxArt") ?: title.imageUrl,
         genresLine = title.genres.take(3).joinToString(" · ").takeIf { it.isNotEmpty() },
         priceBar = priceBar,

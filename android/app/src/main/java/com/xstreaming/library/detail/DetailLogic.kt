@@ -5,6 +5,7 @@ import com.xstreaming.catalog.AgeRating
 import com.xstreaming.catalog.MediaImage
 import com.xstreaming.catalog.SteamPriceInfo
 import com.xstreaming.catalog.TitleDetails
+import com.xstreaming.catalog.TitleTrailer
 import com.xstreaming.chart.PriceInfo
 import com.xstreaming.chart.RatingInfo
 import com.xstreaming.chart.StorePrice
@@ -55,6 +56,35 @@ internal sealed interface PlayTarget {
             else -> ChooseProvider
         }
     }
+}
+
+/** When the hero's muted trailer plays, and which of a title's trailers it plays. */
+internal object TrailerAutoplay {
+    /**
+     * The URL [android.media.MediaPlayer] can play: a progressive file first, else HLS (Steam). DASH is
+     * not supported by the platform player, so a title with only DASH has no trailer here.
+     */
+    fun pick(trailers: List<TitleTrailer>): String? =
+        trailers.firstNotNullOfOrNull { it.mp4Url?.takeIf(String::isNotBlank) }
+            ?: trailers.firstNotNullOfOrNull { it.hlsUrl?.takeIf(String::isNotBlank) }
+
+    /** [mode]: "off" | "wifi" | "always" (anything else counts as the default, "wifi"). */
+    fun allowed(mode: String, metered: Boolean): Boolean = when (mode) {
+        "off" -> false
+        "always" -> true
+        else -> !metered
+    }
+
+    /** Plays only while the screen is in use and in view, and the user has not taken over the hero. */
+    fun shouldPlay(
+        allowed: Boolean,
+        hasTrailer: Boolean,
+        resumed: Boolean,
+        onScreen: Boolean,
+        windowFocused: Boolean,
+        userTouched: Boolean,
+        animationsOn: Boolean,
+    ): Boolean = allowed && hasTrailer && resumed && onScreen && windowFocused && !userTouched && animationsOn
 }
 
 /** The screenshot slideshow's rules, kept out of the composables so they can be tested. */

@@ -72,6 +72,8 @@ data class Settings(
      * boolean `show_session_time`, which is still read when this key is absent.
      */
     @SerializedName("session_time_position") val sessionTimePosition: String = SessionTimePosition.DEFAULT,
+    /** Title-detail trailer autoplay: "off" | "wifi" (not on a metered connection) | "always". */
+    @SerializedName("trailer_autoplay") val trailerAutoplay: String = "wifi",
 )
 
 val defaultSettings = Settings(
@@ -225,6 +227,7 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         xcloudNativeWebrtc = bool("xcloud_native_webrtc", defaultSettings.xcloudNativeWebrtc),
         stereoAudio = bool("stereo_audio", defaultSettings.stereoAudio),
         uiMode = str("ui_mode", defaultSettings.uiMode),
+        trailerAutoplay = str("trailer_autoplay", defaultSettings.trailerAutoplay),
         // An older blob only has the boolean `show_session_time`: false meant "off".
         sessionTimePosition = if (json.has("session_time_position")) {
             SessionTimePosition.resolve(str("session_time_position", SessionTimePosition.DEFAULT))
