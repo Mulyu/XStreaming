@@ -206,4 +206,41 @@ class XcloudSessionApiTest {
             assertEquals(false, e.retryable)
         }
     }
+
+    @Test
+    fun resumeSkipsPlayAndReadsActiveObjects() = runBlocking {
+        val api = api(
+            http(
+                mapOf(
+                    "GET /cloud/active" to listOf(
+                        ok("""{"results":[{"sessionId":"SID","titleId":"T","state":"Provisioned"}]}"""),
+                    ),
+                    "GET /SID/state" to listOf(ok("""{"state":"Provisioned"}""")),
+                    "GET /SID/configuration" to listOf(ok("{}")),
+                ),
+            ),
+        )
+        val active = XcloudActiveSessions.parse(api.activeSessions())
+        val plan = XcloudActiveSessions.plan(active, XcloudKind.CLOUD, "t")
+        assertTrue(plan is XcloudSessionPlan.Resume)
+        api.resumeSession("SID")
+        assertEquals("SID", api.sessionId)
+        assertTrue(calls.none { it.method == "POST" })
+    }
+
+    @Test
+    fun plansStopOtherTitlesAndIgnoreGoneSessions() {
+        val a = XcloudActiveSession("A", "T1", "", "Provisioned")
+        val b = XcloudActiveSession("B", "T2", "", "Provisioned")
+        val gone = XcloudActiveSession("C", "T1", "", "Failed")
+        assertEquals(
+            XcloudSessionPlan.Resume(a, listOf(b)),
+            XcloudActiveSessions.plan(listOf(a, b, gone), XcloudKind.CLOUD, "T1"),
+        )
+        assertEquals(
+            XcloudSessionPlan.StopThenCreate(listOf(a, b)),
+            XcloudActiveSessions.plan(listOf(a, b), XcloudKind.CLOUD, "T3"),
+        )
+        assertEquals(XcloudSessionPlan.Create, XcloudActiveSessions.plan(listOf(gone), XcloudKind.CLOUD, "T1"))
+    }
 }

@@ -191,14 +191,33 @@ internal class XcloudStreamSession(
             api = sessionApi
 
             stateFlow.value = StreamState.Connecting(ConnectPhase.PROVISIONING)
-            sessionApi.startSession(targetId) { name ->
-                if (stopped.get()) return@startSession
-                stateFlow.value = if (name == "WaitingForResources") {
-                    StreamState.Queued(position = null)
-                } else {
-                    StreamState.Connecting(ConnectPhase.PROVISIONING)
+            val onState: (String) -> Unit = { name ->
+                if (!stopped.get()) {
+                    stateFlow.value = if (name == "WaitingForResources") {
+                        StreamState.Queued(position = null)
+                    } else {
+                        StreamState.Connecting(ConnectPhase.PROVISIONING)
+                    }
                 }
             }
+            val resumeTarget = closeOtherSessions(sessionApi)
+            var resumed = false
+            if (resumeTarget != null) {
+                resumed = try {
+                    StreamTrace.step(request, "resuming session ${resumeTarget.sessionId} (${resumeTarget.state})")
+                    sessionApi.resumeSession(resumeTarget.sessionId, onState)
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: XcloudCancelled) {
+                    throw e
+                } catch (e: Exception) {
+                    StreamTrace.step(request, "resume failed ${e.javaClass.simpleName}: ${e.message}; starting a new session")
+                    runCatching { sessionApi.stopById(resumeTarget.sessionId) }
+                    false
+                }
+            }
+            if (!resumed) sessionApi.startSession(targetId, onState)
 
             StreamTrace.step(request, "session provisioned")
             enterPhase(ConnectPhase.SIGNALING)
@@ -228,6 +247,35 @@ internal class XcloudStreamSession(
             // service attached to it and make the next start fail too.
             releaseRemote()
         }
+    }
+
+    /**
+     * Looks at the sessions the account already has: closes the ones this launch
+     * does not want and returns the one to reconnect to (same title / console),
+     * or null to start a new one. Every step is traced and a failure here never
+     * stops the launch.
+     */
+    private suspend fun closeOtherSessions(sessionApi: XcloudSessionApi): XcloudActiveSession? {
+        val active = XcloudActiveSessions.parse(sessionApi.activeSessions())
+        val plan = XcloudActiveSessions.plan(active, kind, targetId)
+        StreamTrace.step(request, "active sessions: ${active.size} plan=${plan.javaClass.simpleName}")
+        val stop = when (plan) {
+            is XcloudSessionPlan.Resume -> plan.stopFirst
+            is XcloudSessionPlan.StopThenCreate -> plan.stop
+            XcloudSessionPlan.Create -> emptyList()
+        }
+        for (other in stop) {
+            if (stopped.get()) break
+            StreamTrace.step(request, "closing other session ${other.sessionId} (${other.state})")
+            try {
+                sessionApi.stopById(other.sessionId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                StreamTrace.step(request, "close failed ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+        return (plan as? XcloudSessionPlan.Resume)?.target
     }
 
     /**
