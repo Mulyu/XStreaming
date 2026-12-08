@@ -31,6 +31,11 @@ import com.xstreaming.input.KeyInput
 import com.xstreaming.input.PointerInput
 import com.xstreaming.settings.Settings
 import com.xstreaming.stream.RumbleMotors
+import com.xstreaming.stream.StreamGameSettingsStore
+import com.xstreaming.stream.StreamSettingId
+import com.xstreaming.stream.StreamSettingRow
+import com.xstreaming.stream.StreamSettingRows
+import com.xstreaming.stream.gfn.GfnCodecSupport
 import com.xstreaming.stream.SessionTimerKind
 import com.xstreaming.stream.StreamPrompt
 import com.xstreaming.stream.StreamRequest
@@ -180,6 +185,44 @@ internal class StreamController(
     /** The input mode chosen per game (restored in [start], saved when the player changes it). */
     private val inputModeStore = StreamInputModeStore(container.keyValueStore)
 
+    // ---- per-game stream settings (side panel, display tab) ----
+
+    private val gameSettingsStore = StreamGameSettingsStore(container.keyValueStore)
+    private val gfnCodecs: List<String> by lazy { GfnCodecSupport.offeredHere(settings.gfnCodec) }
+
+    /** Bumped on every change so the panel re-reads the stored per-game values. */
+    var gameSettingsVersion by mutableStateOf(0)
+        private set
+
+    /** The panel's rows: this game's own values over the app-wide defaults (they apply from the next launch). */
+    fun streamSettingRows(autoLabel: String): List<StreamSettingRow> {
+        gameSettingsVersion // read so a change recomposes the panel
+        if (gameProfileKey.isEmpty()) return emptyList()
+        return StreamSettingRows.rows(isGfn, gameSettingsStore.effective(settings, gameProfileKey), gfnCodecs, autoLabel)
+    }
+
+    val hasGameStreamSettings: Boolean
+        get() {
+            gameSettingsVersion
+            return !gameSettingsStore.get(gameProfileKey).isEmpty
+        }
+
+    /** The player tapped a stream setting: its next value is stored for this game. The running stream keeps its own. */
+    fun cycleStreamSetting(id: StreamSettingId) {
+        if (gameProfileKey.isEmpty()) return
+        val effective = gameSettingsStore.effective(settings, gameProfileKey)
+        val stored = gameSettingsStore.get(gameProfileKey)
+        gameSettingsStore.put(gameProfileKey, StreamSettingRows.cycle(id, effective, stored, gfnCodecs))
+        gameSettingsVersion++
+        toast(activity.getString(R.string.stream_settings_next_launch))
+    }
+
+    /** Back to the app-wide defaults for this game. */
+    fun resetStreamSettings() {
+        gameSettingsStore.clear(gameProfileKey)
+        gameSettingsVersion++
+    }
+
     /** Bumped whenever the profile's layout is saved or reset, so the overlay reloads it. */
     var padVersion by mutableStateOf(0)
         private set
@@ -241,7 +284,9 @@ internal class StreamController(
      * needs a 120 Hz panel); 0 for none. Fixed for the stream, read once at [start].
      */
     val targetFrameRate: Float by lazy {
-        if (isGfn && settings.gfnFps > DisplayRefresh.HINT_ABOVE_FPS) settings.gfnFps.toFloat() else 0f
+        // The frame rate this game launched with (its own choice, else the app-wide one).
+        val fps = gameSettingsStore.effective(settings, gameProfileKey).gfnFps
+        if (isGfn && fps > DisplayRefresh.HINT_ABOVE_FPS) fps.toFloat() else 0f
     }
 
     /** Whether game input should go to the session now. */

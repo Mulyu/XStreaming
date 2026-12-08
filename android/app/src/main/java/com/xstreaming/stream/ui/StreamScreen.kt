@@ -32,6 +32,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.xstreaming.app.AppContainer
+import androidx.compose.ui.res.stringResource
+import com.xstreaming.R
+import com.xstreaming.stream.StreamSettingId
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.isTelevision
@@ -254,6 +257,8 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     screenPosition = position,
                     fsr = settings.fsr,
                     tab = controller.railTab,
+                    streamSettings = controller.streamSettingRows(stringResource(R.string.Auto)),
+                    streamSettingsCustom = controller.hasGameStreamSettings,
                 ),
                 actions = remember(controller) { ControllerRailActions(controller) { enable -> toggleMic(enable) } },
                 autoFocus = isTv || controller.railOpenedByKeys,
@@ -339,6 +344,8 @@ private class ControllerRailActions(
     override fun setCoverControls(enabled: Boolean) = controller.setCoverControls(enabled)
     override fun setScreenPosition(position: ScreenPosition) = controller.setScreenPosition(position)
     override fun setFsr(enabled: Boolean) = controller.setFsr(enabled)
+    override fun cycleStreamSetting(id: StreamSettingId) = controller.cycleStreamSetting(id)
+    override fun resetStreamSettings() = controller.resetStreamSettings()
     override fun selectTab(tab: RailTab) {
         controller.railTab = tab
     }

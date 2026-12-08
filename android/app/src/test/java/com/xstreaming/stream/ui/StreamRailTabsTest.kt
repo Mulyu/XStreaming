@@ -81,6 +81,15 @@ class StreamRailTabsTest {
     }
 
     @Test
+    fun streamSettingsSitOnTheDisplayTabOnlyWhenThereAreRows() {
+        assertTrue(RailItem.STREAM_SETTINGS !in railItems(state(), RailTab.DISPLAY))
+        val withRows = state().copy(
+            streamSettings = listOf(com.xstreaming.stream.StreamSettingRow(com.xstreaming.stream.StreamSettingId.GFN_FPS, "60 FPS")),
+        )
+        assertEquals(RailItem.STREAM_SETTINGS, railItems(withRows, RailTab.DISPLAY).last())
+    }
+
+    @Test
     fun noControlIsOnTwoTabs() {
         val all = RailTab.values().flatMap { railItems(state(inputMode = StreamInputMode.GAMEPAD, coverAvailable = true), it) }
         assertEquals(all.size, all.toSet().size)

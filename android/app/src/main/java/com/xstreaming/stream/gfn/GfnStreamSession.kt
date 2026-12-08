@@ -1,5 +1,7 @@
 package com.xstreaming.stream.gfn
 
+import com.xstreaming.stream.StreamGameSettingsStore
+import com.xstreaming.stream.gameKey
 import android.content.Context
 import com.xstreaming.R
 import com.xstreaming.StreamKeepAliveService
@@ -67,6 +69,7 @@ class GfnStreamSession(
     private val appContext: Context,
     private val auth: AuthRepository,
     private val settingsRepository: SettingsRepository,
+    private val gameSettings: StreamGameSettingsStore,
     private val cloudMatch: GfnCloudMatchApi,
 ) : StreamSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -166,7 +169,8 @@ class GfnStreamSession(
             StreamTrace.step(request, "sign-in token ok")
             token = jwt
             settingsRepository.reload()
-            val settings = settingsRepository.settings.value
+            // This game's own choices (side panel) over the app-wide defaults.
+            val settings = gameSettings.effective(settingsRepository.settings.value, request.gameKey)
             val streamSettings = GfnSettingsMapping.streamSettings(settings)
             StreamTrace.step(
                 request,
