@@ -146,6 +146,8 @@ internal class StreamController(
     private var bannerJob: Job? = null
     private var timerBannerJob: Job? = null
     private var readyNotified = false
+    /** The connecting notification stays up from WebRTC connect until the session timer starts (the ad gap). */
+    private var holdingConnecting = false
     private var readyFallbackJob: Job? = null
     private var lastTimerBannerKind: SessionTimerKind? = null
     private var lastTimerBannerAtMs = 0L
@@ -352,9 +354,16 @@ internal class StreamController(
                 }
             }
         }
-        // Clean slate for the in-stream keep-alive (GFN already stopped its queue one).
-        keepAlive.stop()
-        if (first && !isTelevision && !readyNotified) {
+        val hold = first && !isTelevision && !readyNotified
+        if (hold) {
+            // Keep the "Connecting..." notification through the ads (WebRTC is up, the session
+            // timer is not): it is released by notifyReadyOnce.
+            holdingConnecting = true
+            keepAlive.update(
+                request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
+                activity.getString(R.string.stream_connecting),
+                activity.getString(R.string.stream_disconnect),
+            )
             // The "ready" heads-up waits for the service to state the time left (which on a
             // free plan only happens after the ads); a stream that never does is announced anyway.
             readyFallbackJob?.cancel()
@@ -362,10 +371,13 @@ internal class StreamController(
                 delay(READY_FALLBACK_MS)
                 notifyReadyOnce("no time reported within ${READY_FALLBACK_MS / 1000}s")
             }
+        } else {
+            // Clean slate for the in-stream keep-alive.
+            keepAlive.stop()
+            if (!isTelevision) keepAlive.arm()
+            // Connected while in the background: no ON_STOP will come to promote the service.
+            if (!inForeground) promoteBackground()
         }
-        if (!isTelevision) keepAlive.arm()
-        // Connected while in the background: no ON_STOP will come to promote the service.
-        if (!inForeground) promoteBackground()
         // Cover-screen buttons follow this game's profile.
         if (first) runCatching { CoverGamepadBus.setLayout(padStore.coverLayout(padProfile)) }
         startCover()
@@ -518,12 +530,22 @@ internal class StreamController(
         if (readyNotified) return
         readyNotified = true
         readyFallbackJob?.cancel()
+        releaseConnecting()
         if (isTelevision || inForeground) return
         StreamTrace.step(request, "ready notification ($reason)")
         keepAlive.notifyReady(
             request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
             activity.getString(if (isGfn) R.string.gfn_ready_notify_body else R.string.stream_ready_body),
         )
+    }
+
+    /** Hands the held "Connecting..." notification over to the normal in-stream keep-alive. */
+    private fun releaseConnecting() {
+        if (!holdingConnecting) return
+        holdingConnecting = false
+        keepAlive.stop()
+        if (!isTelevision) keepAlive.arm()
+        if (!inForeground) promoteBackground()
     }
 
     /** A timer warning's banner; the same kind repeating within [TIMER_BANNER_DEBOUNCE_MS] is not shown again. */
