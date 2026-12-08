@@ -38,9 +38,9 @@ class XboxBrowseClient(
     private val post: (url: String, body: String, headers: Map<String, String>) -> String? = ::httpPost,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    fun cachedFirstPage(sort: XboxBrowseSort, locale: String): XboxBrowsePage? {
+    fun cachedFirstPage(sort: XboxBrowseSort, locale: String, cloudOnly: Boolean = true): XboxBrowsePage? {
         val root = try {
-            store.getString(cacheKey(sort, locale))?.let { JsonParser.parseString(it) }
+            store.getString(cacheKey(sort, locale, cloudOnly))?.let { JsonParser.parseString(it) }
                 ?.takeIf { it.isJsonObject }?.asJsonObject
         } catch (e: Exception) {
             null
@@ -57,10 +57,15 @@ class XboxBrowseClient(
     }
 
     /** One page; pass the previous page's [XboxBrowsePage.nextCT] to continue. Empty on any failure. */
-    suspend fun fetchPage(sort: XboxBrowseSort, locale: String, encodedCT: String? = null): XboxBrowsePage =
+    suspend fun fetchPage(
+        sort: XboxBrowseSort,
+        locale: String,
+        encodedCT: String? = null,
+        cloudOnly: Boolean = true,
+    ): XboxBrowsePage =
         withContext(Dispatchers.IO) {
             val body = JsonObject().apply {
-                addProperty("Filters", encodeFilters(sort))
+                addProperty("Filters", encodeFilters(sort, cloudOnly))
                 addProperty("ReturnFilters", encodedCT == null)
                 addProperty("ChannelKeyToBeUsedInResponse", CHANNEL_KEY)
                 encodedCT?.let { addProperty("EncodedCT", it) }
@@ -76,11 +81,11 @@ class XboxBrowseClient(
                 com.xstreaming.core.diag.Diagnostics.logError("chart xbox page", e)
                 null
             } ?: return@withContext XboxBrowsePage(emptyList())
-            if (encodedCT == null && page.productIds.isNotEmpty()) save(sort, locale, page)
+            if (encodedCT == null && page.productIds.isNotEmpty()) save(sort, locale, page, cloudOnly)
             page
         }
 
-    private fun save(sort: XboxBrowseSort, locale: String, page: XboxBrowsePage) {
+    private fun save(sort: XboxBrowseSort, locale: String, page: XboxBrowsePage, cloudOnly: Boolean) {
         val json = JsonObject().apply {
             addProperty("ts", now())
             add(
@@ -93,7 +98,7 @@ class XboxBrowseClient(
             )
         }
         try {
-            store.putString(cacheKey(sort, locale), json.toString())
+            store.putString(cacheKey(sort, locale, cloudOnly), json.toString())
         } catch (e: Exception) {
             // Cache only; the next visit fetches again.
         }
@@ -109,11 +114,14 @@ class XboxBrowseClient(
         /** Fixed server-side. */
         const val PAGE_SIZE = 25
 
-        fun cacheKey(sort: XboxBrowseSort, locale: String) = "store.xboxBrowse.${sort.value}.$locale"
+        /** The cloud-only key is the RN app's; the whole Store gets its own. */
+        fun cacheKey(sort: XboxBrowseSort, locale: String, cloudOnly: Boolean = true) =
+            if (cloudOnly) "store.xboxBrowse.${sort.value}.$locale" else "store.xboxBrowse.all.${sort.value}.$locale"
 
         /** base64 of the JSON the page's own script builds from its URL filters. */
-        fun encodeFilters(sort: XboxBrowseSort): String {
-            val json = "{\"PlayWith\":{\"id\":\"PlayWith\",\"choices\":[{\"id\":\"CloudGaming\"}]}," +
+        fun encodeFilters(sort: XboxBrowseSort, cloudOnly: Boolean = true): String {
+            val playWith = if (cloudOnly) "\"PlayWith\":{\"id\":\"PlayWith\",\"choices\":[{\"id\":\"CloudGaming\"}]}," else ""
+            val json = "{" + playWith +
                 "\"orderby\":{\"id\":\"orderby\",\"choices\":[{\"id\":\"${sort.value}\"}]}}"
             return Base64.getEncoder().encodeToString(json.toByteArray(Charsets.UTF_8))
         }

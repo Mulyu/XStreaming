@@ -36,4 +36,19 @@ class XboxBrowseTest {
     @Test fun cacheKeyMatchesTheRnApp() {
         assertEquals("store.xboxBrowse.MostPopular desc.ja-JP", XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP"))
     }
+
+    @Test fun theWholeStoreDropsThePlayWithFilter() {
+        for (sort in XboxBrowseSort.values()) {
+            val decoded = JsonParser.parseString(String(Base64.getDecoder().decode(XboxBrowseClient.encodeFilters(sort, cloudOnly = false))))
+            val expected = JsonParser.parseString("{\"orderby\":{\"id\":\"orderby\",\"choices\":[{\"id\":\"${sort.value}\"}]}}")
+            assertEquals(expected, decoded)
+        }
+    }
+
+    @Test fun theWholeStoreHasItsOwnCacheKey() {
+        assertEquals(
+            "store.xboxBrowse.all.MostPopular desc.ja-JP",
+            XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP", cloudOnly = false),
+        )
+    }
 }

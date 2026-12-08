@@ -7,9 +7,9 @@
     <string name="chart_best_sellers">Best Sellers</string>
     <string name="chart_new_releases">New Releases</string>
     <string name="chart_on_sale">On Sale</string>
+    <string name="chart_cloud_only">Cloud only</string>
     <string name="chart_available_only">Available</string>
     <string name="chart_refresh">刷新</string>
-    <string name="chart_filtered_note">Showing only titles playable on this service</string>
     <string name="chart_loading">加載中...</string>
     <string name="chart_empty">No matching titles found</string>
     <string name="chart_favorite_add">Add to favorites</string>
