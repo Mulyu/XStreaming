@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,8 +126,11 @@ fun ChartScreen(container: AppContainer, onOpenTitle: (key: String) -> Unit) {
                 RefreshChip(state.refreshing, controller::refresh)
                 }
                 else -> {
-                    // One scroll position per tab and chart, like the RN list remounting its data.
-                    val listState = remember(state.provider, state.kind) { LazyListState() }
+                    // One scroll position per tab and chart.
+                    // Held by the controller, not remembered here: leaving for a title's detail drops this screen.
+                    val listState = remember(controller, state.provider, state.kind) {
+                        controller.listState(state.provider, state.kind)
+                    }
                     LaunchedEffect(listState, controller) {
                         snapshotFlow {
                             val info = listState.layoutInfo
@@ -341,7 +343,8 @@ private fun ChartRow(
                     }
                 }
             }
-            row.price?.let { price -> PriceLine(row, price, provider) }
+            val priceText = if (row.free) stringResource(R.string.chart_free) else row.price
+            priceText?.let { price -> PriceLine(row, price, provider) }
         }
         val label = stringResource(
             when {

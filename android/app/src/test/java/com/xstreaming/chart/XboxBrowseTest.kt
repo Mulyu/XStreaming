@@ -51,4 +51,43 @@ class XboxBrowseTest {
             XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP"),
         )
     }
+
+    private val summaries = """{"channels":{"browse":{"products":[{"productId":"9PL3KW681MSD"},{"productId":"BT5P2X999VH2"}],"totalItems":2}},
+        "productSummaries":[
+          {"productId":"9PL3KW681MSD","title":"Starter Pack","averageRating":4.5,"ratingCount":17,"categories":["アクション & アドベンチャー"],
+           "images":{"boxArt":{"url":"https://img/box.jpg"}},
+           "specificPrices":{"purchaseable":[{"availabilityActions":["Details","Purchase"],"listPrice":0.0,"msrp":0.0,"currency":"JPY"}]}},
+          {"productId":"BT5P2X999VH2","title":"Paid","averageRating":0,"ratingCount":0,
+           "specificPrices":{"purchaseable":[{"listPrice":3000.0,"msrp":6000.0,"currency":"JPY"},{"listPrice":4000.0,"msrp":6000.0,"currency":"JPY"}]}},
+          {"x":1}]}"""
+
+    @Test fun readsPriceRatingAndGenreFromTheBrowseResponse() {
+        val inline = XboxBrowseClient.parsePage(summaries).inline
+        val free = inline.getValue("9PL3KW681MSD")
+        assertEquals("Starter Pack", free.title)
+        assertEquals("https://img/box.jpg", free.imageUrl)
+        assertEquals(PriceInfo(0.0, 0.0, "JPY", false), free.price)
+        assertEquals(RatingInfo(4.5, 17), free.rating)
+        assertEquals("アクション & アドベンチャー", free.genre)
+        val paid = inline.getValue("BT5P2X999VH2")
+        assertEquals(PriceInfo(3000.0, 6000.0, "JPY", true), paid.price)
+        assertNull(paid.rating)
+    }
+
+    @Test fun anOldPageWithoutSummariesHasNoInline() {
+        assertEquals(emptyMap<String, XboxInline>(), XboxBrowseClient.parsePage("{\"channels\":{\"browse\":{\"products\":[]}}}").inline)
+    }
+
+    @Test fun inlineSurvivesTheFirstPageCache() {
+        val map = HashMap<String, String>()
+        val store = object : com.xstreaming.core.data.KeyValueStore {
+            override fun getString(key: String): String? = map[key]
+            override fun putString(key: String, value: String) { map[key] = value }
+            override fun remove(key: String) { map.remove(key) }
+        }
+        val client = XboxBrowseClient(store, post = { _, _, _ -> summaries })
+        kotlinx.coroutines.runBlocking { client.fetchPage(XboxBrowseSort.MOST_POPULAR, "ja-JP") }
+        val cached = client.cachedFirstPage(XboxBrowseSort.MOST_POPULAR, "ja-JP")!!
+        assertEquals(XboxBrowseClient.parsePage(summaries).inline, cached.inline)
+    }
 }

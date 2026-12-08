@@ -29,6 +29,8 @@ data class StoreRow(
     /** The store's genres as it names them (Xbox's are English tokens, see [XboxGenres]). */
     val genres: List<String>? = null,
     val catalogTitle: CatalogTitle? = null,
+    /** A free game (price 0): shown as "Free" rather than no price at all. */
+    val free: Boolean = false,
 )
 
 /** Pure matching and paging rules of the Store screen (port of pages/chart/storeLogic.ts). */
@@ -110,25 +112,34 @@ object StoreLogic {
         availableOnly: Boolean = true,
         ratings: Map<String, RatingInfo> = emptyMap(),
         genres: Map<String, String> = emptyMap(),
+        inline: Map<String, XboxInline> = emptyMap(),
     ): List<StoreRow> {
         val rows = ArrayList<StoreRow>()
         productIds.forEachIndexed { index, productId ->
             val key = productId.uppercase(Locale.ROOT)
             val title = lookup[key]
-            val extra = if (title == null && !availableOnly) basics[key] else null
+            val fromBrowse = inline[key]
+            val extra = if (title == null && !availableOnly) {
+                basics[key] ?: fromBrowse?.title?.let { ProductBasics(it, fromBrowse.imageUrl) }
+            } else {
+                null
+            }
             if (title == null && extra == null) return@forEachIndexed
-            val price = StorePrice.lookup(prices, productId)
+            // DisplayCatalog first; the browse response's own figures when it has nothing for the id.
+            val price = StorePrice.lookup(prices, productId) ?: fromBrowse?.price
             val sale = StorePrice.isSaleForDisplay(price)
+            val free = price != null && price.listPrice <= 0.0
             rows += StoreRow(
                 id = productId,
                 rank = index + 1,
                 title = title?.title ?: extra!!.title,
                 imageUrl = if (title != null) title.imageUrl else extra!!.imageUrl,
-                price = price?.let { StorePrice.formatPrice(it.listPrice, it.currencyCode) },
+                price = price?.takeUnless { free }?.let { StorePrice.formatPrice(it.listPrice, it.currencyCode) },
+                free = free,
                 originalPrice = if (price != null && sale) StorePrice.formatPrice(price.msrp, price.currencyCode) else null,
                 discountPercent = if (price != null && sale) StorePrice.discountPercent(price) else null,
-                rating = starsRating(ratings[key]),
-                genres = genres[key]?.let { listOf(it) },
+                rating = starsRating(ratings[key] ?: fromBrowse?.rating),
+                genres = (genres[key] ?: fromBrowse?.genre)?.let { listOf(it) },
                 catalogTitle = title,
             )
         }
