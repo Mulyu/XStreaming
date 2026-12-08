@@ -228,6 +228,14 @@ private fun ChartHeader(state: ChartUiState, controller: ChartController, isTv: 
                 big = isTv,
                 activeColor = Palette.sale,
             )
+            if (state.provider == StoreProvider.XCLOUD) {
+                FilterPill(
+                    label = stringResource(R.string.chart_cloud_only),
+                    active = state.cloudOnly,
+                    onClick = controller::toggleCloudOnly,
+                    big = isTv,
+                )
+            }
             FilterPill(
                 label = stringResource(R.string.chart_available_only),
                 active = state.availableOnly,
@@ -236,14 +244,6 @@ private fun ChartHeader(state: ChartUiState, controller: ChartController, isTv: 
             )
             // A phone refreshes by pulling the list; a remote has nothing to pull.
             if (isTv) RefreshChip(state.refreshing, controller::refresh)
-        }
-        if (state.availableOnly) {
-            Text(
-                stringResource(R.string.chart_filtered_note),
-                color = Palette.textDim,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-            )
         }
     }
 }
