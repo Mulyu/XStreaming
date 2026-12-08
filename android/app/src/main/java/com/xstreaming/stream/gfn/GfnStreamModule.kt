@@ -1,5 +1,6 @@
 package com.xstreaming.stream.gfn
 
+import com.xstreaming.stream.StreamGameSettingsStore
 import com.xstreaming.app.AppContainer
 import com.xstreaming.stream.StreamRequest
 import com.xstreaming.stream.StreamSessionFactory
@@ -26,6 +27,7 @@ object GfnStreamModule {
                     appContext = container.appContext,
                     auth = container.auth,
                     settingsRepository = container.settings,
+                    gameSettings = StreamGameSettingsStore(container.keyValueStore),
                     cloudMatch = cloudMatch,
                 )
                 else -> UnavailableStreamSession(request)

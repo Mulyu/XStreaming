@@ -59,7 +59,7 @@ internal class XcloudSessionDeps(
     val auth: AuthRepository,
     val http: XcloudHttp,
     val factory: () -> PeerConnectionFactory,
-    val settings: () -> XcloudSettings,
+    val settings: (StreamRequest) -> XcloudSettings,
     val transferToken: XcloudTransferToken,
     val keyMouseBindings: () -> KeyMouseBindings,
     /** The mouse-look settings for this stream's game (its swipe-aim profile and the up/down choice). */
@@ -164,7 +164,7 @@ internal class XcloudStreamSession(
 
     private suspend fun connect() {
         try {
-            settings = deps.settings()
+            settings = deps.settings(request)
             StreamTrace.step(
                 request,
                 "launch requested res=${settings.resolution} codec=${settings.codec} pollHz=${settings.pollingRateHz} stereo=${settings.stereoAudio}",

@@ -51,6 +51,8 @@ import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusRing
+import com.xstreaming.stream.StreamSettingId
+import com.xstreaming.stream.StreamSettingRow
 
 /** What the rail shows; plain values so the rail stays a dumb view. */
 internal data class RailState(
@@ -71,6 +73,10 @@ internal data class RailState(
     val fsr: Boolean,
     /** The tab the rail opens on: the last one used in this stream session. */
     val tab: RailTab = RailTab.INPUT,
+    /** This game's stream settings (they apply from the next launch); empty hides the section. */
+    val streamSettings: List<StreamSettingRow> = emptyList(),
+    /** The game has stream settings of its own, so a reset to the app-wide defaults makes sense. */
+    val streamSettingsCustom: Boolean = false,
 )
 
 /** The rail's tabs; each one is short enough that it never needs to scroll on a phone. */
@@ -80,7 +86,7 @@ internal enum class RailTab { INPUT, AUDIO, DISPLAY }
 internal enum class RailItem {
     INPUT_MODE, EDIT_PAD, MOUSE_SENSITIVITY, VIBRATION, KEYBOARD,
     MIC, VOLUME,
-    SCREEN_POSITION, FSR, PERF_STATS, COVER_CONTROLS,
+    SCREEN_POSITION, FSR, PERF_STATS, COVER_CONTROLS, STREAM_SETTINGS,
 }
 
 /** The controls of [tab] in display order, under the same conditions the single column used. */
@@ -101,6 +107,7 @@ internal fun railItems(state: RailState, tab: RailTab): List<RailItem> = when (t
         add(RailItem.FSR)
         add(RailItem.PERF_STATS)
         if (state.coverAvailable) add(RailItem.COVER_CONTROLS)
+        if (state.streamSettings.isNotEmpty()) add(RailItem.STREAM_SETTINGS)
     }
 }
 
@@ -121,6 +128,8 @@ internal interface RailActions {
     fun setCoverControls(enabled: Boolean)
     fun setScreenPosition(position: ScreenPosition)
     fun setFsr(enabled: Boolean)
+    fun cycleStreamSetting(id: StreamSettingId) = Unit
+    fun resetStreamSettings() = Unit
     /** The user picked a tab; the stream keeps it for the next time the rail opens. */
     fun selectTab(tab: RailTab) = Unit
     fun pressNexus()
@@ -348,8 +357,36 @@ private fun ColumnScope.TabItems(
                 accent = accent,
                 modifier = lead,
             ) { actions.setCoverControls(!state.coverOn) }
+            RailItem.STREAM_SETTINGS -> RailGroup(stringResource(R.string.stream_settings_group)) {
+                state.streamSettings.forEachIndexed { i, row ->
+                    RailButton(
+                        RailIcons.Chart,
+                        "${stringResource(streamSettingName(row.id))}: ${row.valueLabel}",
+                        accent = accent,
+                        modifier = if (i == 0) lead else Modifier,
+                    ) { actions.cycleStreamSetting(row.id) }
+                }
+                Text(
+                    stringResource(R.string.stream_settings_next_launch),
+                    color = Palette.textDim,
+                    fontSize = 9.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                if (state.streamSettingsCustom) {
+                    RailButton(RailIcons.Edit, stringResource(R.string.stream_settings_reset), accent = accent) {
+                        actions.resetStreamSettings()
+                    }
+                }
+            }
         }
     }
+}
+
+private fun streamSettingName(id: StreamSettingId): Int = when (id) {
+    StreamSettingId.GFN_RESOLUTION, StreamSettingId.XCLOUD_RESOLUTION -> R.string.stream_setting_resolution
+    StreamSettingId.GFN_FPS -> R.string.stream_setting_fps
+    StreamSettingId.GFN_BITRATE -> R.string.stream_setting_bitrate
+    StreamSettingId.GFN_CODEC, StreamSettingId.XCLOUD_CODEC -> R.string.stream_setting_codec
 }
 
 private fun railTabIcon(tab: RailTab): ImageVector = when (tab) {
