@@ -91,6 +91,13 @@ internal fun rememberResumed(): Boolean {
     return resumed
 }
 
+/** True on a metered connection (mobile data, or a Wi-Fi marked metered); unknown counts as metered. */
+internal fun isActiveNetworkMetered(context: Context): Boolean =
+    runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        cm.isActiveNetworkMetered
+    }.getOrDefault(true)
+
 /** False when the user turned system animations off (developer options or accessibility): then nothing moves by itself. */
 internal fun animationsEnabled(context: Context): Boolean =
     runCatching {

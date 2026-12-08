@@ -115,6 +115,11 @@
     <string name="ui_mode_tv">テレビ</string>
     <string name="stereo_audio">ステレオ音声</string>
     <string name="StereoAudioDesc">ストリーム音声をステレオで再生します。端末によっては遅延や音の乱れが発生する場合があります。次回のストリーム開始時から有効になります。</string>
+    <string name="trailer_autoplay">トレーラーの自動再生</string>
+    <string name="TrailerAutoplayDesc">タイトル詳細の上部で、トレーラーがあれば音なしで自動再生します。Wi-Fiのみは従量制（モバイルデータ）の接続では再生しません。</string>
+    <string name="trailer_autoplay_off">オフ</string>
+    <string name="trailer_autoplay_wifi">Wi-Fiのみ</string>
+    <string name="trailer_autoplay_always">常に再生</string>
     <string name="session_time_position">ストリーム中の残り時間</string>
     <string name="SessionTimePositionDesc">サービスから残り時間が通知されたときに、ストリーム画面の選んだ隅に表示します。</string>
     <string name="session_time_position_off">非表示</string>

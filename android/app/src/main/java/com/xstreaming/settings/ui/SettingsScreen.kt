@@ -255,6 +255,18 @@ private fun CommonLane(
         onChange = { v -> update { it.copy(sessionTimePosition = v) } },
     )
 
+    ChoiceRow(
+        title = stringResource(R.string.trailer_autoplay),
+        description = stringResource(R.string.TrailerAutoplayDesc),
+        options = listOf(
+            SettingOption("off", stringResource(R.string.trailer_autoplay_off)),
+            SettingOption("wifi", stringResource(R.string.trailer_autoplay_wifi)),
+            SettingOption("always", stringResource(R.string.trailer_autoplay_always)),
+        ),
+        value = settings.trailerAutoplay,
+        onChange = { v -> update { it.copy(trailerAutoplay = v) } },
+    )
+
     SectionLabel(stringResource(R.string.GamepadSettings))
     ActionRow(
         title = stringResource(R.string.key_mapping),

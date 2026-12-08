@@ -5,6 +5,7 @@ import com.xstreaming.catalog.MediaImage
 import com.xstreaming.catalog.MediaSource
 import com.xstreaming.catalog.SteamPriceInfo
 import com.xstreaming.catalog.TitleDetails
+import com.xstreaming.catalog.TitleTrailer
 import com.xstreaming.chart.PriceInfo
 import com.xstreaming.chart.RatingInfo
 import com.xstreaming.chart.StoreRating
@@ -253,5 +254,41 @@ class DetailLogicTest {
         assertTrue(guard.blocking())
         time = 1_600
         assertFalse(guard.blocking())
+    }
+
+    // ---- Trailer autoplay ----
+
+    @Test fun trailerPrefersAProgressiveFileThenHlsAndSkipsDashOnly() {
+        val hls = TitleTrailer(hlsUrl = "https://x/a.m3u8", source = MediaSource.STEAM)
+        val mp4 = TitleTrailer(mp4Url = "https://x/a.mp4", source = MediaSource.MS_STORE)
+        val dash = TitleTrailer(dashUrl = "https://x/a.mpd", source = MediaSource.STEAM)
+        assertEquals("https://x/a.mp4", TrailerAutoplay.pick(listOf(hls, mp4)))
+        assertEquals("https://x/a.m3u8", TrailerAutoplay.pick(listOf(dash, hls)))
+        assertNull(TrailerAutoplay.pick(listOf(dash)))
+        assertNull(TrailerAutoplay.pick(emptyList()))
+    }
+
+    @Test fun trailerModeFollowsTheMeteredConnection() {
+        assertFalse(TrailerAutoplay.allowed("off", metered = false))
+        assertTrue(TrailerAutoplay.allowed("always", metered = true))
+        assertTrue(TrailerAutoplay.allowed("wifi", metered = false))
+        assertFalse(TrailerAutoplay.allowed("wifi", metered = true))
+        assertFalse(TrailerAutoplay.allowed("garbage", metered = true))
+    }
+
+    @Test fun trailerPlaysOnlyWhileTheScreenIsInUse() {
+        fun play(
+            resumed: Boolean = true,
+            onScreen: Boolean = true,
+            focused: Boolean = true,
+            touched: Boolean = false,
+            animations: Boolean = true,
+        ) = TrailerAutoplay.shouldPlay(true, true, resumed, onScreen, focused, touched, animations)
+        assertTrue(play())
+        assertFalse(play(resumed = false))
+        assertFalse(play(onScreen = false))
+        assertFalse(play(focused = false))
+        assertFalse(play(touched = true))
+        assertFalse(play(animations = false))
     }
 }

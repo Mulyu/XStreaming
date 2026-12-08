@@ -114,6 +114,17 @@ class SettingsE2eTest {
     }
 
     @Test
+    fun trailerAutoplayDefaultsToWifiOnlyAndRoundTrips() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
+        assertEquals("wifi", getSettings(context).trailerAutoplay)
+        saveSettings(context, getSettings(context).copy(trailerAutoplay = "off"))
+        assertEquals("off", getSettings(context).trailerAutoplay)
+        resetSettings(context)
+        assertEquals("wifi", getSettings(context).trailerAutoplay)
+    }
+
+    @Test
     fun sessionTimePositionDefaultsToTopRightAndRoundTrips() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
