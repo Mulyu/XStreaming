@@ -33,7 +33,7 @@
     <string name="stream_position_bottom">下寄せ</string>
     <string name="stream_press_nexus">Nexusを押す</string>
     <string name="stream_disconnect">切断</string>
-    <string name="stream_game_time_warning">クラウドゲームの残り時間は、あと約%1$d分です</string>
+    <string name="stream_game_time_warning">セッション時間の残りは、あと約%1$d分です</string>
     <string name="stream_clock_elapsed">経過 %1$s</string>
     <string name="stream_clock_remaining">残り %1$s</string>
     <string name="stream_clock_idle">放置切断まで %1$s</string>

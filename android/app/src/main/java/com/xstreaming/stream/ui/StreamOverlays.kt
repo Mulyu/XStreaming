@@ -245,7 +245,7 @@ private fun readBattery(context: Context): Int = try {
     -1
 }
 
-/** Port of GameTimeBanner: "About N min of cloud gaming time left". */
+/** Port of GameTimeBanner: "About N min of session time left". */
 @Composable
 internal fun GameTimeBanner(minutes: Int, modifier: Modifier = Modifier) {
     Text(
