@@ -10,7 +10,7 @@ import java.util.Base64
 class XboxBrowseTest {
     @Test fun filtersRoundTripToTheExpectedShape() {
         for (sort in XboxBrowseSort.values()) {
-            val decoded = JsonParser.parseString(String(Base64.getDecoder().decode(XboxBrowseClient.encodeFilters(sort))))
+            val decoded = JsonParser.parseString(String(Base64.getDecoder().decode(XboxBrowseClient.encodeFilters(sort, cloudOnly = true))))
             val expected = JsonParser.parseString(
                 "{\"PlayWith\":{\"id\":\"PlayWith\",\"choices\":[{\"id\":\"CloudGaming\"}]}," +
                     "\"orderby\":{\"id\":\"orderby\",\"choices\":[{\"id\":\"${sort.value}\"}]}}",
@@ -34,12 +34,12 @@ class XboxBrowseTest {
     }
 
     @Test fun cacheKeyMatchesTheRnApp() {
-        assertEquals("store.xboxBrowse.MostPopular desc.ja-JP", XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP"))
+        assertEquals("store.xboxBrowse.MostPopular desc.ja-JP", XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP", cloudOnly = true))
     }
 
     @Test fun theWholeStoreDropsThePlayWithFilter() {
         for (sort in XboxBrowseSort.values()) {
-            val decoded = JsonParser.parseString(String(Base64.getDecoder().decode(XboxBrowseClient.encodeFilters(sort, cloudOnly = false))))
+            val decoded = JsonParser.parseString(String(Base64.getDecoder().decode(XboxBrowseClient.encodeFilters(sort))))
             val expected = JsonParser.parseString("{\"orderby\":{\"id\":\"orderby\",\"choices\":[{\"id\":\"${sort.value}\"}]}}")
             assertEquals(expected, decoded)
         }
@@ -48,7 +48,7 @@ class XboxBrowseTest {
     @Test fun theWholeStoreHasItsOwnCacheKey() {
         assertEquals(
             "store.xboxBrowse.all.MostPopular desc.ja-JP",
-            XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP", cloudOnly = false),
+            XboxBrowseClient.cacheKey(XboxBrowseSort.MOST_POPULAR, "ja-JP"),
         )
     }
 }
