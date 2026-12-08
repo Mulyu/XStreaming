@@ -144,6 +144,8 @@ internal class StreamController(
     private var antiIdleJob: Job? = null
     private var bannerJob: Job? = null
     private var timerBannerJob: Job? = null
+    private var readyNotified = false
+    private var readyFallbackJob: Job? = null
     private var lastTimerBannerKind: SessionTimerKind? = null
     private var lastTimerBannerAtMs = 0L
     private val sessionClock = SessionClock()
@@ -339,11 +341,14 @@ internal class StreamController(
         }
         // Clean slate for the in-stream keep-alive (GFN already stopped its queue one).
         keepAlive.stop()
-        if (!isGfn && !isTelevision && !inForeground) {
-            keepAlive.notifyReady(
-                request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
-                activity.getString(R.string.stream_ready_body),
-            )
+        if (first && !isTelevision && !readyNotified) {
+            // The "ready" heads-up waits for the service to state the time left (which on a
+            // free plan only happens after the ads); a stream that never does is announced anyway.
+            readyFallbackJob?.cancel()
+            readyFallbackJob = scope.launch {
+                delay(READY_FALLBACK_MS)
+                notifyReadyOnce("no time reported within ${READY_FALLBACK_MS / 1000}s")
+            }
         }
         if (!isTelevision) keepAlive.arm()
         // Connected while in the background: no ON_STOP will come to promote the service.
@@ -417,10 +422,13 @@ internal class StreamController(
                 val now = SystemClock.elapsedRealtime()
                 gameTime.onReport(prompt.secondsLeft, prompt.active, now)
                 sessionClock.onGameTime(prompt.secondsLeft, prompt.active, now)
+                // The clock runs once the game is really playing (after any ads).
+                if (prompt.active) notifyReadyOnce("game time running")
             }
             is StreamPrompt.SessionTimer -> {
                 val now = SystemClock.elapsedRealtime()
                 sessionClock.onSessionTimer(prompt.kind, prompt.secondsLeft, now)
+                if (prompt.kind != SessionTimerKind.IDLE && prompt.secondsLeft != null) notifyReadyOnce("session time known")
                 if (prompt.banner) {
                     showTimerBanner(prompt.kind, prompt.secondsLeft)
                 } else if (prompt.kind != SessionTimerKind.IDLE && prompt.secondsLeft != null) {
@@ -485,6 +493,24 @@ internal class StreamController(
             } else {
                 null
             }
+    }
+
+    /**
+     * The "stream ready" heads-up, sent once per stream, only to a player who left the app: when
+     * the service has told us how long the session lasts (GeForce NOW's SESSION_LENGTH_TIMER,
+     * xCloud's running game time), not when WebRTC connects -- on a free xCloud plan that is
+     * before the ads, and the game is not playable yet.
+     */
+    private fun notifyReadyOnce(reason: String) {
+        if (readyNotified) return
+        readyNotified = true
+        readyFallbackJob?.cancel()
+        if (isTelevision || inForeground) return
+        StreamTrace.step(request, "ready notification ($reason)")
+        keepAlive.notifyReady(
+            request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
+            activity.getString(if (isGfn) R.string.gfn_ready_notify_body else R.string.stream_ready_body),
+        )
     }
 
     /** A timer warning's banner; the same kind repeating within [TIMER_BANNER_DEBOUNCE_MS] is not shown again. */
@@ -857,6 +883,7 @@ internal class StreamController(
     fun onForeground() {
         if (inForeground) return
         inForeground = true
+        keepAlive.cancelReady()
         if (everConnected && state == StreamState.Streaming) keepAlive.demote()
         stopAntiIdle()
         if (backgroundMuted) {
@@ -988,5 +1015,7 @@ internal class StreamController(
         const val ANTI_IDLE_NUDGE_MS = 250L
         const val ANTI_IDLE_NUDGE = 0.12f
         const val TIMER_BANNER_DEBOUNCE_MS = 30_000L
+        /** Free plans may show up to two minutes of ads before the game; the heads-up waits that long at most. */
+        const val READY_FALLBACK_MS = 150_000L
     }
 }
