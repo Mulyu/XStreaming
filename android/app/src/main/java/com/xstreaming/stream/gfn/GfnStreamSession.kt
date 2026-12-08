@@ -102,7 +102,8 @@ class GfnStreamSession(
 
     @Volatile private var remoteAudio: AudioTrack? = null
 
-    @Volatile private var lastFrame: GamepadFrame? = null
+    // Latest frame per pad (index 0..3); co-op pads beyond 0 are separate GFN controllers.
+    private val lastFrames = java.util.concurrent.ConcurrentHashMap<Int, GamepadFrame>()
     private var inputJob: Job? = null
     private var statsJob: Job? = null
     private var disconnectGraceJob: Job? = null
@@ -366,18 +367,22 @@ class GfnStreamSession(
             while (isActive) {
                 val rate = settingsRepository.settings.value.pollingRate.takeIf { it > 0 } ?: 60.0
                 delay(maxOf(4L, (1000.0 / rate).roundToInt().toLong()))
-                lastFrame?.let { frame -> client?.sendGamepad(GfnInputMapping.toGfn(frame)) }
+                for (frame in lastFrames.values) sendPad(frame)
             }
         }
     }
 
     override fun sendGamepad(frame: GamepadFrame) {
-        // GFN's WebRTC input is a single XInput pad (controller 0). As in the
-        // RN app, every pad is sent as controller 0 (the last one that changed
-        // wins), so a pad that isn't index 0 (e.g. a remote took index 0) still works.
-        lastFrame = frame
+        // Each pad index is its own XInput controller (0..3); without co-op only 0 occurs.
+        lastFrames[frame.index.coerceIn(0, 3)] = frame
         // Send now for latency; the loop resends periodically.
-        client?.sendGamepad(GfnInputMapping.toGfn(frame))
+        sendPad(frame)
+    }
+
+    private fun sendPad(frame: GamepadFrame) {
+        var mask = 0
+        for (index in lastFrames.keys) mask = mask or (1 shl index)
+        client?.sendGamepad(GfnInputMapping.toGfn(frame), mask)
     }
 
     override fun sendKey(input: KeyInput) {

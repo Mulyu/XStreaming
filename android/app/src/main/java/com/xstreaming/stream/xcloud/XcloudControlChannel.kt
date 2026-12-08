@@ -16,6 +16,7 @@ class XcloudControlChannel(
     private val coop: Boolean,
 ) {
     private var cancelGamepadSync: (() -> Unit)? = null
+    private val coopPads = if (coop) COOP_PADS else 1
 
     /**
      * Control.ts start(), called once the message channel's handshake is
@@ -33,11 +34,11 @@ class XcloudControlChannel(
             },
         )
         sendGamepadChanged(0, added = false)
-        if (coop) sendGamepadChanged(1, added = false)
+        for (i in 1 until coopPads) sendGamepadChanged(i, added = false)
         cancelGamepadSync = schedule(GAMEPAD_SYNC_DELAY_MS) {
             cancelGamepadSync = null
             sendGamepadChanged(0, added = true)
-            if (coop) sendGamepadChanged(1, added = true)
+            for (i in 1 until coopPads) sendGamepadChanged(i, added = true)
         }
     }
 
@@ -68,7 +69,7 @@ class XcloudControlChannel(
     private fun removePads() {
         clearSync()
         sendGamepadChanged(0, added = false)
-        if (coop) sendGamepadChanged(1, added = false)
+        for (i in 1 until coopPads) sendGamepadChanged(i, added = false)
     }
 
     private fun clearSync() {
@@ -83,5 +84,6 @@ class XcloudControlChannel(
     companion object {
         const val ACCESS_KEY = "4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E"
         const val GAMEPAD_SYNC_DELAY_MS = 500L
+        const val COOP_PADS = 4
     }
 }

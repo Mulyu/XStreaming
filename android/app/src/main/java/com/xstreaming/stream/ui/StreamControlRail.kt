@@ -52,6 +52,9 @@ import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.requestFocusSafely
 import com.xstreaming.core.ui.tvFocusRing
 
+/** A controller in co-op and the player slot (0..3) it drives. */
+internal data class RailPad(val controllerIndex: Int, val name: String, val slot: Int)
+
 /** What the rail shows; plain values so the rail stays a dumb view. */
 internal data class RailState(
     val connected: Boolean,
@@ -71,6 +74,8 @@ internal data class RailState(
     val fsr: Boolean,
     /** The tab the rail opens on: the last one used in this stream session. */
     val tab: RailTab = RailTab.INPUT,
+    /** Co-op controllers; empty (and no slot picker) when co-op is off. */
+    val pads: List<RailPad> = emptyList(),
 )
 
 /** The rail's tabs; each one is short enough that it never needs to scroll on a phone. */
@@ -78,7 +83,7 @@ internal enum class RailTab { INPUT, AUDIO, DISPLAY }
 
 /** Every control the rail can show, so which tab holds what (and when) is one pure function. */
 internal enum class RailItem {
-    INPUT_MODE, EDIT_PAD, MOUSE_SENSITIVITY, VIBRATION, KEYBOARD,
+    INPUT_MODE, EDIT_PAD, PAD_SLOTS, MOUSE_SENSITIVITY, VIBRATION, KEYBOARD,
     MIC, VOLUME,
     SCREEN_POSITION, FSR, PERF_STATS, COVER_CONTROLS,
 }
@@ -88,6 +93,7 @@ internal fun railItems(state: RailState, tab: RailTab): List<RailItem> = when (t
     RailTab.INPUT -> buildList {
         add(RailItem.INPUT_MODE)
         if (state.inputMode == StreamInputMode.GAMEPAD) add(RailItem.EDIT_PAD)
+        if (state.pads.isNotEmpty()) add(RailItem.PAD_SLOTS)
         if (state.isGfn && state.inputMode == StreamInputMode.MOUSE) add(RailItem.MOUSE_SENSITIVITY)
         add(RailItem.VIBRATION)
         if (state.isGfn && state.inputMode == StreamInputMode.TOUCH) add(RailItem.KEYBOARD)
@@ -112,6 +118,7 @@ internal interface RailActions {
     fun close()
     fun setInputMode(mode: StreamInputMode)
     fun editVirtualGamepad()
+    fun cyclePadSlot(controllerIndex: Int) = Unit
     fun setMouseSensitivity(value: Float)
     fun setKeyboard(open: Boolean) = Unit
     fun setVibration(enabled: Boolean)
@@ -263,6 +270,15 @@ private fun ColumnScope.TabItems(
                 RailButton(RailIcons.Edit, stringResource(R.string.stream_edit_gamepad), accent = accent, modifier = lead) {
                     actions.editVirtualGamepad()
                 }
+            RailItem.PAD_SLOTS -> Column(lead, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                state.pads.forEach { pad ->
+                    RailButton(
+                        RailIcons.Gamepad,
+                        stringResource(R.string.stream_pad_slot, pad.name.ifBlank { stringResource(R.string.stream_pad_unnamed) }, pad.slot + 1),
+                        accent = accent,
+                    ) { actions.cyclePadSlot(pad.controllerIndex) }
+                }
+            }
             RailItem.MOUSE_SENSITIVITY -> RailSlider(
                 label = stringResource(R.string.stream_mouse_sensitivity),
                 value = state.mouseSensitivity,

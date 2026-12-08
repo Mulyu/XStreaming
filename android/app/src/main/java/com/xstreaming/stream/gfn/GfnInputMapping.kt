@@ -50,8 +50,8 @@ object GfnInputMapping {
 
     /**
      * [GamepadFrame] (screen-down positive Y) -> GFN XInput packet (up
-     * positive Y). Port of streamAdapter.ts's gpStateToGfnInput. GFN is sent
-     * as controller 0, as the RN path did.
+     * positive Y). Port of streamAdapter.ts's gpStateToGfnInput. The pad index
+     * (0..3, co-op) becomes the GFN controller id.
      */
     fun toGfn(frame: GamepadFrame): GamepadInput {
         var buttons = 0
@@ -59,7 +59,7 @@ object GfnInputMapping {
             if (frame.buttons and bit != 0) buttons = buttons or mask
         }
         return GamepadInput(
-            controllerId = 0,
+            controllerId = frame.index.coerceIn(0, 3),
             buttons = buttons,
             leftTrigger = normalizeTriggerToUint8(finite(frame.leftTrigger)),
             rightTrigger = normalizeTriggerToUint8(finite(frame.rightTrigger)),

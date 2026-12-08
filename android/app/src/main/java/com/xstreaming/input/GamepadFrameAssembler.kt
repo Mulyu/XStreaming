@@ -13,7 +13,7 @@ import kotlin.math.sign
  * - analog triggers win once any has been seen; until then a digital
  *   L2/R2 key counts as a full pull (RN ignored digital triggers outright,
  *   which left controllers without trigger axes with no triggers at all);
- * - co-op ([coop]) gives the first two controllers their own frame, by the
+ * - co-op ([coop]) gives the first four controllers their own frame, by the
  *   controller index the reader assigns (a removed pad's slot goes to the
  *   next one); otherwise every controller drives frame 0.
  *
@@ -43,7 +43,7 @@ class GamepadFrameAssembler(
     private val players = Array(if (coop) MAX_COOP_PLAYERS else 1) { Player() }
     private val coopSlots = LinkedHashMap<Int, Int>()
 
-    /** One frame per player (1, or 2 in co-op), indexed 0..n-1. */
+    /** One frame per player (1, or up to 4 in co-op), indexed 0..n-1. */
     fun frames(): List<GamepadFrame> = players.mapIndexed { index, p ->
         GamepadFrame(
             index = index,
@@ -67,6 +67,32 @@ class GamepadFrameAssembler(
             free.also { coopSlots[controllerIndex] = it }
         }
         return players[slot]
+    }
+
+    /** The player slot (0..3) a controller drives in co-op, claiming the lowest free one; null outside co-op or when full. */
+    fun ensureSlot(controllerIndex: Int): Int? {
+        if (!coop || controllerIndex < 0) return null
+        player(controllerIndex) ?: return null
+        return coopSlots[controllerIndex]
+    }
+
+    /** Controller index -> player slot for every controller holding one. */
+    fun slots(): Map<Int, Int> = LinkedHashMap(coopSlots)
+
+    /**
+     * Moves a controller to [slot]; whoever held it (and its held state) takes the controller's old
+     * slot, so two pads can be swapped without anything getting stuck.
+     */
+    fun assignSlot(controllerIndex: Int, slot: Int) {
+        if (!coop || slot !in players.indices) return
+        val current = ensureSlot(controllerIndex) ?: return
+        if (current == slot) return
+        val other = coopSlots.entries.firstOrNull { it.value == slot }?.key
+        val tmp = players[current]
+        players[current] = players[slot]
+        players[slot] = tmp
+        coopSlots[controllerIndex] = slot
+        if (other != null) coopSlots[other] = current
     }
 
     /** A controller key press/release. Returns false when the key is not bound. */
@@ -174,7 +200,7 @@ class GamepadFrameAssembler(
     }
 
     companion object {
-        const val MAX_COOP_PLAYERS = 2
+        const val MAX_COOP_PLAYERS = 4
         const val TRIGGER_FLOOR = 0.05f
 
         // KeyEvent.KEYCODE_DPAD_UP/DOWN/LEFT/RIGHT.

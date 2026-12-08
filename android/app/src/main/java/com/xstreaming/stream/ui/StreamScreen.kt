@@ -254,6 +254,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                     screenPosition = position,
                     fsr = settings.fsr,
                     tab = controller.railTab,
+                    pads = if (settings.coop) controller.railPads else emptyList(),
                 ),
                 actions = remember(controller) { ControllerRailActions(controller) { enable -> toggleMic(enable) } },
                 autoFocus = isTv || controller.railOpenedByKeys,
@@ -325,6 +326,7 @@ private class ControllerRailActions(
 ) : RailActions {
     override fun close() = controller.closeRail()
     override fun setInputMode(mode: StreamInputMode) = controller.switchInputMode(mode)
+    override fun cyclePadSlot(controllerIndex: Int) = controller.cyclePadSlot(controllerIndex)
     override fun editVirtualGamepad() = controller.openPadEditor()
     override fun setMouseSensitivity(value: Float) = controller.setMouseSensitivity(value)
     override fun setKeyboard(open: Boolean) {

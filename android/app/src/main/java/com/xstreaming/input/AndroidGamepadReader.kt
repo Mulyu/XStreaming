@@ -80,6 +80,25 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
         return true
     }
 
+    /** Registers every attached game controller now (so each shows up before its first input). */
+    fun syncDevices() {
+        for (id in InputDevice.getDeviceIds()) {
+            val dev = InputDevice.getDevice(id) ?: continue
+            if (!ControllerDevices.isGameController(dev)) continue
+            assembler.ensureSlot(indexFor(id))
+        }
+    }
+
+    /** Attached controllers as (controller index, device name), lowest index first. */
+    fun controllers(): List<Pair<Int, String>> {
+        val out = ArrayList<Pair<Int, String>>()
+        for (i in 0 until indexByDeviceId.size()) {
+            val id = indexByDeviceId.keyAt(i)
+            out += indexByDeviceId.valueAt(i) to (InputDevice.getDevice(id)?.name ?: "")
+        }
+        return out.sortedBy { it.first }
+    }
+
     /** A device went away: free its controller index for the next one. */
     fun onDeviceRemoved(deviceId: Int) {
         val index = indexByDeviceId.get(deviceId, -1)
@@ -95,6 +114,10 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
     private fun controllerIndex(event: InputEvent): Int {
         val deviceId = event.deviceId
         if (deviceId < 0 || !ControllerDevices.isGameController(event.device)) return -1
+        return indexFor(deviceId)
+    }
+
+    private fun indexFor(deviceId: Int): Int {
         val existing = indexByDeviceId.get(deviceId, -1)
         if (existing >= 0) return existing
         var index = 0

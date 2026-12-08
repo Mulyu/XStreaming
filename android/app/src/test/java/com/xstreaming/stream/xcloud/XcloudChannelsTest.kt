@@ -122,10 +122,10 @@ class XcloudChannelsTest {
         ch.start()
         assertEquals("authorizationRequest", control[0].str("message"))
         assertEquals(XcloudControlChannel.ACCESS_KEY, control[0].str("accessKey"))
-        assertEquals(listOf(false, false), control.drop(1).map { it.get("wasAdded").asBoolean })
+        assertEquals(listOf(false, false, false, false), control.drop(1).map { it.get("wasAdded").asBoolean })
         scheduled!!.invoke()
-        assertEquals(listOf(true, true), control.drop(3).map { it.get("wasAdded").asBoolean })
-        assertEquals(listOf(0, 1), control.drop(3).map { it.get("gamepadIndex").asInt })
+        assertEquals(listOf(true, true, true, true), control.drop(5).map { it.get("wasAdded").asBoolean })
+        assertEquals(listOf(0, 1, 2, 3), control.drop(5).map { it.get("gamepadIndex").asInt })
     }
 
     @Test

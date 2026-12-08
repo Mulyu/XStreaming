@@ -40,6 +40,7 @@ internal class StreamInputRouter(
     deadZone: Float,
     coop: Boolean,
 ) {
+    private val coopEnabled = coop
     private val assembler = GamepadFrameAssembler(bindings, deadZone, coop)
     private val reader = AndroidGamepadReader(assembler)
     private val handler = Handler(Looper.getMainLooper())
@@ -64,11 +65,15 @@ internal class StreamInputRouter(
     }
 
     private val deviceListener = object : InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(deviceId: Int) = updateCapture()
+        override fun onInputDeviceAdded(deviceId: Int) {
+            publishPads()
+            updateCapture()
+        }
         override fun onInputDeviceChanged(deviceId: Int) = updateCapture()
         override fun onInputDeviceRemoved(deviceId: Int) {
             reader.onDeviceRemoved(deviceId)
             sendFrames()
+            publishPads()
             updateCapture()
         }
     }
@@ -90,7 +95,27 @@ internal class StreamInputRouter(
         window.callback = wrapped
         (activity.getSystemService(Context.INPUT_SERVICE) as? InputManager)?.registerInputDeviceListener(deviceListener, handler)
         controller.onInputReset = { reset() }
+        controller.onCyclePadSlot = { index -> cyclePadSlot(index) }
+        publishPads()
         updateCapture()
+    }
+
+    /** Tells the rail which controllers are attached and which player each one drives (co-op only). */
+    private fun publishPads() {
+        if (!coopEnabled) return
+        reader.syncDevices()
+        val slots = assembler.slots()
+        controller.railPads = reader.controllers().mapNotNull { (index, name) ->
+            slots[index]?.let { RailPad(index, name, it) }
+        }.sortedBy { it.slot }
+    }
+
+    /** The rail's slot button: the controller takes the next player slot, swapping with its holder. */
+    private fun cyclePadSlot(controllerIndex: Int) {
+        val current = assembler.ensureSlot(controllerIndex) ?: return
+        assembler.assignSlot(controllerIndex, (current + 1) % GamepadFrameAssembler.MAX_COOP_PLAYERS)
+        sendFrames()
+        publishPads()
     }
 
     fun uninstall() {
@@ -98,6 +123,7 @@ internal class StreamInputRouter(
         installed = false
         reset()
         controller.onInputReset = null
+        controller.onCyclePadSlot = null
         (activity.getSystemService(Context.INPUT_SERVICE) as? InputManager)?.unregisterInputDeviceListener(deviceListener)
         val window = activity.window
         val wrapped = callback

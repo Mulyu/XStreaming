@@ -67,8 +67,9 @@ enum class GfnConnectionState {
 
 private const val DEFAULT_PARTIAL_RELIABLE_MS = 30
 private const val OFFER_WAIT_MS = 15_000L
-// Connected + XInput-style bitmap for controller 0 (bit 0 | bit 8).
+// XInput-style bitmap: bit 8 plus one bit per connected controller (0x0101 is controller 0 alone).
 private const val CONTROLLER0_BITMAP = 0x0101
+private const val BITMAP_BASE = 0x0100
 
 private fun parseResolution(input: String): Pair<Int, Int> {
     val parts = input.split("x")
@@ -610,7 +611,7 @@ class GfnWebRtcClient(
     }
 
     // Send a controller state snapshot. Safe to call before input is ready (no-op).
-    fun sendGamepad(input: GamepadInput) {
+    fun sendGamepad(input: GamepadInput, connectedMask: Int = 1) {
         if (!inputReady) {
             return
         }
@@ -620,7 +621,7 @@ class GfnWebRtcClient(
             return
         }
         try {
-            sendOnChannel(channel, encoder.encodeGamepadState(input, CONTROLLER0_BITMAP, usePr))
+            sendOnChannel(channel, encoder.encodeGamepadState(input, if (connectedMask <= 1) CONTROLLER0_BITMAP else BITMAP_BASE or (connectedMask and 0xF), usePr))
         } catch (e: Exception) {
         }
     }

@@ -232,6 +232,16 @@ internal class StreamController(
     /** Called by the input router when the rail opens/closes so it can drop held input. */
     var onInputReset: (() -> Unit)? = null
 
+    /** Co-op: the attached controllers and the player each drives (published by the input router). */
+    var railPads by mutableStateOf<List<RailPad>>(emptyList())
+
+    /** Set by the input router: moves a controller to its next player slot. */
+    var onCyclePadSlot: ((Int) -> Unit)? = null
+
+    fun cyclePadSlot(controllerIndex: Int) {
+        onCyclePadSlot?.invoke(controllerIndex)
+    }
+
     val settings: Settings get() = container.settings.settings.value
 
     /**

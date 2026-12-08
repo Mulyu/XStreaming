@@ -66,4 +66,6 @@
     <string name="stream_decode_time">DT</string>
     <string name="stream_mic_failed">Failed to open microphone. Please check microphone permission.</string>
     <string name="stream_cover_controls">Cover controls</string>
+    <string name="stream_pad_slot">%1$s → Player %2$d</string>
+    <string name="stream_pad_unnamed">Controller</string>
 </resources>

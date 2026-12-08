@@ -57,17 +57,34 @@ class GamepadFrameAssemblerTest {
     }
 
     @Test
-    fun coopGivesTheFirstTwoControllersTheirOwnFrame() {
+    fun coopGivesTheFirstFourControllersTheirOwnFrame() {
         val a = GamepadFrameAssembler(defaults, coop = true)
         a.onKey(5, 96, true)
         a.onKey(2, 97, true)
-        a.onKey(9, 99, true) // third controller is dropped
+        a.onKey(9, 99, true)
+        a.onKey(11, 100, true)
+        a.onKey(12, 96, true) // a fifth controller is dropped
         a.onKey(-1, 100, true) // not a controller
         val frames = a.frames()
-        assertEquals(2, frames.size)
+        assertEquals(4, frames.size)
         assertEquals(GamepadButtons.A, frames[0].buttons)
         assertEquals(GamepadButtons.B, frames[1].buttons)
-        assertEquals(1, frames[1].index)
+        assertEquals(GamepadButtons.X, frames[2].buttons)
+        assertEquals(3, frames[3].index)
+    }
+
+    @Test
+    fun assigningASlotSwapsWithItsHolderAndKeepsHeldState() {
+        val a = GamepadFrameAssembler(defaults, coop = true)
+        a.onKey(0, 96, true) // pad 0 -> slot 0 holding A
+        a.onKey(1, 97, true) // pad 1 -> slot 1 holding B
+        a.assignSlot(0, 1)
+        assertEquals(mapOf(0 to 1, 1 to 0), a.slots())
+        assertEquals(listOf(GamepadButtons.B, GamepadButtons.A), a.frames().take(2).map { it.buttons })
+        a.assignSlot(0, 3) // an empty slot: the old one is simply free
+        assertEquals(3, a.ensureSlot(0))
+        assertEquals(GamepadButtons.A, a.frames()[3].buttons)
+        assertEquals(null, GamepadFrameAssembler(defaults).ensureSlot(0))
     }
 
     @Test
@@ -76,9 +93,9 @@ class GamepadFrameAssemblerTest {
         a.onKey(5, 96, true)
         a.onKey(2, 97, true)
         a.releaseController(5)
-        assertEquals(listOf(0, GamepadButtons.B), a.frames().map { it.buttons })
+        assertEquals(listOf(0, GamepadButtons.B), a.frames().take(2).map { it.buttons })
         a.onKey(7, 99, true) // a new pad takes the freed slot 0
-        assertEquals(listOf(GamepadButtons.X, GamepadButtons.B), a.frames().map { it.buttons })
+        assertEquals(listOf(GamepadButtons.X, GamepadButtons.B), a.frames().take(2).map { it.buttons })
 
         val solo = GamepadFrameAssembler(defaults)
         solo.onKey(0, 96, true)
