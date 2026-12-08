@@ -205,7 +205,7 @@ sealed class StreamPrompt {
      * service said (GeForce NOW's timerNotification). Shown as a banner; the HUD clock counts
      * down from [secondsLeft].
      */
-    data class SessionTimer(val kind: SessionTimerKind, val secondsLeft: Long?) : StreamPrompt()
+    data class SessionTimer(val kind: SessionTimerKind, val secondsLeft: Long?, val banner: Boolean = true) : StreamPrompt()
 }
 
 /** What a [StreamPrompt.SessionTimer] warns about. */

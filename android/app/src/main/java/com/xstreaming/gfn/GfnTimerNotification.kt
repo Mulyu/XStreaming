@@ -19,29 +19,73 @@ enum class GfnTimerKind { LIMIT, IDLE, MAX }
  * message is also logged (see [GfnControlMessageLog]).
  */
 data class GfnTimerNotification(val code: Int, val secondsLeft: Long?) {
+    /**
+     * True for the SESSION_LENGTH_TIMER the server sends right after connecting: it states how
+     * long the session may last, it is not a warning, so it must not raise a banner.
+     */
+    val isSessionLength: Boolean get() = code == SESSION_LENGTH_CODE
+
     /** Null for a code this client does not know. */
     val kind: GfnTimerKind?
         get() = when (code) {
-            1, 2 -> GfnTimerKind.LIMIT
+            1, 2, SESSION_LENGTH_CODE -> GfnTimerKind.LIMIT
             4 -> GfnTimerKind.IDLE
             6 -> GfnTimerKind.MAX
             else -> null
         }
 
     companion object {
-        /** The notification in [text], or null when it is anything else (or malformed). Never throws. */
+        /** A code of our own for [isSessionLength]; the server's timerNotification codes are small. */
+        const val SESSION_LENGTH_CODE = 1000
+
+        /**
+         * The notification in [text], or null when it is anything else (or malformed). Never
+         * throws. Two shapes exist: `{"timerNotification":{"code":N,"secondsLeft":S}}` (OpenNOW's
+         * reading) and the `customMessage` / SESSION_LENGTH_TIMER the device log showed (see
+         * [parseSessionLength]).
+         */
         fun parse(text: String): GfnTimerNotification? {
             val trimmed = text.trim()
             if (!trimmed.startsWith("{")) return null
             return try {
                 val root = JsonParser.parseString(trimmed)
                 if (!root.isJsonObject) return null
+                parseSessionLength(root.asJsonObject)?.let { return it }
                 val node = root.asJsonObject.get("timerNotification")
                 if (node == null || !node.isJsonObject) return null
                 val obj = node.asJsonObject
                 val code = number(obj.get("code"))?.toInt() ?: return null
                 val seconds = number(obj.get("secondsLeft"))?.takeIf { it >= 0.0 && it.isFinite() }?.toLong()
                 GfnTimerNotification(code, seconds)
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        /**
+         * A real device sent, a second after connecting:
+         * `{"customMessage":"{\"messageType\":\"SESSION_LENGTH_TIMER\",...,\"data\":\"{...,
+         * \\\"timerData\\\":{\\\"timerType\\\":\\\"DEFAULT\\\",\\\"presentDurationMS\\\":0,
+         * \\\"beforeEventMS\\\":21600053}}\"}"}` on a plan whose sessions last 6 hours
+         * (21600000 ms), so `beforeEventMS` is the time from now until the session ends. The
+         * message nests JSON strings twice (customMessage, then data).
+         */
+        private fun parseSessionLength(root: com.google.gson.JsonObject): GfnTimerNotification? {
+            val outer = nestedJson(root.get("customMessage")) ?: return null
+            if (outer.get("messageType")?.takeIf { it.isJsonPrimitive }?.asString != "SESSION_LENGTH_TIMER") return null
+            val inner = nestedJson(outer.get("data")) ?: return null
+            val timer = inner.get("timerData")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            val ms = number(timer.get("beforeEventMS"))?.takeIf { it >= 0.0 && it.isFinite() } ?: return null
+            return GfnTimerNotification(SESSION_LENGTH_CODE, (ms / 1000.0).toLong())
+        }
+
+        /** A JSON object held in a string (or already an object), or null. */
+        private fun nestedJson(element: com.google.gson.JsonElement?): com.google.gson.JsonObject? {
+            if (element == null) return null
+            if (element.isJsonObject) return element.asJsonObject
+            if (!element.isJsonPrimitive || !element.asJsonPrimitive.isString) return null
+            return try {
+                JsonParser.parseString(element.asString).takeIf { it.isJsonObject }?.asJsonObject
             } catch (e: Exception) {
                 null
             }

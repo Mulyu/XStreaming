@@ -420,7 +420,7 @@ internal class StreamController(
             }
             is StreamPrompt.SessionTimer -> {
                 sessionClock.onSessionTimer(prompt.kind, prompt.secondsLeft, SystemClock.elapsedRealtime())
-                showTimerBanner(prompt.kind, prompt.secondsLeft)
+                if (prompt.banner) showTimerBanner(prompt.kind, prompt.secondsLeft)
             }
             is StreamPrompt.MessageDialog, is StreamPrompt.TextInput -> {
                 if (prompts.isEmpty()) releaseGameInput()

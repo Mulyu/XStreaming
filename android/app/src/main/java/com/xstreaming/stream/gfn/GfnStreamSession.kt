@@ -518,7 +518,7 @@ class GfnStreamSession(
             null -> return
         }
         StreamTrace.step(request, "timer warning kind=$kind secondsLeft=${notification.secondsLeft}")
-        promptChannel.trySend(StreamPrompt.SessionTimer(kind, notification.secondsLeft))
+        promptChannel.trySend(StreamPrompt.SessionTimer(kind, notification.secondsLeft, banner = !notification.isSessionLength))
     }
 
     override fun stop() {

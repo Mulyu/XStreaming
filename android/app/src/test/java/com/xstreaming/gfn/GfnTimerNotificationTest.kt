@@ -102,4 +102,24 @@ class GfnTimerNotificationTest {
         repeat(4) { if (log.shouldLog("a", "x")) logged++ }
         assertEquals(1, logged)
     }
+
+    @Test
+    fun parsesTheSessionLengthTimerARealDeviceSent() {
+        // Verbatim from a device log: sent a second after connecting, on a plan with 6 hour
+        // sessions (beforeEventMS = 21600053).
+        val text = """{"customMessage":"{\"messageType\":\"SESSION_LENGTH_TIMER\",\"dataType\":\"application/json\",\"messageRecipient\":\"GFN_CLIENT_UI\",\"data\":\"{\\\"messageType\\\":\\\"SESSION_LENGTH_TIMER\\\",\\\"tracingData\\\":{\\\"requestId\\\":\\\"54261630-c99b-4645-8848-62d539d89dd9\\\",\\\"traceId\\\":\\\"8383003aa5b0c16a\\\",\\\"traceContext\\\":[{\\\"key\\\":\\\"ot-tracer-traceid\\\",\\\"value\\\":\\\"8383003aa5b0c16a\\\"},{\\\"key\\\":\\\"ot-tracer-spanid\\\",\\\"value\\\":\\\"39fe0946884e5b14\\\"},{\\\"key\\\":\\\"ot-tracer-sampled\\\",\\\"value\\\":\\\"1\\\"}]},\\\"timerData\\\":{\\\"timerType\\\":\\\"DEFAULT\\\",\\\"presentDurationMS\\\":0,\\\"beforeEventMS\\\":21600053}}\",\"sizeInBytes\":383}"}"""
+        val n = GfnTimerNotification.parse(text)
+        assertEquals(21_600L, n?.secondsLeft)
+        assertEquals(GfnTimerKind.LIMIT, n?.kind)
+        assertTrue(n?.isSessionLength == true)
+        // Not a warning like the timerNotification codes are.
+        assertFalse(GfnTimerNotification(1, 600).isSessionLength)
+    }
+
+    @Test
+    fun sessionLengthTimerWithoutUsableTimeIsIgnored() {
+        assertNull(GfnTimerNotification.parse("""{"customMessage":"{\"messageType\":\"SESSION_LENGTH_TIMER\",\"data\":\"{}\"}"}"""))
+        assertNull(GfnTimerNotification.parse("""{"customMessage":"not json"}"""))
+        assertNull(GfnTimerNotification.parse("""{"customMessage":"{\"messageType\":\"NvExtendedCommandMessage\"}"}"""))
+    }
 }
