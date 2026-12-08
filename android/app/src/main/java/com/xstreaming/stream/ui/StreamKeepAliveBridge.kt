@@ -29,6 +29,9 @@ internal class StreamKeepAliveBridge(context: Context) {
         }
     }
 
+    fun update(title: String, text: String, disconnectLabel: String) =
+        safe { StreamKeepAliveService.updateNotification(appContext, title, text, disconnectLabel) }
+
     /** Runs the service without a notification while still in the foreground, so [promote] works later. */
     fun arm() = safe { StreamKeepAliveService.arm(appContext) }
 

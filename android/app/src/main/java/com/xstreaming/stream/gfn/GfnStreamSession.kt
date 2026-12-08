@@ -273,7 +273,7 @@ class GfnStreamSession(
                 // A real recovery (or the first connect).
                 clearDisconnectGrace()
                 peerConnected = true
-                stopKeepAlive()
+                // The queue notification stays: StreamController holds it until the session timer starts.
                 startInputLoop()
                 startStatsLoop()
                 setState(
