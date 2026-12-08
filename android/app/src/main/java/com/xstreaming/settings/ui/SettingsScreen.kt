@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.core.ui.DisplayRefresh
 import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.PillGroupDivider
@@ -710,6 +711,8 @@ private fun GfnLane(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The panel's top refresh rate, for the note on the 120 FPS choice.
+    val maxRefreshRate = remember { DisplayRefresh.maxRefreshRate(context) }
     var gfnStatus by remember { mutableStateOf(getGfnAccountStatus(context)) }
     var gfnRegions by remember { mutableStateOf<List<GfnRegionOption>>(emptyList()) }
     var gfnSubscription by remember { mutableStateOf<GfnSubscriptionInfo?>(null) }
@@ -852,6 +855,15 @@ private fun GfnLane(
         options = listOf(
             SettingOption(30.0, "30 FPS"),
             SettingOption(60.0, "60 FPS"),
+            // Always offered; a display that cannot do about 120 Hz only gets a note.
+            SettingOption(
+                120.0,
+                if (DisplayRefresh.needsHigherRefreshNote(maxRefreshRate)) {
+                    stringResource(R.string.GfnFps120NeedsDisplay)
+                } else {
+                    "120 FPS"
+                },
+            ),
         ),
         value = settings.gfnFps,
         onChange = { v -> update { it.copy(gfnFps = v) } },

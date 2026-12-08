@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xstreaming.R
 import com.xstreaming.app.AppContainer
+import com.xstreaming.core.ui.DisplayRefresh
 import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.gamepad.model.ButtonConfig
 import com.xstreaming.gamepad.model.GamepadLayout
@@ -233,6 +234,14 @@ internal class StreamController(
 
     val settings: Settings get() = container.settings.settings.value
 
+    /**
+     * The frame rate to ask the display for: a GeForce NOW stream above 60 fps (a 120 fps stream
+     * needs a 120 Hz panel); 0 for none. Fixed for the stream, read once at [start].
+     */
+    val targetFrameRate: Float by lazy {
+        if (isGfn && settings.gfnFps > DisplayRefresh.HINT_ABOVE_FPS) settings.gfnFps.toFloat() else 0f
+    }
+
     /** Whether game input should go to the session now. */
     val inputActive: Boolean
         get() = state == StreamState.Streaming && !railOpen && prompts.isEmpty() && notice == null &&
@@ -245,6 +254,10 @@ internal class StreamController(
     fun start() {
         // The mode this game was last played in; a game with no stored choice keeps the default.
         applyInputMode(StreamInputModeStore.restore(inputModeStore.get(gameProfileKey), isGfn))
+        if (targetFrameRate > 0f) {
+            val asked = DisplayRefresh.apply(activity.window, activity, targetFrameRate)
+            StreamTrace.step(request, "display: asked for a refresh rate for ${targetFrameRate.toInt()} fps: $asked")
+        }
         keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
         if (!isTelevision) {
             CoverDisplay.watch()
@@ -989,6 +1002,7 @@ internal class StreamController(
 
     /** The screen is going away: release everything. */
     fun close() {
+        if (targetFrameRate > 0f) DisplayRefresh.reset(activity.window)
         pad.reset()
         gfnKeys.releaseAll()
         padHandler.removeCallbacksAndMessages(null)

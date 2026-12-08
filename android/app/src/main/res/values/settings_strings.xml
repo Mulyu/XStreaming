@@ -36,7 +36,8 @@
     <string name="GfnAccountTitle">GeForce NOW account</string>
     <string name="GfnBitrateDesc">Set the maximum streaming bitrate for GeForce NOW (Note: a lower bitrate can help on weaker networks or devices).</string>
     <string name="GfnBitrateTitle">Bitrate</string>
-    <string name="GfnFpsDesc">Set the streaming frame rate requested from GeForce NOW.</string>
+    <string name="GfnFpsDesc">Set the streaming frame rate requested from GeForce NOW. 120 FPS needs a GeForce NOW Ultimate membership and a 120 Hz display; GeForce NOW recommends about 35 Mbps for 1440p at 120 FPS.</string>
+    <string name="GfnFps120NeedsDisplay">120 FPS (needs a 120 Hz display)</string>
     <string name="GfnFpsTitle">Frame rate</string>
     <string name="GfnLoginFailed">Sign-in failed. Please try again.</string>
     <string name="GfnLoginInstruction">On another device, open the link below and enter this code to sign in with your NVIDIA account.</string>

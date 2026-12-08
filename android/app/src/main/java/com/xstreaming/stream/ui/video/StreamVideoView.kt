@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.opengl.GLES20
+import android.os.Build
 import android.util.Log
+import android.view.Surface
+import android.view.SurfaceHolder
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import com.xstreaming.core.diag.Diagnostics
@@ -48,6 +51,8 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
     private var rendererReady = false
     private var sinkAttached = false
 
+    @Volatile private var targetFrameRate = 0f
+    private var frameRateAsked = false
     @Volatile private var fsrEnabled = false
     @Volatile private var fsrSharpness = 2f
     private var fsrInitialized = false
@@ -100,6 +105,12 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
         renderer.setMirror(false)
         // The video sits under the Compose overlays (rail, dialogs, touch pads).
         renderer.setZOrderMediaOverlay(false)
+        // The surface is recreated now and then; the frame rate hint belongs to the surface.
+        renderer.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) = applyFrameRate()
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = applyFrameRate()
+            override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+        })
     }
 
     /** Shows [newSession]'s video (null to show nothing). */
@@ -115,6 +126,33 @@ class StreamVideoView(context: Context) : ViewGroup(context) {
         if (newPosition == position) return
         synchronized(layoutLock) { position = newPosition }
         relayoutRenderer()
+    }
+
+    /**
+     * Tells the system which frame rate the video is (a 120 fps stream on a 120 Hz panel); 0 for no
+     * preference, which is also the way back. Applied again whenever the surface is (re)created.
+     */
+    fun setTargetFrameRate(fps: Float) {
+        if (fps == targetFrameRate) return
+        targetFrameRate = fps
+        applyFrameRate()
+    }
+
+    private fun applyFrameRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        // A 60 fps (or xCloud) stream never asks, so it behaves exactly as before.
+        if (targetFrameRate <= 0f && !frameRateAsked) return
+        try {
+            val surface = renderer.holder.surface
+            if (surface == null || !surface.isValid) return
+            surface.setFrameRate(targetFrameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            if (targetFrameRate > 0f) {
+                frameRateAsked = true
+                Diagnostics.log("stream", "video: asked the display for ${targetFrameRate.toInt()} fps")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "setFrameRate failed", e)
+        }
     }
 
     fun setFsr(enabled: Boolean, sharpness: Float) {

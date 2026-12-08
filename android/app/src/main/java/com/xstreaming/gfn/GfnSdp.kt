@@ -110,6 +110,30 @@ fun mungeAnswerSdp(sdp: String, maxBitrateKbps: Int): String {
     return result.joinToString(lineEnding)
 }
 
+/** A stream above this many fps uses the high frame rate profile. */
+internal const val HIGH_FPS_ABOVE = 60
+
+/**
+ * The rate-control lines of the nvstSdp. Up to 60 fps: only drc.enable:1 (mode-3, non-high-fps),
+ * the profile this port always sent. Above it (120 fps): the dynamic frame rate control (dfc) set
+ * the OpenNOW client uses for high frame rates, which lets the server trade frames instead of
+ * resolution when the decoder or the network falls behind. These attribute names and values come
+ * from that client's profile and have not been confirmed against the server on a device: a
+ * server that ignores them streams 120 fps without the adaptive behaviour.
+ */
+internal fun rateControlLines(fps: Int): List<String> =
+    if (fps > HIGH_FPS_ABOVE) {
+        listOf(
+            "a=vqos.dfc.enable:1",
+            "a=vqos.dfc.decodeFpsAdjPercent:85",
+            "a=vqos.dfc.targetDownCooldownMs:250",
+            "a=vqos.dfc.dfcAlgoVersion:2",
+            "a=vqos.dfc.minTargetFps:${if (fps >= 120) 100 else 60}",
+        )
+    } else {
+        listOf("a=vqos.drc.enable:1")
+    }
+
 fun buildNvstSdp(params: NvstParams): String {
     val maxBitrate = maxOf(OFFICIAL_MIN_BITRATE_KBPS, params.maxBitrateKbps)
     val startupBitrate = maxOf(OFFICIAL_MIN_BITRATE_KBPS, Math.round(maxBitrate / 4.0).toInt())
@@ -132,8 +156,7 @@ fun buildNvstSdp(params: NvstParams): String {
         "a=vqos.fec.repairMaxPercent:35",
         "a=vqos.dynamicStreamingMode:3",
         "a=vqos.bllFec.enable:0",
-        // 60fps profile: only drc.enable:1 (mode-3, non-high-fps).
-        "a=vqos.drc.enable:1",
+        *rateControlLines(params.fps).toTypedArray(),
         "a=video.dx9EnableNv12:1",
         "a=video.dx9EnableHdr:1",
         "a=vqos.qpg.enable:1",
