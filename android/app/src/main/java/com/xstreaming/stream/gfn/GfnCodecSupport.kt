@@ -1,6 +1,6 @@
 package com.xstreaming.stream.gfn
 
-import android.media.MediaCodecList
+import com.xstreaming.webrtc.H264AndSoftwareVideoDecoderFactory
 
 /** Which GeForce NOW video codecs this device can decode in hardware (H.264 always). */
 object GfnCodecSupport {
@@ -10,12 +10,27 @@ object GfnCodecSupport {
             it == "H264" || (it == "H265" && hevc) || (it == "AV1" && av1) || it.equals(current, ignoreCase = true)
         }
 
-    fun hasHardwareDecoder(mime: String): Boolean = runCatching {
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-            !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) } &&
-                !info.name.startsWith("OMX.google.") && !info.name.startsWith("c2.android.")
+    /**
+     * True when the stream's own decoder factory offers [mime] in hardware: the same list the
+     * WebRTC negotiation uses, so an option shown here is one the answer can really pick.
+     */
+    fun hasHardwareDecoder(mime: String): Boolean {
+        val name = when (mime.lowercase()) {
+            "video/hevc" -> "H265"
+            "video/av01" -> "AV1"
+            else -> return false
         }
-    }.getOrDefault(false)
+        return runCatching {
+            H264AndSoftwareVideoDecoderFactory.hardwareSupports(name)
+        }.getOrDefault(false)
+    }
+
+    /** [codec] when this device can decode it in hardware, else H.264. */
+    fun usable(codec: String): String = when (codec.uppercase()) {
+        "H265" -> if (hasHardwareDecoder("video/hevc")) "H265" else "H264"
+        "AV1" -> if (hasHardwareDecoder("video/av01")) "AV1" else "H264"
+        else -> "H264"
+    }
 
     fun offeredHere(current: String): List<String> =
         offered(hasHardwareDecoder("video/hevc"), hasHardwareDecoder("video/av01"), current)
