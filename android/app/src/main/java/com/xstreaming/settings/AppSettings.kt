@@ -2,6 +2,7 @@ package com.xstreaming.settings
 
 import android.content.Context
 import com.xstreaming.core.data.MmkvDefault
+import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.UiMode
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -63,8 +64,12 @@ data class Settings(
     @SerializedName("stereo_audio") val stereoAudio: Boolean = false,
     /** "auto" | "phone" | "tv": which layout to use; auto follows the device. */
     @SerializedName("ui_mode") val uiMode: String = "auto",
-    /** Show the elapsed / remaining session time on the stream screen. */
-    @SerializedName("show_session_time") val showSessionTime: Boolean = true,
+    /**
+     * Where the remaining session time shows on the stream screen: "off" | "top_end" |
+     * "bottom_end" | "top_start" | "bottom_start" (see SessionTimePosition). Replaces the older
+     * boolean `show_session_time`, which is still read when this key is absent.
+     */
+    @SerializedName("session_time_position") val sessionTimePosition: String = SessionTimePosition.DEFAULT,
 )
 
 val defaultSettings = Settings(
@@ -101,7 +106,7 @@ val defaultSettings = Settings(
     xcloudNativeWebrtc = true,
     stereoAudio = false,
     uiMode = "auto",
-    showSessionTime = true,
+    sessionTimePosition = SessionTimePosition.DEFAULT,
 )
 
 private val gson = Gson()
@@ -216,7 +221,12 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         xcloudNativeWebrtc = bool("xcloud_native_webrtc", defaultSettings.xcloudNativeWebrtc),
         stereoAudio = bool("stereo_audio", defaultSettings.stereoAudio),
         uiMode = str("ui_mode", defaultSettings.uiMode),
-        showSessionTime = bool("show_session_time", defaultSettings.showSessionTime),
+        // An older blob only has the boolean `show_session_time`: false meant "off".
+        sessionTimePosition = if (json.has("session_time_position")) {
+            SessionTimePosition.resolve(str("session_time_position", SessionTimePosition.DEFAULT))
+        } else {
+            SessionTimePosition.fromLegacyShow(bool("show_session_time", true))
+        },
     )
 }
 

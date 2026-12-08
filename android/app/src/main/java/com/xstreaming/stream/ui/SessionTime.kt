@@ -6,9 +6,6 @@ import kotlin.math.max
 
 /** What the HUD clock shows. */
 enum class SessionClockMode {
-    /** Time since the stream connected. */
-    ELAPSED,
-
     /** Time left, as the service last reported it (cloud gaming time, session limit). */
     REMAINING,
 
@@ -18,11 +15,10 @@ enum class SessionClockMode {
 
 enum class SessionClockSeverity { NORMAL, WARN, CRITICAL }
 
-/** One frame of the HUD clock: the main value and, when it is not the elapsed time, the elapsed time too. */
+/** One frame of the HUD clock: the countdown value, what it counts down to, and how urgent it is. */
 data class SessionClockDisplay(
     val mode: SessionClockMode,
     val seconds: Long,
-    val elapsedSeconds: Long,
     val severity: SessionClockSeverity,
 )
 
@@ -30,35 +26,17 @@ data class SessionClockDisplay(
 data class SessionTimerBanner(val kind: SessionTimerKind, val minutes: Int?)
 
 /**
- * The stream screen's session clock. It counts the time the stream was connected, and once the
- * service reports a time left (xCloud's ShowGameTimeNotification, GeForce NOW's timerNotification)
- * counts that down locally from the last report, re-synced by every new report. Pure: the caller
- * passes the clock ([nowMs], any monotonic millisecond clock) so it can be tested.
+ * The stream screen's session clock. Once the service reports a time left (xCloud's
+ * ShowGameTimeNotification, GeForce NOW's SESSION_LENGTH_TIMER / timerNotification) it counts that
+ * down locally from the last report, re-synced by every new report. It shows nothing until a report
+ * arrives: there is no elapsed-time display. Pure: the caller passes the clock ([nowMs], any
+ * monotonic millisecond clock) so it can be tested.
  */
 class SessionClock {
     private data class Report(val secondsLeft: Long, val active: Boolean, val atMs: Long)
 
-    private var streamingSinceMs = -1L
-    private var accumulatedMs = 0L
-    private var everStreamed = false
     private var remaining: Report? = null
     private var idle: Report? = null
-
-    /** The stream is connected ([streaming]) or not (queue, reconnect, ended). Idempotent. */
-    fun onStreaming(streaming: Boolean, nowMs: Long) {
-        if (streaming) {
-            if (streamingSinceMs < 0) streamingSinceMs = nowMs
-            everStreamed = true
-        } else if (streamingSinceMs >= 0) {
-            accumulatedMs += max(0L, nowMs - streamingSinceMs)
-            streamingSinceMs = -1L
-        }
-    }
-
-    fun elapsedSeconds(nowMs: Long): Long {
-        val running = if (streamingSinceMs >= 0) max(0L, nowMs - streamingSinceMs) else 0L
-        return (accumulatedMs + running) / 1000L
-    }
 
     /** xCloud: cloud gaming time left; the clock is paused while [active] is false. */
     fun onGameTime(secondsLeft: Long, active: Boolean, nowMs: Long) {
@@ -66,7 +44,7 @@ class SessionClock {
         remaining = Report(secondsLeft, active, nowMs)
     }
 
-    /** GeForce NOW: a timer warning. A warning without seconds only produces the banner. */
+    /** GeForce NOW: a timer report. A report without seconds only produces the banner. */
     fun onSessionTimer(kind: SessionTimerKind, secondsLeft: Long?, nowMs: Long) {
         if (secondsLeft == null || secondsLeft < 0) return
         val report = Report(secondsLeft, true, nowMs)
@@ -79,26 +57,21 @@ class SessionClock {
     private fun left(report: Report, nowMs: Long): Long =
         if (!report.active) report.secondsLeft else max(0L, report.secondsLeft - (nowMs - report.atMs) / 1000L)
 
-    /** What to draw now, or null before the stream ever connected. */
+    /** What to draw now, or null when the service has not reported a time. */
     fun display(nowMs: Long): SessionClockDisplay? {
-        if (!everStreamed) return null
-        val elapsed = elapsedSeconds(nowMs)
         val idleReport = idle
         if (idleReport != null) {
             val left = left(idleReport, nowMs)
             // An idle warning is dropped once it ran out, or when it is old enough that the player
             // surely did something since (the service sends no "cancel").
             if (left > 0 && nowMs - idleReport.atMs <= IDLE_MAX_AGE_MS) {
-                return SessionClockDisplay(SessionClockMode.IDLE, left, elapsed, severity(left))
+                return SessionClockDisplay(SessionClockMode.IDLE, left, severity(left))
             }
             idle = null
         }
-        val report = remaining
-        if (report != null) {
-            val left = left(report, nowMs)
-            return SessionClockDisplay(SessionClockMode.REMAINING, left, elapsed, severity(left))
-        }
-        return SessionClockDisplay(SessionClockMode.ELAPSED, elapsed, elapsed, SessionClockSeverity.NORMAL)
+        val report = remaining ?: return null
+        val left = left(report, nowMs)
+        return SessionClockDisplay(SessionClockMode.REMAINING, left, severity(left))
     }
 
     companion object {

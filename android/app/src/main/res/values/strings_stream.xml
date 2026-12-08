@@ -36,7 +36,6 @@
     <string name="stream_press_nexus">Press Nexus</string>
     <string name="stream_disconnect">Disconnect</string>
     <string name="stream_game_time_warning">About %1$d min of cloud gaming time left</string>
-    <string name="stream_clock_elapsed">Elapsed %1$s</string>
     <string name="stream_clock_remaining">Remaining %1$s</string>
     <string name="stream_clock_idle">Idle disconnect in %1$s</string>
     <string name="stream_timer_limit_warning">Session time limit: about %1$d min left</string>

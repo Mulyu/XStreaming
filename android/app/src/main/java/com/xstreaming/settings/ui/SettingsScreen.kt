@@ -42,6 +42,7 @@ import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.PillGroupDivider
 import com.xstreaming.core.ui.TabHeader
+import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.UiMode
 import com.xstreaming.core.ui.rememberIsTelevision
 import com.xstreaming.core.diag.Diagnostics
@@ -239,11 +240,18 @@ private fun CommonLane(
         value = settings.stereoAudio,
         onChange = { v -> update { it.copy(stereoAudio = v) } },
     )
-    SwitchRow(
-        title = stringResource(R.string.show_session_time),
-        description = stringResource(R.string.ShowSessionTimeDesc),
-        value = settings.showSessionTime,
-        onChange = { v -> update { it.copy(showSessionTime = v) } },
+    ChoiceRow(
+        title = stringResource(R.string.session_time_position),
+        description = stringResource(R.string.SessionTimePositionDesc),
+        options = listOf(
+            SettingOption(SessionTimePosition.OFF, stringResource(R.string.session_time_position_off)),
+            SettingOption(SessionTimePosition.TOP_END, stringResource(R.string.session_time_position_top_end)),
+            SettingOption(SessionTimePosition.BOTTOM_END, stringResource(R.string.session_time_position_bottom_end)),
+            SettingOption(SessionTimePosition.TOP_START, stringResource(R.string.session_time_position_top_start)),
+            SettingOption(SessionTimePosition.BOTTOM_START, stringResource(R.string.session_time_position_bottom_start)),
+        ),
+        value = settings.sessionTimePosition,
+        onChange = { v -> update { it.copy(sessionTimePosition = v) } },
     )
 
     SectionLabel(stringResource(R.string.GamepadSettings))

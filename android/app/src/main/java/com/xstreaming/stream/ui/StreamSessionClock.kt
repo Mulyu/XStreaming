@@ -38,15 +38,14 @@ private val ClockIcon: ImageVector by lazy {
 }
 
 /**
- * The HUD session clock: a small pill with the elapsed time or, once the service reports a time
- * left, the countdown (amber under 10 minutes, red under 2) with the elapsed time beside it.
- * Text only: it takes no focus and no touches.
+ * The HUD session clock: a small pill with the countdown the service reported (amber under 10
+ * minutes, red under 2), or the idle-disconnect countdown. Text only: it takes no focus and no
+ * touches.
  */
 @Composable
 internal fun StreamSessionClockPill(display: SessionClockDisplay, modifier: Modifier = Modifier) {
     val main = SessionClock.format(display.seconds)
     val label = when (display.mode) {
-        SessionClockMode.ELAPSED -> stringResource(R.string.stream_clock_elapsed, main)
         SessionClockMode.REMAINING -> stringResource(R.string.stream_clock_remaining, main)
         SessionClockMode.IDLE -> stringResource(R.string.stream_clock_idle, main)
     }
@@ -71,15 +70,6 @@ internal fun StreamSessionClockPill(display: SessionClockDisplay, modifier: Modi
             maxLines = 1,
             overflow = TextOverflow.Clip,
         )
-        if (display.mode != SessionClockMode.ELAPSED) {
-            Text(
-                stringResource(R.string.stream_clock_elapsed, SessionClock.format(display.elapsedSeconds)),
-                color = Palette.textSoft,
-                fontSize = 9.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-            )
-        }
     }
 }
 

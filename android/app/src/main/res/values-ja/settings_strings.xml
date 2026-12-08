@@ -114,8 +114,13 @@
     <string name="ui_mode_tv">テレビ</string>
     <string name="stereo_audio">ステレオ音声</string>
     <string name="StereoAudioDesc">ストリーム音声をステレオで再生します。端末によっては遅延や音の乱れが発生する場合があります。次回のストリーム開始時から有効になります。</string>
-    <string name="show_session_time">ストリーム中に時間を表示</string>
-    <string name="ShowSessionTimeDesc">ストリーム画面に経過時間を表示します。サービスから残り時間が通知されたときは、残り時間を表示します。</string>
+    <string name="session_time_position">ストリーム中の残り時間</string>
+    <string name="SessionTimePositionDesc">サービスから残り時間が通知されたときに、ストリーム画面の選んだ隅に表示します。</string>
+    <string name="session_time_position_off">非表示</string>
+    <string name="session_time_position_top_end">右上</string>
+    <string name="session_time_position_bottom_end">右下</string>
+    <string name="session_time_position_top_start">左上</string>
+    <string name="session_time_position_bottom_start">左下</string>
     <string name="united_states1">アメリカ 1</string>
     <string name="united_states2">アメリカ 2</string>
     <string name="Warning">警告</string>
