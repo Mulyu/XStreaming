@@ -1,6 +1,5 @@
 package com.xstreaming.stream.gfn
 
-import android.app.ActivityManager
 import android.content.Context
 import com.xstreaming.R
 import com.xstreaming.StreamKeepAliveService
@@ -193,14 +192,8 @@ class GfnStreamSession(
             regionLabel = GfnCloudMatchCodec.regionLabel(ready.streamingBaseUrl)
             StreamTrace.step(request, "cloudmatch session ready region=$regionLabel")
 
-            // Seat is ready. If the user left the app during the queue, tell them.
-            if (!onTelevision && !isAppInForeground()) {
-                StreamKeepAliveService.notifyReady(
-                    appContext,
-                    request.title,
-                    appContext.getString(R.string.gfn_ready_notify_body),
-                )
-            }
+            // The "ready" heads-up for a player who left the app is sent by StreamController once the
+            // session length is known (SESSION_LENGTH_TIMER), not here when the seat is ready.
             setState(StreamState.Connecting(ConnectPhase.SIGNALING))
             connect(ready)
         } catch (e: CancellationException) {
@@ -499,12 +492,6 @@ class GfnStreamSession(
 
     private fun cancelReadyNotification() {
         safe { StreamKeepAliveService.cancelReady(appContext) }
-    }
-
-    private fun isAppInForeground(): Boolean {
-        val info = ActivityManager.RunningAppProcessInfo()
-        ActivityManager.getMyMemoryState(info)
-        return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     // ---- teardown ----
