@@ -208,6 +208,47 @@ class XcloudSessionApiTest {
     }
 
     @Test
+    fun queueInfoReadsPositionAndWaitTimes() {
+        val info = XcloudQueueInfo.parse(
+            JsonParser.parseString("""{"state":"WaitingForResources","queuePosition":7,"waitTimes":{"estimatedTotalWaitTimeInSeconds":240}}""").asJsonObject,
+        )
+        assertEquals(XcloudQueueInfo(7, 240), info)
+    }
+
+    @Test
+    fun queueInfoSumsAllocationAndProvisioningWhenNoTotal() {
+        val info = XcloudQueueInfo.parse(
+            JsonParser.parseString("""{"state":"WaitingForResources","waitTimes":{"estimatedAllocationTimeInSeconds":60,"estimatedProvisioningTimeInSeconds":30}}""").asJsonObject,
+        )
+        assertEquals(XcloudQueueInfo(null, 90), info)
+    }
+
+    @Test
+    fun queueInfoIsEmptyWithoutFields() {
+        val info = XcloudQueueInfo.parse(JsonParser.parseString("""{"state":"WaitingForResources"}""").asJsonObject)
+        assertEquals(XcloudQueueInfo(null, null), info)
+    }
+
+    @Test
+    fun startSessionReportsQueueInfo() = runBlocking {
+        val queues = ArrayList<XcloudQueueInfo>()
+        val api = api(
+            http(
+                mapOf(
+                    "POST /cloud/play" to listOf(ok("""{"sessionPath":"v5/sessions/cloud/SID"}""")),
+                    "GET /SID/state" to listOf(
+                        ok("""{"state":"WaitingForResources","queuePosition":3,"estimatedTotalWaitTimeInSeconds":120}"""),
+                        ok("""{"state":"Provisioned"}"""),
+                    ),
+                    "GET /SID/configuration" to listOf(ok("{}")),
+                ),
+            ),
+        )
+        api.startSession("TITLE", onQueue = { queues.add(it) })
+        assertEquals(listOf(XcloudQueueInfo(3, 120)), queues)
+    }
+
+    @Test
     fun resumeSkipsPlayAndReadsActiveObjects() = runBlocking {
         val api = api(
             http(

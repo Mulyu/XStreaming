@@ -201,10 +201,15 @@ internal class XcloudStreamSession(
             api = sessionApi
 
             stateFlow.value = StreamState.Connecting(ConnectPhase.PROVISIONING)
+            var queue = XcloudQueueInfo(null, null)
+            val onQueue: (XcloudQueueInfo) -> Unit = { info ->
+                if (info != queue) StreamTrace.step(request, "queue position=${info.position ?: "?"} eta=${info.etaSeconds ?: "?"}s")
+                queue = info
+            }
             val onState: (String) -> Unit = { name ->
                 if (!stopped.get()) {
                     stateFlow.value = if (name == "WaitingForResources") {
-                        StreamState.Queued(position = null)
+                        StreamState.Queued(position = queue.position, etaSeconds = queue.etaSeconds)
                     } else {
                         StreamState.Connecting(ConnectPhase.PROVISIONING)
                     }
@@ -215,7 +220,7 @@ internal class XcloudStreamSession(
             if (resumeTarget != null) {
                 resumed = try {
                     StreamTrace.step(request, "resuming session ${resumeTarget.sessionId} (${resumeTarget.state})")
-                    sessionApi.resumeSession(resumeTarget.sessionId, onState)
+                    sessionApi.resumeSession(resumeTarget.sessionId, onState, onQueue)
                     true
                 } catch (e: CancellationException) {
                     throw e
@@ -227,7 +232,7 @@ internal class XcloudStreamSession(
                     false
                 }
             }
-            if (!resumed) sessionApi.startSession(targetId, onState)
+            if (!resumed) sessionApi.startSession(targetId, onQueue = onQueue, onState = onState)
 
             StreamTrace.step(request, "session provisioned")
             enterPhase(ConnectPhase.SIGNALING)
