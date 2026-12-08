@@ -62,6 +62,13 @@ data class GfnTimerNotification(val code: Int, val secondsLeft: Long?) {
 /** Decoding and logging of the messages the server sends on its own data channels. */
 object GfnControlMessages {
     private const val PREVIEW_CHARS = 200
+
+    /**
+     * A message that mentions a timer is the one whose fields we still have to learn (the
+     * device log showed a 700 character SESSION_LENGTH_TIMER customMessage cut off at the
+     * preview), so it is logged in full, up to this many characters.
+     */
+    private const val TIMER_PREVIEW_CHARS = 4000
     private const val PREVIEW_BYTES = 16
 
     /** [bytes] as UTF-8 text, or null when they are not valid UTF-8. */
@@ -78,7 +85,8 @@ object GfnControlMessages {
     /** One redacted log line for a message: the channel, its size and the start of its content. */
     fun describe(label: String, bytes: ByteArray, text: String?): String {
         val content = if (text != null) {
-            "text=" + LogSanitizer.redact(text.take(PREVIEW_CHARS).replace('\n', ' '))
+            val limit = if (text.contains("timer", ignoreCase = true)) TIMER_PREVIEW_CHARS else PREVIEW_CHARS
+            "text=" + LogSanitizer.redact(text.take(limit).replace('\n', ' '))
         } else {
             "hex=" + bytes.take(PREVIEW_BYTES).joinToString("") { "%02x".format(it) }
         }
