@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.xstreaming.app.AppContainer
 import com.xstreaming.core.ui.Palette
+import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.isTelevision
 import com.xstreaming.gamepad.ui.VirtualGamepadEditor
 import com.xstreaming.stream.StreamPrompt
@@ -212,14 +213,21 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
             SessionTimerBannerView(banner, Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
         }
 
-        // The session clock sits in the top-end corner, below the stats strip when that shows.
+        // The remaining-time clock sits in the corner chosen in Settings (top right by default),
+        // below the stats strip when that shows and the clock is in a top corner.
         val clock = controller.sessionClockDisplay
-        if (clock != null && streaming) {
+        val clockPlacement = SessionTimePosition.placement(settings.sessionTimePosition, controller.showPerf)
+        if (clock != null && clockPlacement != null && streaming) {
             StreamSessionClockPill(
                 clock,
                 Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = if (controller.showPerf) 26.dp else 6.dp, end = 8.dp),
+                    .align(clockPlacement.alignment)
+                    .padding(
+                        top = clockPlacement.topDp.dp,
+                        bottom = clockPlacement.bottomDp.dp,
+                        start = clockPlacement.startDp.dp,
+                        end = clockPlacement.endDp.dp,
+                    ),
             )
         }
 

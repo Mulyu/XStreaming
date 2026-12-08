@@ -114,8 +114,13 @@
     <string name="ui_mode_tv">TV</string>
     <string name="stereo_audio">Stereo audio</string>
     <string name="StereoAudioDesc">Play stream audio in stereo. May add latency or audio glitches on some devices. Takes effect at the next stream start.</string>
-    <string name="show_session_time">Show session time in stream</string>
-    <string name="ShowSessionTimeDesc">Shows the elapsed time on the stream screen, and the time left when the service reports it.</string>
+    <string name="session_time_position">Remaining time in stream</string>
+    <string name="SessionTimePositionDesc">Shows the time left on the stream screen when the service reports it, in the corner you choose.</string>
+    <string name="session_time_position_off">Off</string>
+    <string name="session_time_position_top_end">Top right</string>
+    <string name="session_time_position_bottom_end">Bottom right</string>
+    <string name="session_time_position_top_start">Top left</string>
+    <string name="session_time_position_bottom_start">Bottom left</string>
     <string name="united_states1">United States 1</string>
     <string name="united_states2">United States 2</string>
     <string name="Warning">Notice</string>
