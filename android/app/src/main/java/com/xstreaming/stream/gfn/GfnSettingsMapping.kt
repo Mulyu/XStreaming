@@ -19,9 +19,15 @@ object GfnSettingsMapping {
             resolution = s.gfnResolution.takeIf { it.isNotEmpty() } ?: DEFAULTS.resolution,
             fps = fps,
             maxBitrateMbps = if (s.gfnBitrateMode == "custom" && s.gfnBitrate > 0) s.gfnBitrate else autoBitrateMbps(fps),
-            codec = DEFAULTS.codec,
+            codec = normalizeCodec(s.gfnCodec),
         )
     }
+
+    /** An unknown or empty stored codec falls back to H.264. */
+    fun normalizeCodec(raw: String): String =
+        GFN_CODECS.firstOrNull { it.equals(raw, ignoreCase = true) } ?: DEFAULTS.codec
+
+    val GFN_CODECS = listOf("H264", "H265", "AV1")
 
     /**
      * The "auto" bitrate cap. The default 30 Mbps is what suits up to 60 fps; GeForce NOW's docs

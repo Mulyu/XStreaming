@@ -1,5 +1,7 @@
 package com.xstreaming.stream.xcloud
 
+import com.xstreaming.stream.StreamGameSettingsStore
+import com.xstreaming.stream.gameKey
 import com.xstreaming.app.AppContainer
 import com.xstreaming.auth.XboxAuthMethod
 import com.xstreaming.auth.XboxTokenStorage
@@ -28,7 +30,7 @@ object XcloudStreamModule {
             // Shared process-wide factory (also used by GFN): one native
             // WebRTC stack and EGL context per app.
             factory = { GfnWebRtcFactory.get(container.appContext) },
-            settings = { readSettings(container) },
+            settings = { request -> readSettings(container, request) },
             transferToken = XcloudTransferToken(
                 http = http,
                 grant = {
@@ -55,8 +57,10 @@ object XcloudStreamModule {
         }
     }
 
-    private fun readSettings(container: AppContainer): XcloudSettings {
-        val s = runCatching { getSettings(container.appContext) }.getOrNull() ?: return XcloudSettings()
+    private fun readSettings(container: AppContainer, request: StreamRequest): XcloudSettings {
+        val base = runCatching { getSettings(container.appContext) }.getOrNull() ?: return XcloudSettings()
+        // This game's own choices (set in the stream's side panel) over the app-wide defaults.
+        val s = StreamGameSettingsStore(container.keyValueStore).effective(base, request.gameKey)
         return XcloudSettings(
             resolution = s.resolution.toInt(),
             locale = s.preferredGameLanguage.ifEmpty { "en-US" },

@@ -55,6 +55,8 @@ import com.xstreaming.settings.GfnCloudMatchApi
 import com.xstreaming.settings.GfnQueueStatus
 import com.xstreaming.settings.GfnQueueStatusApi
 import com.xstreaming.settings.parseGfnResolution
+import com.xstreaming.stream.gfn.GfnCodecSupport
+import com.xstreaming.stream.gfn.GfnSettingsMapping
 import com.xstreaming.settings.GfnRegionOption
 import com.xstreaming.settings.GfnSubscriptionInfo
 import com.xstreaming.settings.GfnTokenRefresh
@@ -893,6 +895,19 @@ private fun GfnLane(
             accent = GfnAccent,
         )
     }
+    // H.265 / AV1 are offered only when this device decodes them in hardware.
+    ChoiceRow(
+        title = stringResource(R.string.Codec),
+        description = stringResource(
+            R.string.if_your_device_supports_newer_codecs_it_can_reduce_the_video_bandwidth_requirements,
+        ),
+        options = GfnCodecSupport.offeredHere(settings.gfnCodec).map {
+            SettingOption(it, if (it == "H264") "H.264" else if (it == "H265") "H.265" else it)
+        },
+        value = GfnSettingsMapping.normalizeCodec(settings.gfnCodec),
+        onChange = { v -> update { it.copy(gfnCodec = v) } },
+        accent = GfnAccent,
+    )
     ChoiceRow(
         title = stringResource(R.string.GfnRegionTitle),
         description = stringResource(R.string.GfnRegionDesc),

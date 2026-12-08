@@ -71,4 +71,11 @@
     <string name="stream_decode_time">DT</string>
     <string name="stream_mic_failed">Failed to open microphone. Please check microphone permission.</string>
     <string name="stream_cover_controls">Cover controls</string>
+    <string name="stream_settings_group">Stream settings (this game)</string>
+    <string name="stream_settings_next_launch">Applies from the next launch</string>
+    <string name="stream_settings_reset">Use the app-wide defaults</string>
+    <string name="stream_setting_resolution">Resolution</string>
+    <string name="stream_setting_fps">Frame rate</string>
+    <string name="stream_setting_bitrate">Bitrate</string>
+    <string name="stream_setting_codec">Codec</string>
 </resources>

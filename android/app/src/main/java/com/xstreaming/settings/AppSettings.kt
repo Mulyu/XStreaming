@@ -57,6 +57,8 @@ data class Settings(
     @SerializedName("gfn_fps") val gfnFps: Double,
     @SerializedName("gfn_bitrate_mode") val gfnBitrateMode: String,
     @SerializedName("gfn_bitrate") val gfnBitrate: Double,
+    /** GeForce NOW video codec: "H264" | "H265" | "AV1". Additive key; absent means H264. */
+    @SerializedName("gfn_codec") val gfnCodec: String = "H264",
     @SerializedName("gfn_region") val gfnRegion: String,
     @SerializedName("gfn_mouse_trackpad_sensitivity") val gfnMouseTrackpadSensitivity: Double,
     @SerializedName("gfn_native_webrtc") val gfnNativeWebrtc: Boolean,
@@ -100,6 +102,7 @@ val defaultSettings = Settings(
     gfnFps = 60.0,
     gfnBitrateMode = "auto",
     gfnBitrate = 20.0,
+    gfnCodec = "H264",
     gfnRegion = "",
     gfnMouseTrackpadSensitivity = 1.4,
     gfnNativeWebrtc = true,
@@ -212,6 +215,7 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         gfnFps = num("gfn_fps", defaultSettings.gfnFps),
         gfnBitrateMode = str("gfn_bitrate_mode", defaultSettings.gfnBitrateMode),
         gfnBitrate = num("gfn_bitrate", defaultSettings.gfnBitrate),
+        gfnCodec = str("gfn_codec", defaultSettings.gfnCodec),
         gfnRegion = str("gfn_region", defaultSettings.gfnRegion),
         gfnMouseTrackpadSensitivity = num(
             "gfn_mouse_trackpad_sensitivity",
