@@ -123,6 +123,28 @@ class XcloudSessionApi(
 
         waitState(onState)
 
+        val config = loadConfiguration()
+        return config
+    }
+
+    /**
+     * Reconnects to a session the service already runs: no `/play`, just the
+     * state poll (answering ReadyToConnect) and `/configuration`. The caller
+     * then offers a new SDP as for a fresh session.
+     */
+    suspend fun resumeSession(existingId: String, onState: (String) -> Unit = {}): JsonObject {
+        stopped = false
+        sessionId = existingId
+        waitState(onState)
+        return loadConfiguration()
+    }
+
+    /** DELETE another session of the account. */
+    suspend fun stopById(id: String) {
+        request("stop", "DELETE", "$base/$id", headers = JSON_HEADERS)
+    }
+
+    private suspend fun loadConfiguration(): JsonObject {
         val config = request("configuration", "GET", "$base/$sessionId/configuration", headers = JSON_HEADERS)
             .asObjectOrNull() ?: JsonObject()
         config.get("keepAlivePulseInSeconds")?.let { value ->
@@ -234,8 +256,9 @@ class XcloudSessionApi(
 
     /** getActiveSessions(): empty on any failure, as in the TS client. */
     suspend fun activeSessions(): JsonArray = try {
-        request("active", "GET", "$base/active", headers = JSON_HEADERS)?.takeIf { it.isJsonArray }?.asJsonArray
-            ?: JsonArray()
+        request("active", "GET", "$base/active", headers = JSON_HEADERS)?.let { e ->
+            if (e.isJsonArray) e.asJsonArray else e.asObjectOrNull()?.sessionArrayOrNull()
+        } ?: JsonArray()
     } catch (e: XcloudCancelled) {
         throw e
     } catch (e: Exception) {
