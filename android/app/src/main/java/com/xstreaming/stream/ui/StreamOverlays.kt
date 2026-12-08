@@ -97,7 +97,8 @@ internal fun StreamHandshakeOverlay(
     val etaMinutes = queueEtaMinutes(state)
     val sub = when (phase) {
         HandshakePhase.QUEUE -> when {
-            position == null || position <= 0 -> ""
+            position == null || position <= 0 ->
+                if (etaMinutes != null) stringResource(R.string.stream_phase_queue_sub_eta_only, etaMinutes) else ""
             etaMinutes != null -> stringResource(R.string.stream_phase_queue_sub_eta, position, etaMinutes)
             else -> stringResource(R.string.stream_phase_queue_sub, position)
         }

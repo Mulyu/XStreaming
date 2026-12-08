@@ -191,10 +191,17 @@ internal class XcloudStreamSession(
             api = sessionApi
 
             stateFlow.value = StreamState.Connecting(ConnectPhase.PROVISIONING)
-            sessionApi.startSession(targetId) { name ->
+            var queue = XcloudQueueInfo(null, null)
+            sessionApi.startSession(
+                targetId,
+                onQueue = { info ->
+                    if (info != queue) StreamTrace.step(request, "queue position=${info.position ?: "?"} eta=${info.etaSeconds ?: "?"}s")
+                    queue = info
+                },
+            ) { name ->
                 if (stopped.get()) return@startSession
                 stateFlow.value = if (name == "WaitingForResources") {
-                    StreamState.Queued(position = null)
+                    StreamState.Queued(position = queue.position, etaSeconds = queue.etaSeconds)
                 } else {
                     StreamState.Connecting(ConnectPhase.PROVISIONING)
                 }

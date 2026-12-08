@@ -325,11 +325,27 @@ internal class StreamController(
             StreamTrace.step(request, "state ${StreamTrace.describe(next)}")
         }
         when (next) {
-            is StreamState.Connecting -> if (!isGfn && !isTelevision && previous !is StreamState.Connecting && !everConnected) {
+            is StreamState.Connecting -> if (!isGfn && !isTelevision && previous !is StreamState.Connecting && previous !is StreamState.Queued && !everConnected) {
                 // GFN runs its own queue keep-alive; xCloud's starts here (RN "Connecting...").
                 keepAlive.start(
                     request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
                     activity.getString(R.string.stream_connecting),
+                    activity.getString(R.string.stream_disconnect),
+                )
+            }
+            is StreamState.Queued -> if (!isGfn && !isTelevision && !everConnected) {
+                // xCloud's queue wait, in the connecting notification (GFN's session does its own).
+                val position = next.position
+                val eta = next.etaSeconds?.let { (it + 59) / 60 }
+                val text = when {
+                    position != null && eta != null -> activity.getString(R.string.stream_queue_notify_position, position, eta)
+                    position != null -> activity.getString(R.string.stream_queue_notify_position_only, position)
+                    eta != null -> activity.getString(R.string.stream_queue_notify_eta, eta)
+                    else -> activity.getString(R.string.stream_queue_notify_waiting)
+                }
+                keepAlive.update(
+                    request.title.ifEmpty { activity.getString(R.string.stream_connecting) },
+                    text,
                     activity.getString(R.string.stream_disconnect),
                 )
             }

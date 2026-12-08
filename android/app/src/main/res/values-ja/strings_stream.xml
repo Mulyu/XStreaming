@@ -4,6 +4,11 @@
     <string name="stream_phase_queue">順番待ち</string>
     <string name="stream_phase_queue_sub">%1$d 番目</string>
     <string name="stream_phase_queue_sub_eta">%1$d 番目 · 想定待機 約%2$d分</string>
+    <string name="stream_phase_queue_sub_eta_only">想定待機 約%1$d分</string>
+    <string name="stream_queue_notify_position">順番待ち: %1$d 番目 · 想定待機 約%2$d分</string>
+    <string name="stream_queue_notify_position_only">順番待ち: %1$d 番目</string>
+    <string name="stream_queue_notify_eta">順番待ち中 · 想定待機 約%1$d分</string>
+    <string name="stream_queue_notify_waiting">順番待ち中…</string>
     <string name="stream_phase_handshake">ハンドシェイク</string>
     <string name="stream_phase_handshake_sub">セッションを認証中</string>
     <string name="stream_phase_negotiating">ネゴシエーション中</string>

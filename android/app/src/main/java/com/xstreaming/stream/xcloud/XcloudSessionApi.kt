@@ -103,7 +103,11 @@ class XcloudSessionApi(
      *
      * [targetId] is the titleId for xCloud and the console's serverId for xHome.
      */
-    suspend fun startSession(targetId: String, onState: (String) -> Unit = {}): JsonObject {
+    suspend fun startSession(
+        targetId: String,
+        onQueue: (XcloudQueueInfo) -> Unit = {},
+        onState: (String) -> Unit = {},
+    ): JsonObject {
         stopped = false
         val osName = osNameFor(options.resolution)
         val play = request(
@@ -121,7 +125,7 @@ class XcloudSessionApi(
         sessionId = sessionPath.split('/').getOrNull(3)
             ?: throw XcloudSessionException("startSession: bad sessionPath $sessionPath")
 
-        waitState(onState)
+        waitState(onState, onQueue)
 
         val config = request("configuration", "GET", "$base/$sessionId/configuration", headers = JSON_HEADERS)
             .asObjectOrNull() ?: JsonObject()
@@ -132,11 +136,12 @@ class XcloudSessionApi(
         return config
     }
 
-    private suspend fun waitState(onState: (String) -> Unit) {
+    private suspend fun waitState(onState: (String) -> Unit, onQueue: (XcloudQueueInfo) -> Unit) {
         while (true) {
             val state = request("waitState", "GET", "$base/$sessionId/state", headers = JSON_HEADERS)
                 .asObjectOrNull() ?: JsonObject()
             val name = state.string("state").orEmpty()
+            if (name == "WaitingForResources") onQueue(XcloudQueueInfo.parse(state))
             onState(name)
             when (name) {
                 "Provisioned" -> return
@@ -356,4 +361,33 @@ internal fun JsonElement?.asObjectOrNull(): JsonObject? =
 internal fun JsonObject.string(key: String): String? {
     val value = get(key) ?: return null
     return if (value.isJsonPrimitive) value.asString else null
+}
+
+/**
+ * What the `/state` poll says about the wait while the state is WaitingForResources.
+ * The service's field names are not documented, so this reads the usual spellings, at the
+ * top level and under `waitTimes`; anything it does not find is null (and the UI hides it).
+ */
+data class XcloudQueueInfo(val position: Int?, val etaSeconds: Int?) {
+    companion object {
+        private val POSITION_KEYS = listOf("queuePosition", "position", "waitingPosition", "positionInQueue")
+        private val ETA_KEYS = listOf("estimatedTotalWaitTimeInSeconds", "estimatedWaitTimeInSeconds", "waitTimeInSeconds")
+        private val PART_KEYS = listOf("estimatedAllocationTimeInSeconds", "estimatedProvisioningTimeInSeconds")
+
+        fun parse(state: JsonObject): XcloudQueueInfo {
+            val scopes = listOfNotNull(state, state.get("waitTimes").asObjectOrNull(), state.get("waitingTimes").asObjectOrNull())
+            fun number(keys: List<String>): Double? = scopes.firstNotNullOfOrNull { scope ->
+                keys.firstNotNullOfOrNull { key ->
+                    scope.get(key)?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asDouble }.getOrNull() }
+                }
+            }
+            val position = number(POSITION_KEYS)?.takeIf { it.isFinite() && it >= 1 }?.toInt()
+            val eta = number(ETA_KEYS) ?: run {
+                // allocation + provisioning when no total is given
+                val parts = PART_KEYS.mapNotNull { number(listOf(it)) }
+                if (parts.isEmpty()) null else parts.sum()
+            }
+            return XcloudQueueInfo(position, eta?.takeIf { it.isFinite() && it > 0 }?.toInt())
+        }
+    }
 }
