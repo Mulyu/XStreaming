@@ -8,6 +8,7 @@
     <string name="chart_new_releases">New Releases</string>
     <string name="chart_on_sale">On Sale</string>
     <string name="chart_available_only">Available</string>
+    <string name="chart_free">Free</string>
     <string name="chart_refresh">Refresh</string>
     <string name="chart_loading">Loading...</string>
     <string name="chart_empty">No matching titles found</string>

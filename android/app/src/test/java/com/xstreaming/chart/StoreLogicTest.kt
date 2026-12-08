@@ -119,6 +119,53 @@ class StoreLogicTest {
         assertNull(bare.genres)
     }
 
+    // ---- the browse response's own price / rating as a fallback ----
+
+    @Test fun fallsBackToTheBrowsePriceRatingAndGenre() {
+        val lookup = StoreLogic.xcloudByProductId(listOf(xbox("AAA", "Game A")))
+        val inline = mapOf(
+            "AAA" to XboxInline(
+                price = PriceInfo(listPrice = 3000.0, msrp = 6000.0, currencyCode = "JPY", onSale = true),
+                rating = RatingInfo(4.5, 17),
+                genre = "アクション",
+            ),
+        )
+        val row = StoreLogic.buildXboxStoreRows(listOf("AAA"), lookup, emptyMap(), inline = inline).single()
+        assertEquals("¥3,000", row.price)
+        assertEquals("¥6,000", row.originalPrice)
+        assertEquals(StoreRating.Stars(4.5, 17), row.rating)
+        assertEquals(listOf("アクション"), row.genres)
+    }
+
+    @Test fun theCatalogsFiguresWinOverTheBrowseOnes() {
+        val lookup = StoreLogic.xcloudByProductId(listOf(xbox("AAA", "Game A")))
+        val inline = mapOf("AAA" to XboxInline(price = PriceInfo(1.0, 1.0, "JPY", false), rating = RatingInfo(1.0, 1)))
+        val row = StoreLogic.buildXboxStoreRows(
+            listOf("AAA"), lookup, mapOf("AAA" to PriceInfo(2000.0, 2000.0, "JPY", false)),
+            ratings = mapOf("AAA" to RatingInfo(4.0, 100)), inline = inline,
+        ).single()
+        assertEquals("¥2,000", row.price)
+        assertEquals(StoreRating.Stars(4.0, 100), row.rating)
+    }
+
+    @Test fun aZeroPriceIsFreeNotMissing() {
+        val lookup = StoreLogic.xcloudByProductId(listOf(xbox("AAA", "Game A")))
+        val inline = mapOf("AAA" to XboxInline(price = PriceInfo(0.0, 0.0, "JPY", false)))
+        val row = StoreLogic.buildXboxStoreRows(listOf("AAA"), lookup, emptyMap(), inline = inline).single()
+        assertTrue(row.free)
+        assertNull(row.price)
+        val paid = StoreLogic.buildXboxStoreRows(listOf("AAA"), lookup, mapOf("AAA" to PriceInfo(500.0, 500.0, "JPY", false))).single()
+        assertFalse(paid.free)
+    }
+
+    @Test fun anIdOutsideTheCatalogDrawsFromTheBrowseNameAndCover() {
+        val inline = mapOf("ZZZ" to XboxInline(title = "Outside", imageUrl = "https://img/z.jpg"))
+        val rows = StoreLogic.buildXboxStoreRows(listOf("ZZZ"), emptyMap(), emptyMap(), availableOnly = false, inline = inline)
+        assertEquals("Outside", rows.single().title)
+        assertEquals("https://img/z.jpg", rows.single().imageUrl)
+        assertTrue(StoreLogic.buildXboxStoreRows(listOf("ZZZ"), emptyMap(), emptyMap(), availableOnly = true, inline = inline).isEmpty())
+    }
+
     // ---- mergeXcloudLookup ----
 
     @Test fun mergeReturnsTheCatalogWhenNothingElseIsKnown() {

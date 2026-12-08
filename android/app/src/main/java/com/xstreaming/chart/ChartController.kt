@@ -7,6 +7,7 @@ import com.xstreaming.catalog.CatalogTitle
 import com.xstreaming.catalog.XcloudCatalogClient
 import com.xstreaming.catalog.isOwned
 import com.xstreaming.library.LibraryModule
+import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,6 +58,11 @@ class ChartController internal constructor(
     private val priceClient = StorePriceClient()
     private val priceCache = StorePriceCache(container.keyValueStore)
 
+    private val listStates = ChartListStates()
+
+    /** The list's scroll state of one tab and chart; it outlives the screen, so coming back from a title's detail keeps the place. */
+    fun listState(provider: StoreProvider, kind: ChartKind): LazyListState = listStates.get(provider, kind)
+
     private val mutableState = MutableStateFlow(ChartUiState())
     val state: StateFlow<ChartUiState> = mutableState.asStateFlow()
 
@@ -78,6 +84,7 @@ class ChartController internal constructor(
     private val xbox = Feed()
     private var xboxIds: List<String> = emptyList()
     private var xboxNextCT: String? = null
+    private var xboxInline: Map<String, XboxInline> = emptyMap()
 
     private val gfn = Feed()
     private var steamEntries: List<SteamChartEntry> = emptyList()
@@ -282,6 +289,7 @@ class ChartController internal constructor(
                 }
             if (stale()) return
             xboxIds = StoreLogic.dedupeByKey(page.productIds) { it.uppercase(Locale.ROOT) }
+            xboxInline = xboxInline + page.inline
             xboxNextCT = page.nextCT
             feed.hasMore = StoreLogic.hasMorePages(page.productIds.size, page.productIds.size, page.totalCount)
             feed.loading = false
@@ -339,6 +347,7 @@ class ChartController internal constructor(
             ensureCloudTitleIds(newIds)
             if (stale()) return
             found = newIds.any(::isVisibleXbox)
+            xboxInline = xboxInline + page.inline
             if (newIds.isNotEmpty()) xboxIds = xboxIds + newIds
             xboxNextCT = ct
             publish()
@@ -472,7 +481,29 @@ class ChartController internal constructor(
             genres = genres + fetched.genres
             prices = prices + fetched.prices
             publish()
+            logRowsWithoutInfo(priceFetchOk = fetched.ok)
             maybeContinue()
+        }
+    }
+
+    private val loggedMissing = HashSet<String>()
+
+    /**
+     * Logs once per id the Xbox rows that still lack a price or rating, with the reason (neither
+     * DisplayCatalog nor the browse response had it, or the fetch failed), so a row shown
+     * without them can be explained from a log.
+     */
+    private fun logRowsWithoutInfo(priceFetchOk: Boolean) {
+        runCatching {
+            for (id in xboxIds) {
+                val key = id.uppercase(Locale.ROOT)
+                val missing = ArrayList<String>()
+                if (StorePrice.lookup(prices, id) == null && xboxInline[key]?.price == null) missing += "price"
+                if (ratings[key] == null && xboxInline[key]?.rating == null) missing += "rating"
+                if (missing.isEmpty() || !loggedMissing.add(key)) continue
+                val why = if (!priceFetchOk) "catalog fetch failed" else "absent from catalog and browse (unreleased, unrated or free)"
+                com.xstreaming.core.diag.Diagnostics.trace("chart", "xbox $key no ${missing.joinToString("/")}: $why")
+            }
         }
     }
 
@@ -516,7 +547,7 @@ class ChartController internal constructor(
     private fun publish() {
         val availableOnly = if (provider == StoreProvider.XCLOUD) xboxAvailableOnly else gfnAvailableOnly
         val rows = if (provider == StoreProvider.XCLOUD) {
-            StoreLogic.buildXboxStoreRows(xboxIds, xcloudLookup, prices, basics, xboxAvailableOnly, ratings, genres)
+            StoreLogic.buildXboxStoreRows(xboxIds, xcloudLookup, prices, basics, xboxAvailableOnly, ratings, genres, xboxInline)
         } else {
             StoreLogic.buildGfnStoreRows(steamEntries, bySteamAppId)
         }
@@ -555,4 +586,12 @@ object ChartModule {
                 ?: ChartController(container).also { instance = container to it }
         }
     }
+}
+
+/** The charts' list scroll states, one per tab and chart, kept for the life of the controller. */
+internal class ChartListStates {
+    private val states = HashMap<Pair<StoreProvider, ChartKind>, LazyListState>()
+
+    fun get(provider: StoreProvider, kind: ChartKind): LazyListState =
+        states.getOrPut(provider to kind) { LazyListState() }
 }

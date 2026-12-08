@@ -12,7 +12,21 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Base64
+import java.util.Locale
 import kotlin.random.Random
+
+/**
+ * What the browse response itself says about one product: the name, cover, price, rating and
+ * genre the Store screen otherwise fetches from DisplayCatalog. A fallback for when that
+ * fetch has nothing for the id.
+ */
+data class XboxInline(
+    val title: String? = null,
+    val imageUrl: String? = null,
+    val price: PriceInfo? = null,
+    val rating: RatingInfo? = null,
+    val genre: String? = null,
+)
 
 /** One page of Xbox's cloud-gaming browse results: bare Store product ids. */
 data class XboxBrowsePage(
@@ -20,6 +34,8 @@ data class XboxBrowsePage(
     val totalCount: Int? = null,
     /** Continuation token for the next page; null at the end. */
     val nextCT: String? = null,
+    /** [XboxInline] by uppercase product id; empty for a page cached before this was kept. */
+    val inline: Map<String, XboxInline> = emptyMap(),
 )
 
 enum class XboxBrowseSort(val value: String) {
@@ -53,6 +69,7 @@ class XboxBrowseClient(
             productIds = ids.mapNotNull { e -> e.takeIf { it.isJsonPrimitive }?.asString },
             totalCount = page.get("totalCount")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt,
             nextCT = page.get("nextCT")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString,
+            inline = page.get("inline")?.takeIf { it.isJsonObject }?.asJsonObject?.let(::inlineFromJson).orEmpty(),
         )
     }
 
@@ -94,6 +111,8 @@ class XboxBrowseClient(
                     add("productIds", JsonArray().apply { page.productIds.forEach { add(it) } })
                     page.totalCount?.let { addProperty("totalCount", it) }
                     page.nextCT?.let { addProperty("nextCT", it) }
+                    // Additive: older caches have no "inline" and read as empty.
+                    if (page.inline.isNotEmpty()) add("inline", inlineToJson(page.inline))
                 },
             )
         }
@@ -127,8 +146,8 @@ class XboxBrowseClient(
         }
 
         fun parsePage(body: String): XboxBrowsePage {
-            val channel = JsonParser.parseString(body).asJsonObject
-                .getAsJsonObject("channels")?.getAsJsonObject(CHANNEL_KEY)
+            val root = JsonParser.parseString(body).asJsonObject
+            val channel = root.getAsJsonObject("channels")?.getAsJsonObject(CHANNEL_KEY)
                 ?: return XboxBrowsePage(emptyList())
             val products = channel.get("products")?.takeIf { it.isJsonArray }?.asJsonArray
             val ids = products?.mapNotNull { p ->
@@ -140,7 +159,123 @@ class XboxBrowseClient(
                 totalCount = channel.get("totalItems")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt,
                 nextCT = channel.get("encodedCT")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
                     ?.asString?.takeIf { it.isNotEmpty() },
+                inline = parseInline(root),
             )
+        }
+
+        private fun JsonObject.str(name: String): String? =
+            get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString?.takeIf { it.isNotEmpty() }
+
+        private fun JsonObject.num(name: String): Double? =
+            get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble?.takeIf { it.isFinite() }
+
+        /**
+         * `productSummaries` of the browse response by uppercase product id. One product with an
+         * unexpected shape is skipped without affecting the others.
+         */
+        fun parseInline(root: JsonObject): Map<String, XboxInline> {
+            val summaries = root.get("productSummaries")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyMap()
+            val out = LinkedHashMap<String, XboxInline>()
+            for (element in summaries) {
+                try {
+                    val summary = element.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                    val id = summary.str("productId")?.uppercase(Locale.ROOT) ?: continue
+                    val rating = summary.num("averageRating")?.let { average ->
+                        val count = summary.num("ratingCount")?.toLong() ?: 0L
+                        if (average > 0 && count > 0) RatingInfo(average, count) else null
+                    }
+                    out[id] = XboxInline(
+                        title = summary.str("title"),
+                        imageUrl = summary.get("images")?.takeIf { it.isJsonObject }?.asJsonObject
+                            ?.let { images -> listOf("boxArt", "poster", "logo").firstNotNullOfOrNull { images.imageUrl(it) } },
+                        price = inlinePrice(summary),
+                        rating = rating,
+                        genre = summary.get("categories")?.takeIf { it.isJsonArray }?.asJsonArray
+                            ?.firstOrNull { it.isJsonPrimitive }?.asString?.trim()?.takeIf { it.isNotEmpty() },
+                    )
+                } catch (e: RuntimeException) {
+                    // Skip this product only.
+                }
+            }
+            return out
+        }
+
+        private fun JsonObject.imageUrl(name: String): String? =
+            get(name)?.takeIf { it.isJsonObject }?.asJsonObject?.str("url")
+
+        /** The cheapest purchasable offer of `specificPrices`; a 0 price is a free game. */
+        private fun inlinePrice(summary: JsonObject): PriceInfo? {
+            val offers = summary.get("specificPrices")?.takeIf { it.isJsonObject }?.asJsonObject
+                ?.get("purchaseable")?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+            var best: PriceInfo? = null
+            for (offer in offers) {
+                val o = offer.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                val actions = o.get("availabilityActions")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asString }
+                if (actions != null && actions.isNotEmpty() && "Purchase" !in actions) continue
+                val list = o.num("listPrice") ?: continue
+                if (list < 0) continue
+                val msrp = o.num("msrp")?.takeIf { it > 0 } ?: list
+                if (best == null || list < best.listPrice) {
+                    best = PriceInfo(list, msrp, o.str("currency").orEmpty(), msrp > list)
+                }
+            }
+            return best
+        }
+
+        private fun inlineToJson(inline: Map<String, XboxInline>): JsonObject = JsonObject().apply {
+            inline.forEach { (id, v) ->
+                add(
+                    id,
+                    JsonObject().apply {
+                        v.title?.let { addProperty("t", it) }
+                        v.imageUrl?.let { addProperty("i", it) }
+                        v.genre?.let { addProperty("g", it) }
+                        v.price?.let {
+                            add(
+                                "p",
+                                JsonObject().apply {
+                                    addProperty("l", it.listPrice)
+                                    addProperty("m", it.msrp)
+                                    addProperty("c", it.currencyCode)
+                                },
+                            )
+                        }
+                        v.rating?.let {
+                            add(
+                                "r",
+                                JsonObject().apply {
+                                    addProperty("a", it.average)
+                                    addProperty("n", it.count)
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }
+
+        private fun inlineFromJson(obj: JsonObject): Map<String, XboxInline> {
+            val out = LinkedHashMap<String, XboxInline>()
+            for ((id, value) in obj.entrySet()) {
+                val v = value.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                val p = v.get("p")?.takeIf { it.isJsonObject }?.asJsonObject
+                val r = v.get("r")?.takeIf { it.isJsonObject }?.asJsonObject
+                val list = p?.num("l")
+                val average = r?.num("a")
+                out[id] = XboxInline(
+                    title = v.str("t"),
+                    imageUrl = v.str("i"),
+                    genre = v.str("g"),
+                    price = if (p != null && list != null) {
+                        val msrp = p.num("m") ?: list
+                        PriceInfo(list, msrp, p.str("c").orEmpty(), msrp > list)
+                    } else {
+                        null
+                    },
+                    rating = if (average != null) RatingInfo(average, r.num("n")?.toLong() ?: 0L) else null,
+                )
+            }
+            return out
         }
 
         /** A plausible MS correlation vector; the server checks only its shape. */
