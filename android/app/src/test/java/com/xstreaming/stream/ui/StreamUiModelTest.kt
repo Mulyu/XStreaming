@@ -18,6 +18,7 @@ class StreamUiModelTest {
         assertEquals(HandshakePhase.HANDSHAKE, HandshakePhase.of(StreamState.Connecting(ConnectPhase.PROVISIONING)))
         assertEquals(HandshakePhase.NEGOTIATING, HandshakePhase.of(StreamState.Connecting(ConnectPhase.ICE)))
         assertEquals(HandshakePhase.STARTING, HandshakePhase.of(StreamState.Connecting(ConnectPhase.WAITING_FOR_VIDEO)))
+        assertEquals(HandshakePhase.RECONNECTING, HandshakePhase.of(StreamState.Connecting(ConnectPhase.RECONNECTING)))
         assertNull(HandshakePhase.of(StreamState.Streaming))
         assertNull(HandshakePhase.of(StreamState.Failed("x")))
     }

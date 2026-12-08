@@ -10,6 +10,8 @@
     <string name="stream_phase_negotiating_sub">接続情報を交換中</string>
     <string name="stream_phase_starting">ストリームを開始中</string>
     <string name="stream_phase_starting_sub">デコーダーを準備中</string>
+    <string name="stream_phase_reconnecting">再接続中</string>
+    <string name="stream_phase_reconnecting_sub">接続が切れました。セッションに再接続しています</string>
     <string name="stream_phase_live">配信中</string>
     <string name="stream_cancel">キャンセル</string>
     <string name="stream_confirm">確認</string>

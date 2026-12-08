@@ -83,7 +83,8 @@ sealed class StreamState {
     data class Failed(val message: String, val retryable: Boolean = true) : StreamState()
 }
 
-enum class ConnectPhase { AUTHENTICATING, PROVISIONING, SIGNALING, ICE, WAITING_FOR_VIDEO }
+/** [RECONNECTING]: a live stream's peer dropped and the session is re-signalling to the same server session. */
+enum class ConnectPhase { AUTHENTICATING, PROVISIONING, SIGNALING, ICE, WAITING_FOR_VIDEO, RECONNECTING }
 
 data class StreamStats(
     val widthPx: Int = 0,

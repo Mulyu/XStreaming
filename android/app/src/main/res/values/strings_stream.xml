@@ -10,6 +10,8 @@
     <string name="stream_phase_negotiating_sub">exchanging connection details</string>
     <string name="stream_phase_starting">Starting Stream</string>
     <string name="stream_phase_starting_sub">priming video decoder</string>
+    <string name="stream_phase_reconnecting">Reconnecting</string>
+    <string name="stream_phase_reconnecting_sub">connection dropped; trying to rejoin the session</string>
     <string name="stream_phase_live">Live</string>
     <string name="stream_cancel">Cancel</string>
     <string name="stream_confirm">Confirm</string>

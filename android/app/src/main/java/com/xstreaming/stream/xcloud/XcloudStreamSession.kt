@@ -135,6 +135,16 @@ internal class XcloudStreamSession(
     private var control: XcloudControlChannel? = null
     private val connected = CompletableDeferred<Unit>()
     private var streaming = false
+    private var loopsStarted = false
+
+    // Peer-connection generation: a replaced client's late callbacks are ignored.
+    @Volatile private var clientGen = 0
+
+    // In-stream reconnect state (worker thread).
+    private var reconnectJob: Job? = null
+    private var dropGraceCancel: (() -> Unit)? = null
+    private var reconnectAttempts = 0
+    private var lastReconnectAtMs = 0L
     private var keyframeRequested = false
     private var rumbleReset: ScheduledFuture<*>? = null
     private val statsTracker = XcloudStatsTracker()
@@ -306,10 +316,11 @@ internal class XcloudStreamSession(
     // ---- WebRTC ----
 
     private fun createClient(): XcloudWebRtcClient {
+        val gen = ++clientGen
         val rtc = XcloudWebRtcClient(
             factory = deps.factory(),
-            onTrack = { video, audio -> post { onTrack(video, audio) } },
-            onState = { state, detail -> post { onPeerState(state, detail) } },
+            onTrack = { video, audio -> post { if (gen == clientGen) onTrack(video, audio) } },
+            onState = { state, detail -> post { if (gen == clientGen) onPeerState(state, detail) } },
             onChannelOpen = { name -> post { onChannelOpen(name) } },
             onChannelMessage = { name, data -> post { onChannelMessage(name, data) } },
             onChannelClose = { name -> post { onChannelClose(name) } },
@@ -418,13 +429,25 @@ internal class XcloudStreamSession(
         when (state) {
             "connected" -> if (!streaming) {
                 streaming = true
+                dropGraceCancel?.invoke()
+                dropGraceCancel = null
                 stateFlow.value = StreamState.Streaming
                 connected.complete(Unit)
-                startLoops()
+                if (!loopsStarted) {
+                    loopsStarted = true
+                    startLoops()
+                }
+            }
+            "disconnected" -> if (streaming && dropGraceCancel == null) {
+                // Transient by spec and often heals; reconnect only if it does not.
+                dropGraceCancel = schedule(DROP_GRACE_MS) {
+                    dropGraceCancel = null
+                    if (streaming && !stopped.get()) reconnectOrEnd("Connection lost")
+                }
             }
             "failed" -> {
                 if (streaming) {
-                    end("Connection lost")
+                    reconnectOrEnd("Connection lost")
                 } else {
                     stateFlow.value = StreamState.Failed(
                         "Could not connect to the stream (NAT or network)" + (detail?.let { ": $it" } ?: ""),
@@ -435,6 +458,56 @@ internal class XcloudStreamSession(
                 }
             }
             "closed" -> if (streaming) end("Streaming is closed")
+        }
+    }
+
+    /**
+     * The peer of a live stream dropped: re-offer to the same service session (a few bounded
+     * attempts, "reconnecting" state meanwhile), and end the stream only when that fails.
+     */
+    private fun reconnectOrEnd(reason: String) {
+        if (stopped.get()) return
+        if (reconnectJob?.isActive == true) return
+        val sessionApi = api
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastReconnectAtMs > RECONNECT_BUDGET_RESET_MS) reconnectAttempts = 0
+        if (sessionApi == null || reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+            end(reason)
+            return
+        }
+        reconnectAttempts++
+        lastReconnectAtMs = now
+        val attempt = reconnectAttempts
+        StreamTrace.step(request, "reconnect $attempt/$MAX_RECONNECT_ATTEMPTS ($reason)")
+        dropGraceCancel?.invoke()
+        dropGraceCancel = null
+        streaming = false
+        keyframeRequested = false
+        stateFlow.value = StreamState.Connecting(ConnectPhase.RECONNECTING)
+        reconnectJob = scope.launch {
+            try {
+                releaseLocal()
+                delay(RECONNECT_BACKOFF_MS * attempt)
+                if (stopped.get()) return@launch
+                val rtc = createClient()
+                val offer = rtc.awaitOffer()
+                val answer = sessionApi.sendSdpOffer(XcloudSdp.preferCodec(offer, settings.codec))
+                rtc.awaitRemote(answer)
+                val remote = sessionApi.sendIceCandidates(awaitLocalCandidates(rtc))
+                rtc.addRemoteIceCandidates(remote)
+                // "connected" in onPeerState completes the reconnect; give it a bounded time.
+                delay(RECONNECT_CONNECT_TIMEOUT_MS)
+                if (!streaming && !stopped.get()) {
+                    StreamTrace.step(request, "reconnect $attempt timed out")
+                    post { reconnectOrEnd(reason) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (stopped.get()) return@launch
+                StreamTrace.step(request, "reconnect $attempt failed ${e.javaClass.simpleName}: ${e.message}")
+                post { reconnectOrEnd(reason) }
+            }
         }
     }
 
@@ -704,6 +777,11 @@ internal class XcloudStreamSession(
         const val FRAME_REPORT_INTERVAL_MS = 10_000L
         const val STATS_INTERVAL_MS = 1_000L
         const val STOP_TIMEOUT_MS = 5_000L
+        const val DROP_GRACE_MS = 8_000L
+        const val MAX_RECONNECT_ATTEMPTS = 3
+        const val RECONNECT_BACKOFF_MS = 1_500L
+        const val RECONNECT_CONNECT_TIMEOUT_MS = 20_000L
+        const val RECONNECT_BUDGET_RESET_MS = 60_000L
         const val PROCESSED_FRAME_DECODE_MS = 10.0
         const val MAX_TOUCH_POINTS = 10
 
