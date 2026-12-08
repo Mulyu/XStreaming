@@ -72,6 +72,19 @@ class GfnTimerNotificationTest {
     }
 
     @Test
+    fun timerMessagesAreLoggedInFullSoTheirFieldsCanBeRead() {
+        // A real device sent a ~700 character SESSION_LENGTH_TIMER customMessage; the 200
+        // character preview hid every field of it.
+        val text = "{\"customMessage\":\"{\\\"messageType\\\":\\\"SESSION_LENGTH_TIMER\\\"}\"," + "\"pad\":\"" + "y".repeat(700) + "\"}"
+        val line = GfnControlMessages.describe("control_channel", text.toByteArray(), text)
+        assertTrue(line.length > 700)
+        assertTrue(line.contains("y".repeat(700)))
+
+        val plain = "{\"other\":\"" + "z".repeat(700) + "\"}"
+        assertTrue(GfnControlMessages.describe("control_channel", plain.toByteArray(), plain).length < 260)
+    }
+
+    @Test
     fun logSamplingKeepsTheFirstMessagesTimersAndASample() {
         val log = GfnControlMessageLog(firstN = 3, sampleEvery = 10)
         // The first three of a channel are always logged.
