@@ -228,14 +228,6 @@ private fun ChartHeader(state: ChartUiState, controller: ChartController, isTv: 
                 big = isTv,
                 activeColor = Palette.sale,
             )
-            if (state.provider == StoreProvider.XCLOUD) {
-                FilterPill(
-                    label = stringResource(R.string.chart_cloud_only),
-                    active = state.cloudOnly,
-                    onClick = controller::toggleCloudOnly,
-                    big = isTv,
-                )
-            }
             FilterPill(
                 label = stringResource(R.string.chart_available_only),
                 active = state.availableOnly,

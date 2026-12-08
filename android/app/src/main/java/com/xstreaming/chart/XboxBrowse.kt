@@ -38,7 +38,7 @@ class XboxBrowseClient(
     private val post: (url: String, body: String, headers: Map<String, String>) -> String? = ::httpPost,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    fun cachedFirstPage(sort: XboxBrowseSort, locale: String, cloudOnly: Boolean = true): XboxBrowsePage? {
+    fun cachedFirstPage(sort: XboxBrowseSort, locale: String, cloudOnly: Boolean = false): XboxBrowsePage? {
         val root = try {
             store.getString(cacheKey(sort, locale, cloudOnly))?.let { JsonParser.parseString(it) }
                 ?.takeIf { it.isJsonObject }?.asJsonObject
@@ -61,7 +61,7 @@ class XboxBrowseClient(
         sort: XboxBrowseSort,
         locale: String,
         encodedCT: String? = null,
-        cloudOnly: Boolean = true,
+        cloudOnly: Boolean = false,
     ): XboxBrowsePage =
         withContext(Dispatchers.IO) {
             val body = JsonObject().apply {
@@ -115,11 +115,11 @@ class XboxBrowseClient(
         const val PAGE_SIZE = 25
 
         /** The cloud-only key is the RN app's; the whole Store gets its own. */
-        fun cacheKey(sort: XboxBrowseSort, locale: String, cloudOnly: Boolean = true) =
+        fun cacheKey(sort: XboxBrowseSort, locale: String, cloudOnly: Boolean = false) =
             if (cloudOnly) "store.xboxBrowse.${sort.value}.$locale" else "store.xboxBrowse.all.${sort.value}.$locale"
 
         /** base64 of the JSON the page's own script builds from its URL filters. */
-        fun encodeFilters(sort: XboxBrowseSort, cloudOnly: Boolean = true): String {
+        fun encodeFilters(sort: XboxBrowseSort, cloudOnly: Boolean = false): String {
             val playWith = if (cloudOnly) "\"PlayWith\":{\"id\":\"PlayWith\",\"choices\":[{\"id\":\"CloudGaming\"}]}," else ""
             val json = "{" + playWith +
                 "\"orderby\":{\"id\":\"orderby\",\"choices\":[{\"id\":\"${sort.value}\"}]}}"

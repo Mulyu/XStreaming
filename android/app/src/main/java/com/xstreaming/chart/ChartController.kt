@@ -26,8 +26,6 @@ data class ChartUiState(
     val saleOnly: Boolean = false,
     /** The current tab's "Available" filter (one per tab). */
     val availableOnly: Boolean = false,
-    /** The Xbox tab's scope: only cloud-gaming titles (default) or the whole Store. */
-    val cloudOnly: Boolean = true,
     val rows: List<StoreRow> = emptyList(),
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
@@ -66,13 +64,11 @@ class ChartController internal constructor(
     private var kind = ChartKind.BEST
     private var saleOnly = false
     private var xboxAvailableOnly = false
-    private var xboxCloudOnly = true
     private var gfnAvailableOnly = false
     private var refreshing = false
 
     private class Feed {
         var loadedKind: ChartKind? = null
-        var loadedCloudOnly: Boolean = true
         var generation = 0
         var loading = true
         var loadingMore = false
@@ -153,13 +149,6 @@ class ChartController internal constructor(
         saleOnly = !saleOnly
         publish()
         maybeContinue()
-    }
-
-    /** Xbox tab: cloud-gaming titles only <-> the whole Store; reloads the chart. */
-    fun toggleCloudOnly() {
-        if (provider != StoreProvider.XCLOUD) return
-        xboxCloudOnly = !xboxCloudOnly
-        activate()
     }
 
     fun toggleAvailableOnly() {
@@ -250,7 +239,7 @@ class ChartController internal constructor(
     /** Loads the current tab's chart unless it already holds the selected kind. */
     private fun activate() {
         val feed = feed(provider)
-        if (feed.loadedKind == kind && (provider != StoreProvider.XCLOUD || feed.loadedCloudOnly == xboxCloudOnly)) {
+        if (feed.loadedKind == kind) {
             publish()
             // The extras of a page that finished loading while another tab
             // was on show were skipped (requestXboxExtras checks the tab).
@@ -260,7 +249,6 @@ class ChartController internal constructor(
         }
         feed.generation++
         feed.loadedKind = kind
-        feed.loadedCloudOnly = xboxCloudOnly
         feed.hasMore = true
         feed.loading = true
         // A page request of the old chart may still be running; it clears the
@@ -286,11 +274,11 @@ class ChartController internal constructor(
         val region = region()
         if (p == StoreProvider.XCLOUD) {
             val sort = if (k == ChartKind.BEST) XboxBrowseSort.MOST_POPULAR else XboxBrowseSort.RELEASE_DATE
-            val page = (if (force) null else browse.cachedFirstPage(sort, region.xboxLocale, xboxCloudOnly))
+            val page = (if (force) null else browse.cachedFirstPage(sort, region.xboxLocale))
                 ?: run {
                     feed.loading = true
                     publish()
-                    browse.fetchPage(sort, region.xboxLocale, cloudOnly = xboxCloudOnly)
+                    browse.fetchPage(sort, region.xboxLocale)
                 }
             if (stale()) return
             xboxIds = StoreLogic.dedupeByKey(page.productIds) { it.uppercase(Locale.ROOT) }
@@ -338,7 +326,7 @@ class ChartController internal constructor(
         var more = true
         var found = false
         while (!found && more && count < MAX_CHART_ENTRIES) {
-            val page = browse.fetchPage(sort, region.xboxLocale, ct, xboxCloudOnly)
+            val page = browse.fetchPage(sort, region.xboxLocale, ct)
             if (stale()) return
             if (page.productIds.isEmpty()) {
                 more = false
@@ -538,7 +526,6 @@ class ChartController internal constructor(
             kind = kind,
             saleOnly = saleOnly,
             availableOnly = availableOnly,
-            cloudOnly = xboxCloudOnly,
             rows = StoreLogic.visibleRows(rows, saleOnly, availableOnly),
             loading = feed.loading,
             loadingMore = feed.loadingMore,

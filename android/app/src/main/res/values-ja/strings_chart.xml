@@ -7,7 +7,6 @@
     <string name="chart_best_sellers">売り上げ順</string>
     <string name="chart_new_releases">新着順</string>
     <string name="chart_on_sale">セール中</string>
-    <string name="chart_cloud_only">クラウド対応のみ</string>
     <string name="chart_available_only">利用可能</string>
     <string name="chart_refresh">更新</string>
     <string name="chart_loading">読み込み中...</string>
