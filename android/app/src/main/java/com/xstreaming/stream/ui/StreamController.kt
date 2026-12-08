@@ -419,8 +419,16 @@ internal class StreamController(
                 sessionClock.onGameTime(prompt.secondsLeft, prompt.active, now)
             }
             is StreamPrompt.SessionTimer -> {
-                sessionClock.onSessionTimer(prompt.kind, prompt.secondsLeft, SystemClock.elapsedRealtime())
-                if (prompt.banner) showTimerBanner(prompt.kind, prompt.secondsLeft)
+                val now = SystemClock.elapsedRealtime()
+                sessionClock.onSessionTimer(prompt.kind, prompt.secondsLeft, now)
+                if (prompt.banner) {
+                    showTimerBanner(prompt.kind, prompt.secondsLeft)
+                } else if (prompt.kind != SessionTimerKind.IDLE && prompt.secondsLeft != null) {
+                    // The session length GeForce NOW states after connecting is not a warning, but the
+                    // time left is counted down here, so it gets the same banners at 10, 5 and 1
+                    // minute(s) left that xCloud's game time gets (shown for GameTimeWarnings.VISIBLE_MS).
+                    gameTime.onReport(prompt.secondsLeft, true, now)
+                }
             }
             is StreamPrompt.MessageDialog, is StreamPrompt.TextInput -> {
                 if (prompts.isEmpty()) releaseGameInput()
