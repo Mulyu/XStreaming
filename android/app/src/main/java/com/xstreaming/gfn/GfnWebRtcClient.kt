@@ -340,6 +340,11 @@ class GfnWebRtcClient(
                         // the codec actually asked for so negotiation can't land on
                         // one that needs a slow software decode path under load.
                         var sdp = preferVideoCodec(answer.description, session.settings.codec)
+                        // The asked-for codec missing from the answer: H.264 (hardware) beats
+                        // whatever the offer happened to list first.
+                        if (videoCodecOrder(sdp).firstOrNull()?.equals(session.settings.codec, ignoreCase = true) != true) {
+                            sdp = preferVideoCodec(sdp, "H264")
+                        }
                         Diagnostics.trace(
                             "gfn",
                             "peerconnection: answer created video=${videoCodecOrder(sdp).joinToString(",")}",

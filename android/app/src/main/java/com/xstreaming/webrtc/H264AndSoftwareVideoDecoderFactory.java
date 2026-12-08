@@ -25,6 +25,22 @@ import java.util.List;
  * - In software: VP8, VP9, AV1
  */
 public class H264AndSoftwareVideoDecoderFactory implements VideoDecoderFactory {
+    private static final String[] HARDWARE_ONLY = {"H265", "AV1"};
+
+    private static boolean isHardwareCodec(String name) {
+        return name.equalsIgnoreCase("H264") || name.equalsIgnoreCase("H265") || name.equalsIgnoreCase("AV1");
+    }
+
+    /** True when the device's hardware decoder factory advertises [name] (H265 / AV1). */
+    public static boolean hardwareSupports(String name) {
+        for (VideoCodecInfo info : new HardwareVideoDecoderFactory(null).getSupportedCodecs()) {
+            if (info.name.equalsIgnoreCase(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private final VideoDecoderFactory hardwareVideoDecoderFactory;
     private final VideoDecoderFactory softwareVideoDecoderFactory;
 
@@ -38,7 +54,7 @@ public class H264AndSoftwareVideoDecoderFactory implements VideoDecoderFactory {
     public VideoDecoder createDecoder(VideoCodecInfo codecInfo) {
         // Before the call, so a native crash inside MediaCodec leaves this as the last line.
         Diagnostics.INSTANCE.trace("webrtc", "decoder: creating " + codecInfo.name);
-        VideoDecoder decoder = codecInfo.name.equalsIgnoreCase("H264")
+        VideoDecoder decoder = isHardwareCodec(codecInfo.name)
                 ? this.hardwareVideoDecoderFactory.createDecoder(codecInfo)
                 : this.softwareVideoDecoderFactory.createDecoder(codecInfo);
         Diagnostics.INSTANCE.trace("webrtc", "decoder: create " + codecInfo.name + " -> "
@@ -74,7 +90,21 @@ public class H264AndSoftwareVideoDecoderFactory implements VideoDecoderFactory {
         if (h264Baseline != null) {
             codecs.add(h264Baseline);
         }
-        codecs.addAll(Arrays.asList(this.softwareVideoDecoderFactory.getSupportedCodecs()));
+        // H.265 / AV1 only when the device decodes them in hardware: the software AV1 decoder
+        // aborts the process at game resolutions, so it is never offered.
+        for (String name : HARDWARE_ONLY) {
+            for (VideoCodecInfo hwCodec : hwCodecs) {
+                if (hwCodec.name.equalsIgnoreCase(name)) {
+                    codecs.add(hwCodec);
+                    break;
+                }
+            }
+        }
+        for (VideoCodecInfo sw : this.softwareVideoDecoderFactory.getSupportedCodecs()) {
+            if (!sw.name.equalsIgnoreCase("AV1") && !sw.name.equalsIgnoreCase("H265")) {
+                codecs.add(sw);
+            }
+        }
 
         return codecs.toArray(new VideoCodecInfo[codecs.size()]);
     }

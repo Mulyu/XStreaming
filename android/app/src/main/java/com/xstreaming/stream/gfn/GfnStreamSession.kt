@@ -171,7 +171,14 @@ class GfnStreamSession(
             settingsRepository.reload()
             // This game's own choices (side panel) over the app-wide defaults.
             val settings = gameSettings.effective(settingsRepository.settings.value, request.gameKey)
-            val streamSettings = GfnSettingsMapping.streamSettings(settings)
+            val mapped = GfnSettingsMapping.streamSettings(settings)
+            // A stored H.265/AV1 choice this device cannot hardware-decode would let the server's
+            // offer land on a software decoder (which aborts at this resolution): use H.264.
+            val codec = GfnCodecSupport.usable(mapped.codec)
+            if (!codec.equals(mapped.codec, ignoreCase = true)) {
+                StreamTrace.step(request, "codec ${mapped.codec} has no hardware decoder here; using $codec")
+            }
+            val streamSettings = mapped.copy(codec = codec)
             StreamTrace.step(
                 request,
                 "settings res=${streamSettings.resolution} " +
