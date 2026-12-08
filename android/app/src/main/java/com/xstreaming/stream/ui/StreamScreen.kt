@@ -160,6 +160,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                 view.bind(controller.session)
                 view.setScreenPosition(position)
                 view.setFsr(settings.fsr, settings.fsrDisplayOptions.sharpness.toFloat())
+                view.setTargetFrameRate(controller.targetFrameRate)
             },
         )
 

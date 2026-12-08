@@ -13,12 +13,24 @@ object GfnSettingsMapping {
      * it isn't a user setting, being the only one verified to negotiate
      * reliably on Android.
      */
-    fun streamSettings(s: Settings): GfnStreamSettings = GfnStreamSettings(
-        resolution = s.gfnResolution.takeIf { it.isNotEmpty() } ?: DEFAULTS.resolution,
-        fps = s.gfnFps.takeIf { it > 0 }?.toInt() ?: DEFAULTS.fps,
-        maxBitrateMbps = if (s.gfnBitrateMode == "custom" && s.gfnBitrate > 0) s.gfnBitrate else DEFAULTS.maxBitrateMbps,
-        codec = DEFAULTS.codec,
-    )
+    fun streamSettings(s: Settings): GfnStreamSettings {
+        val fps = s.gfnFps.takeIf { it > 0 }?.toInt() ?: DEFAULTS.fps
+        return GfnStreamSettings(
+            resolution = s.gfnResolution.takeIf { it.isNotEmpty() } ?: DEFAULTS.resolution,
+            fps = fps,
+            maxBitrateMbps = if (s.gfnBitrateMode == "custom" && s.gfnBitrate > 0) s.gfnBitrate else autoBitrateMbps(fps),
+            codec = DEFAULTS.codec,
+        )
+    }
+
+    /**
+     * The "auto" bitrate cap. The default 30 Mbps is what suits up to 60 fps; GeForce NOW's docs
+     * ask for about 35 Mbps for 1440p at 120 fps, so a high frame rate gets headroom above that,
+     * still within the 50 Mbps top of the custom slider.
+     */
+    fun autoBitrateMbps(fps: Int): Double = if (fps > 60) HIGH_FPS_AUTO_BITRATE_MBPS else DEFAULTS.maxBitrateMbps
+
+    private const val HIGH_FPS_AUTO_BITRATE_MBPS = 45.0
 
     /** e.g. "ja-JP" (CloudMatch's keyboardLayout). Hindi and unknown locales fall back to en-US. */
     fun localeSlug(appLocale: String): String = gfnLocaleSlug(appLocale)
