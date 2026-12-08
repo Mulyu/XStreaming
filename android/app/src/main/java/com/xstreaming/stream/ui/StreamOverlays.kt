@@ -90,6 +90,7 @@ internal fun StreamHandshakeOverlay(
             HandshakePhase.HANDSHAKE -> R.string.stream_phase_handshake
             HandshakePhase.NEGOTIATING -> R.string.stream_phase_negotiating
             HandshakePhase.STARTING -> R.string.stream_phase_starting
+            HandshakePhase.RECONNECTING -> R.string.stream_phase_reconnecting
             HandshakePhase.LIVE -> R.string.stream_phase_live
         },
     )
@@ -104,6 +105,7 @@ internal fun StreamHandshakeOverlay(
         HandshakePhase.HANDSHAKE -> stringResource(R.string.stream_phase_handshake_sub)
         HandshakePhase.NEGOTIATING -> stringResource(R.string.stream_phase_negotiating_sub)
         HandshakePhase.STARTING -> stringResource(R.string.stream_phase_starting_sub)
+        HandshakePhase.RECONNECTING -> stringResource(R.string.stream_phase_reconnecting_sub)
         HandshakePhase.LIVE -> ""
     }
 

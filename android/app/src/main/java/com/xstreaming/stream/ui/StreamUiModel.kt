@@ -18,6 +18,7 @@ enum class HandshakePhase(val percent: Int) {
     HANDSHAKE(30),
     NEGOTIATING(60),
     STARTING(85),
+    RECONNECTING(60),
     LIVE(100),
     ;
 
@@ -30,6 +31,7 @@ enum class HandshakePhase(val percent: Int) {
                 ConnectPhase.AUTHENTICATING, ConnectPhase.PROVISIONING -> HANDSHAKE
                 ConnectPhase.SIGNALING, ConnectPhase.ICE -> NEGOTIATING
                 ConnectPhase.WAITING_FOR_VIDEO -> STARTING
+                ConnectPhase.RECONNECTING -> RECONNECTING
             }
             StreamState.Streaming, is StreamState.Ended, is StreamState.Failed -> null
         }

@@ -237,10 +237,63 @@ class GfnStreamSession(
         )
     }
 
+    // Bumped per peer connection so a replaced client's late state callbacks are ignored.
+    @Volatile private var clientGen = 0
+
+    // In-stream reconnect (a dropped peer of a stream that was live): re-signal to the same CloudMatch session.
+    @Volatile private var everStreamed = false
+    @Volatile private var inReconnect = false
+    private var reconnectAttempts = 0
+    private var reconnectJob: Job? = null
+    private var lastReconnectAtMs = 0L
+
+    /** True when a reconnect was started (the caller must not end the stream). */
+    private fun tryReconnect(reason: String): Boolean {
+        if (stopped.get() || !everStreamed || reconnectJob?.isActive == true) return reconnectJob?.isActive == true
+        val session = synchronized(cloudSessionLock) { cloudSession } ?: return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        // A connection that held for a while earns a fresh budget.
+        if (now - lastReconnectAtMs > RECONNECT_BUDGET_RESET_MS) reconnectAttempts = 0
+        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) return false
+        reconnectAttempts++
+        lastReconnectAtMs = now
+        val attempt = reconnectAttempts
+        StreamTrace.step(request, "reconnect $attempt/$MAX_RECONNECT_ATTEMPTS ($reason)")
+        clearDisconnectGrace()
+        inReconnect = true
+        firstFrameSeen = false
+        setState(StreamState.Connecting(ConnectPhase.RECONNECTING))
+        reconnectJob = scope.launch {
+            val old = client
+            client = null
+            clientGen++
+            peerConnected = false
+            safe { old?.dispose() }
+            delay(RECONNECT_BACKOFF_MS * attempt)
+            if (stopped.get()) return@launch
+            try {
+                connect(session)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                StreamTrace.step(request, "reconnect failed ${e.javaClass.simpleName}: ${e.message}")
+                if (!tryReconnect("connect error")) endAfterDrop("Connection lost")
+            }
+        }
+        return true
+    }
+
+    private fun endAfterDrop(detail: String?) {
+        stopKeepAlive()
+        cancelReadyNotification()
+        setState(StreamState.Ended(detail))
+    }
+
     private fun connect(session: GfnCloudMatchSession) {
         StreamTrace.step(request, "webrtc: getting the peer connection factory")
         val factory = GfnWebRtcFactory.get(appContext)
         StreamTrace.step(request, "webrtc: factory ready, creating client")
+        val gen = ++clientGen
         val newClient = GfnWebRtcClient(
             session = session.toWebRtcSession(),
             factory = factory,
@@ -251,7 +304,7 @@ class GfnStreamSession(
                     audio?.let { remoteAudio = it }
                 }
             },
-            onState = { s, detail -> onConnectionState(s, detail) },
+            onState = { s, detail -> if (gen == clientGen) onConnectionState(s, detail) },
             onMicAvailable = { micFlow.value = true },
             onTimerNotification = { onTimerNotification(it) },
         )
@@ -277,12 +330,17 @@ class GfnStreamSession(
                 startInputLoop()
                 startStatsLoop()
                 setState(
-                    if (firstFrameSeen) StreamState.Streaming else StreamState.Connecting(ConnectPhase.WAITING_FOR_VIDEO),
+                    if (firstFrameSeen) {
+                        StreamState.Streaming
+                    } else {
+                        StreamState.Connecting(if (inReconnect) ConnectPhase.RECONNECTING else ConnectPhase.WAITING_FOR_VIDEO)
+                    },
                 )
             }
             GfnConnectionState.FAILED -> {
                 // Terminal ICE/peer state: no grace period.
                 clearDisconnectGrace()
+                if (tryReconnect("ice failed")) return
                 stopKeepAlive()
                 cancelReadyNotification()
                 setState(StreamState.Failed(detail ?: "failed"))
@@ -298,19 +356,18 @@ class GfnStreamSession(
                     disconnectGraceJob = scope.launch {
                         delay(DISCONNECT_GRACE_MS)
                         disconnectGraceJob = null
-                        stopKeepAlive()
-                        cancelReadyNotification()
-                        setState(StreamState.Ended(disconnectDetail))
+                        if (tryReconnect(disconnectDetail ?: "disconnected")) return@launch
+                        endAfterDrop(disconnectDetail)
                     }
                 }
             }
             GfnConnectionState.SIGNALING -> {
                 clearDisconnectGrace()
-                setState(StreamState.Connecting(ConnectPhase.SIGNALING))
+                setState(StreamState.Connecting(if (inReconnect) ConnectPhase.RECONNECTING else ConnectPhase.SIGNALING))
             }
             GfnConnectionState.NEGOTIATING, GfnConnectionState.CONNECTING -> {
                 clearDisconnectGrace()
-                setState(StreamState.Connecting(ConnectPhase.ICE))
+                setState(StreamState.Connecting(if (inReconnect) ConnectPhase.RECONNECTING else ConnectPhase.ICE))
             }
         }
     }
@@ -337,6 +394,8 @@ class GfnStreamSession(
     private fun onFirstFrame() {
         if (firstFrameSeen) return
         firstFrameSeen = true
+        everStreamed = true
+        inReconnect = false
         StreamTrace.step(request, "video: first decoded frame")
         // Removing a sink from inside its own onFrame can deadlock the
         // broadcaster; do it off the frame thread.
@@ -566,6 +625,9 @@ class GfnStreamSession(
 
     companion object {
         private const val DISCONNECT_GRACE_MS = 8000L
+        private const val MAX_RECONNECT_ATTEMPTS = 3
+        private const val RECONNECT_BACKOFF_MS = 1500L
+        private const val RECONNECT_BUDGET_RESET_MS = 60_000L
         private const val STATS_INTERVAL_MS = 1000L
     }
 }
