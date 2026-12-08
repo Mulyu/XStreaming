@@ -10,41 +10,22 @@ class SessionClockTest {
     private fun sec(n: Long) = n * 1000L
 
     @Test
-    fun nothingToShowBeforeTheFirstConnect() {
+    fun showsNothingUntilTheServiceReportsATime() {
         val clock = SessionClock()
         assertNull(clock.display(sec(5)))
-        clock.onStreaming(false, sec(5))
-        assertNull(clock.display(sec(6)))
-    }
-
-    @Test
-    fun elapsedCountsOnlyWhileStreaming() {
-        val clock = SessionClock()
-        clock.onStreaming(true, sec(100))
-        assertEquals(0L, clock.elapsedSeconds(sec(100)))
-        assertEquals(30L, clock.elapsedSeconds(sec(130)))
-        // A reconnect: the gap is not counted, and a repeated "streaming" does not restart the clock.
-        clock.onStreaming(false, sec(160))
-        assertEquals(60L, clock.elapsedSeconds(sec(400)))
-        clock.onStreaming(true, sec(400))
-        clock.onStreaming(true, sec(410))
-        assertEquals(80L, clock.elapsedSeconds(sec(420)))
-
-        val shown = clock.display(sec(420))!!
-        assertEquals(SessionClockMode.ELAPSED, shown.mode)
-        assertEquals(80L, shown.seconds)
-        assertEquals(SessionClockSeverity.NORMAL, shown.severity)
+        assertNull(clock.display(sec(5_000)))
+        // A warning without seconds changes nothing: there is still no time to show.
+        clock.onSessionTimer(SessionTimerKind.LIMIT, null, sec(10))
+        assertNull(clock.display(sec(20)))
     }
 
     @Test
     fun aGameTimeReportCountsDownLocallyAndIsResyncedByTheNext() {
         val clock = SessionClock()
-        clock.onStreaming(true, sec(0))
         clock.onGameTime(1800, active = true, nowMs = sec(10))
         val a = clock.display(sec(70))!!
         assertEquals(SessionClockMode.REMAINING, a.mode)
         assertEquals(1740L, a.seconds)
-        assertEquals(70L, a.elapsedSeconds)
 
         // A new report replaces the local estimate.
         clock.onGameTime(1000, active = true, nowMs = sec(80))
@@ -54,7 +35,6 @@ class SessionClockTest {
     @Test
     fun anInactiveGameTimerStandsStill() {
         val clock = SessionClock()
-        clock.onStreaming(true, sec(0))
         clock.onGameTime(900, active = false, nowMs = sec(5))
         assertEquals(900L, clock.display(sec(500))!!.seconds)
     }
@@ -68,7 +48,6 @@ class SessionClockTest {
         assertEquals(SessionClockSeverity.CRITICAL, SessionClock.severity(0))
 
         val clock = SessionClock()
-        clock.onStreaming(true, 0)
         clock.onSessionTimer(SessionTimerKind.MAX, 300, sec(0))
         assertEquals(SessionClockSeverity.WARN, clock.display(sec(0))!!.severity)
         assertEquals(SessionClockSeverity.CRITICAL, clock.display(sec(200))!!.severity)
@@ -79,10 +58,8 @@ class SessionClockTest {
     @Test
     fun aSessionTimerWithoutSecondsDoesNotChangeTheClock() {
         val clock = SessionClock()
-        clock.onStreaming(true, 0)
-        clock.onSessionTimer(SessionTimerKind.LIMIT, null, sec(10))
-        assertEquals(SessionClockMode.ELAPSED, clock.display(sec(20))!!.mode)
         clock.onSessionTimer(SessionTimerKind.LIMIT, 600, sec(30))
+        clock.onSessionTimer(SessionTimerKind.LIMIT, null, sec(35))
         assertEquals(SessionClockMode.REMAINING, clock.display(sec(40))!!.mode)
         assertEquals(590L, clock.display(sec(40))!!.seconds)
     }
@@ -90,14 +67,12 @@ class SessionClockTest {
     @Test
     fun anIdleWarningShowsItsOwnCountdownThenGivesWayAgain() {
         val clock = SessionClock()
-        clock.onStreaming(true, 0)
         clock.onSessionTimer(SessionTimerKind.LIMIT, 3000, sec(0))
         clock.onSessionTimer(SessionTimerKind.IDLE, 120, sec(100))
 
         val idle = clock.display(sec(110))!!
         assertEquals(SessionClockMode.IDLE, idle.mode)
         assertEquals(110L, idle.seconds)
-        assertEquals(110L, idle.elapsedSeconds)
 
         // Once it ran out the remaining session time is shown again.
         val back = clock.display(sec(230))!!
@@ -106,12 +81,12 @@ class SessionClockTest {
     }
 
     @Test
-    fun anOldIdleWarningIsDropped() {
+    fun anOldIdleWarningIsDroppedAndNothingShowsWithoutARemainingTime() {
         val clock = SessionClock()
-        clock.onStreaming(true, 0)
         clock.onSessionTimer(SessionTimerKind.IDLE, 5 * 3600, sec(0))
         assertEquals(SessionClockMode.IDLE, clock.display(sec(60))!!.mode)
-        assertEquals(SessionClockMode.ELAPSED, clock.display(SessionClock.IDLE_MAX_AGE_MS + sec(1))!!.mode)
+        // Once the idle warning is too old there is no elapsed fallback: the clock goes away.
+        assertNull(clock.display(SessionClock.IDLE_MAX_AGE_MS + sec(1)))
     }
 
     @Test

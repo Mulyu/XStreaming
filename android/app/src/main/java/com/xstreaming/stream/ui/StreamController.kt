@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xstreaming.R
 import com.xstreaming.app.AppContainer
+import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.gamepad.model.ButtonConfig
 import com.xstreaming.gamepad.model.GamepadLayout
 import com.xstreaming.gamepad.model.GamepadProfileStore
@@ -302,7 +303,6 @@ internal class StreamController(
         if (owner !== session) return
         val previous = state
         state = next
-        sessionClock.onStreaming(next == StreamState.Streaming, SystemClock.elapsedRealtime())
         // A queue position changes every few seconds; the session logs those itself, once each.
         if (next !is StreamState.Queued || previous !is StreamState.Queued) {
             StreamTrace.step(request, "state ${StreamTrace.describe(next)}")
@@ -479,7 +479,12 @@ internal class StreamController(
     }
 
     private fun tickSessionClock() {
-        sessionClockDisplay = if (settings.showSessionTime) sessionClock.display(SystemClock.elapsedRealtime()) else null
+        sessionClockDisplay =
+            if (SessionTimePosition.placement(settings.sessionTimePosition, statsShown = false) != null) {
+                sessionClock.display(SystemClock.elapsedRealtime())
+            } else {
+                null
+            }
     }
 
     /** A timer warning's banner; the same kind repeating within [TIMER_BANNER_DEBOUNCE_MS] is not shown again. */

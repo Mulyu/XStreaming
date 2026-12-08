@@ -114,18 +114,39 @@ class SettingsE2eTest {
     }
 
     @Test
-    fun showSessionTimeDefaultsOnAndRoundTrips() {
+    fun sessionTimePositionDefaultsToTopRightAndRoundTrips() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
         val old = getSettings(context)
-        assertTrue(old.showSessionTime)
+        assertEquals("top_end", old.sessionTimePosition)
         assertEquals(250.0, old.pollingRate, 0.0)
 
-        saveSettings(context, old.copy(showSessionTime = false))
-        assertFalse(getSettings(context).showSessionTime)
-        assertFalse(e2e.store.getString("user.settings")!!.contains("\"show_session_time\":true"))
+        saveSettings(context, old.copy(sessionTimePosition = "bottom_start"))
+        assertEquals("bottom_start", getSettings(context).sessionTimePosition)
+        assertTrue(e2e.store.getString("user.settings")!!.contains("\"session_time_position\":\"bottom_start\""))
         resetSettings(context)
-        assertTrue(getSettings(context).showSessionTime)
+        assertEquals("top_end", getSettings(context).sessionTimePosition)
+    }
+
+    @Test
+    fun sessionTimePositionIsMigratedFromTheOldShowBoolean() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // The old switch was on: the clock stays where it was.
+        e2e.store.putString("user.settings", """{"polling_rate":250.0,"show_session_time":true}""")
+        assertEquals("top_end", getSettings(context).sessionTimePosition)
+        // The old switch was off: the clock stays off.
+        e2e.store.putString("user.settings", """{"polling_rate":250.0,"show_session_time":false}""")
+        assertEquals("off", getSettings(context).sessionTimePosition)
+        // The new key wins over the old one.
+        e2e.store.putString("user.settings", """{"show_session_time":false,"session_time_position":"top_start"}""")
+        assertEquals("top_start", getSettings(context).sessionTimePosition)
+        // An unknown stored value falls back to the default corner.
+        e2e.store.putString("user.settings", """{"session_time_position":"somewhere"}""")
+        assertEquals("top_end", getSettings(context).sessionTimePosition)
+        // Saving writes the new key.
+        e2e.store.putString("user.settings", """{"show_session_time":false}""")
+        saveSettings(context, getSettings(context))
+        assertTrue(e2e.store.getString("user.settings")!!.contains("\"session_time_position\":\"off\""))
     }
 
     @Test
