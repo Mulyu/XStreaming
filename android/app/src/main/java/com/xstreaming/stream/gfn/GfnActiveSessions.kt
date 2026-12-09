@@ -24,6 +24,12 @@ data class GfnActiveSession(
     /** "WxH" the session was created with, when the server reports it. */
     val resolution: String? = null,
     val fps: Int? = null,
+    /** sessionControlInfo.ip: the address the official clients send the resume PUT to ("" when absent). */
+    val controlIp: String = "",
+    /** The session's own sdrHdrMode / appLaunchMode / enablePersistingInGameSettings, echoed on a resume. */
+    val sdrHdrMode: Int? = null,
+    val appLaunchMode: Int? = null,
+    val persistInGameSettings: Boolean? = null,
 )
 
 /** What a launch does about the sessions that already exist. */
@@ -144,9 +150,18 @@ object GfnActiveSessions {
                 serverIp = serverIpOf(s),
                 resolution = if (w != null && h != null) "${w}x$h" else null,
                 fps = monitor?.int("framesPerSecond")?.takeIf { it > 0 },
+                controlIp = s.obj("sessionControlInfo")?.let { firstIp(it.get("ip")) }.orEmpty(),
+                sdrHdrMode = s.int("sdrHdrMode") ?: monitor?.int("sdrHdrMode"),
+                appLaunchMode = s.obj("sessionRequestData")?.int("appLaunchMode"),
+                persistInGameSettings = s.obj("sessionRequestData")?.get("enablePersistingInGameSettings")
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean,
             )
         }
     }
+
+    /** The top-level and sessionRequestData key names of a request body, for the app log (no values). */
+    fun describeBodyKeys(body: JsonObject): String =
+        body.keySet().joinToString(",") + " / " + (body.obj("sessionRequestData")?.keySet()?.joinToString(",") ?: "-")
 
     /** A short, secret-free line for the app log: count, statuses, appIds. */
     fun describe(list: List<GfnActiveSession>): String =
@@ -159,40 +174,55 @@ object GfnActiveSessions {
     }
 
     /**
-     * PUT body that resumes a running session. Streaming parameters
-     * (fps/resolution/codec) are deliberately left out: the session already has
-     * them, and sending them made the server answer HTTP 400.
+     * PUT body that resumes a running session, the shape OpenNOW's native client sends: only the
+     * identity/session fields of a create body (no monitor settings, codec, fps or bitrate: the
+     * session keeps what it was created with), plus what the running session itself reports
+     * ([session]'s sdrHdrMode, appLaunchMode, enablePersistingInGameSettings). The envelope's
+     * top-level metaData / adUpdates are null.
      */
     fun buildClaimRequestBody(
         appId: String,
+        deviceHashId: String,
         subSessionId: String = UUID.randomUUID().toString(),
         timezoneOffsetMs: Long = TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong(),
+        session: GfnActiveSession? = null,
     ): JsonObject {
         fun meta(key: String, value: String) = JsonObject().apply {
             addProperty("key", key)
             addProperty("value", value)
         }
         val data = JsonObject().apply {
-            addProperty("audioMode", 2)
-            addProperty("remoteControllersBitmap", 0)
-            addProperty("sdrHdrMode", 0)
-            addProperty("clientVersion", "30.0")
-            addProperty("clientPlatformName", "windows")
-            addProperty("clientIdentification", "GFN-PC")
             val numeric = appId.toLongOrNull()
             if (numeric != null) addProperty("appId", numeric) else addProperty("appId", appId)
-            addProperty("useOps", true)
-            addProperty("enhancedStreamMode", 1)
-            addProperty("appLaunchMode", 1)
-            addProperty("accountLinked", true)
+            addProperty("audioMode", 2)
+            addProperty("remoteControllersBitmap", 0)
+            addProperty("sdrHdrMode", session?.sdrHdrMode ?: 0)
+            add("networkTestSessionId", null)
+            add("availableSupportedControllers", JsonArray())
+            addProperty("preferredController", 2)
+            addProperty("clientVersion", "30.0")
+            addProperty("deviceHashId", deviceHashId)
+            add("internalTitle", null)
+            addProperty("clientPlatformName", "windows")
+            addProperty("surroundAudioInfo", 0)
             addProperty("clientTimezoneOffset", timezoneOffsetMs)
+            addProperty("clientIdentification", "GFN-PC")
+            add("parentSessionId", null)
+            addProperty("streamerVersion", 1)
+            addProperty("secureRTSPSupported", true)
+            addProperty("sdkVersion", "1.0")
+            addProperty("enhancedStreamMode", 1)
+            session?.appLaunchMode?.let { addProperty("appLaunchMode", it) }
+            session?.persistInGameSettings?.let { addProperty("enablePersistingInGameSettings", it) }
             add(
                 "metaData",
                 JsonArray().apply {
-                    add(meta("SubSessionId", subSessionId))
                     add(meta("wssignaling", "1"))
+                    add(meta("SubSessionId", subSessionId))
                     add(meta("GSStreamerType", "WebRTC"))
                     add(meta("networkType", "Unknown"))
+                    add(meta("ClientImeSupport", "0"))
+                    add(meta("surroundAudioInfo", "2"))
                 },
             )
         }
@@ -200,7 +230,8 @@ object GfnActiveSessions {
             addProperty("action", 2)
             addProperty("data", "RESUME")
             add("sessionRequestData", data)
-            add("metaData", JsonArray())
+            add("metaData", null)
+            add("adUpdates", null)
         }
     }
 
