@@ -92,6 +92,8 @@ class GfnCloudMatchException(
     val errorCode: Long? = null,
     /** The HTTP status of the failed call; null when the failure was not an HTTP answer. */
     val httpStatus: Int? = null,
+    /** The raw error body of the failed call (for the app log only; never shown to the user). */
+    val responseBody: String = "",
 ) : IOException(message)
 
 object GfnCloudMatchCodec {
@@ -515,6 +517,7 @@ class GfnCloudMatchApi(
                 GfnCloudMatchCodec.describeError(it.code, text),
                 GfnCloudMatchCodec.errorCodeOf(text),
                 it.code,
+                text,
             )
         }
         val parsed = JsonParser.parseString(text)
@@ -634,24 +637,51 @@ class GfnCloudMatchApi(
         clientId: String,
         deviceId: String,
     ): GfnCloudMatchSession {
-        val base = "https://${active.serverIp}"
-        val body = GfnActiveSessions.buildClaimRequestBody(active.appId)
+        // The official clients PUT to the session's own control address when it reports one.
+        val host = active.controlIp.ifEmpty { active.serverIp }
+        val base = "https://$host"
+        val body = GfnActiveSessions.buildClaimRequestBody(active.appId, deviceId, session = active)
+        val sent = body.toString()
         val (keyboardLayout, languageCode) = locale()
-        val request = Request.Builder()
-            .url("$base/v2/session/${active.sessionId}?keyboardLayout=${enc(keyboardLayout)}&languageCode=${enc(languageCode)}")
-            .headers(GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = true))
-            .put(body.toString().toRequestBody(TEXT_PLAIN))
-            .build()
-        val response = call(request)
-        trace("claim ${active.sessionId.take(8)}: HTTP ${response.code}")
-        val payload = readJson(response)
-        // The session keeps the resolution/fps it was created with; the SDP must agree.
-        val effective = settings.copy(
-            resolution = active.resolution ?: settings.resolution,
-            fps = active.fps ?: settings.fps,
-        )
-        return GfnCloudMatchCodec.toSession(payload, base, clientId, deviceId, effective)
+        var lastError: GfnCloudMatchException? = null
+        for (attempt in 0..1) {
+            val request = Request.Builder()
+                .url("$base/v2/session/${active.sessionId}?keyboardLayout=${enc(keyboardLayout)}&languageCode=${enc(languageCode)}")
+                .headers(GfnCloudMatchCodec.headers(token, clientId, deviceId, includeOrigin = true))
+                .put(sent.toRequestBody(TEXT_PLAIN))
+                .build()
+            val response = call(request)
+            trace("claim ${active.sessionId.take(8)}: HTTP ${response.code}" + if (attempt > 0) " (retry)" else "")
+            try {
+                val payload = readJson(response)
+                // The session keeps the resolution/fps it was created with; the SDP must agree.
+                val effective = settings.copy(
+                    resolution = active.resolution ?: settings.resolution,
+                    fps = active.fps ?: settings.fps,
+                )
+                return GfnCloudMatchCodec.toSession(payload, base, clientId, deviceId, effective)
+            } catch (e: GfnCloudMatchException) {
+                val status = e.httpStatus
+                trace("claim failed: ${claimFailureSummary(e)} sent=${GfnActiveSessions.describeBodyKeys(body)}")
+                if (status == null || status < 500) throw e
+                if (attempt == 1) throw resumeFailed(e)
+                lastError = e
+                delay(CLAIM_RETRY_MS)
+            }
+        }
+        throw resumeFailed(lastError ?: GfnCloudMatchException("claim failed"))
     }
+
+    private fun claimFailureSummary(e: GfnCloudMatchException): String =
+        "http=${e.httpStatus} code=${e.errorCode} body=${e.responseBody.take(CLAIM_LOG_BODY_CHARS)}"
+
+    private fun resumeFailed(e: GfnCloudMatchException) = GfnCloudMatchException(
+        "セッションの再開に失敗しました(HTTP ${e.httpStatus})。もう一度試すか、セッションを終了してください。 / " +
+            "Could not resume the session (HTTP ${e.httpStatus}). Try again or end the session.\n${e.message}",
+        e.errorCode,
+        e.httpStatus,
+        e.responseBody,
+    )
 
     /** Close one existing session; tries the game server first, then the region. Never throws. */
     suspend fun stopActive(
@@ -870,6 +900,8 @@ class GfnCloudMatchApi(
         private const val CLOUDMATCH_TIMEOUT_MS = 30_000L
         private const val GET_RETRIES = 2
         private const val RESUME_MAX_ATTEMPTS = 60
+        private const val CLAIM_RETRY_MS = 1_000L
+        private const val CLAIM_LOG_BODY_CHARS = 600
         private const val RESUME_POLL_MS = 1000L
         private const val RETRY_AFTER_STOP_MS = 1500L
         private val RETRY_DELAYS_MS = longArrayOf(250, 750)

@@ -98,21 +98,55 @@ class GfnActiveSessionsTest {
 
     @Test
     fun claimBodyResumesWithoutStreamingParameters() {
-        val body = GfnActiveSessions.buildClaimRequestBody("100013311", subSessionId = "sub-1", timezoneOffsetMs = 32_400_000)
+        val session = GfnActiveSession("sid", "100013311", 3, "1.2.3.4", sdrHdrMode = 0, appLaunchMode = 1, persistInGameSettings = true)
+        val body = GfnActiveSessions.buildClaimRequestBody(
+            "100013311", "device-1", subSessionId = "sub-1", timezoneOffsetMs = 32_400_000, session = session,
+        )
         assertEquals(2, body.get("action").asInt)
         assertEquals("RESUME", body.get("data").asString)
-        assertEquals(0, body.getAsJsonArray("metaData").size())
+        // The envelope's metaData / adUpdates are JSON null, not [].
+        assertTrue(body.get("metaData").isJsonNull)
+        assertTrue(body.get("adUpdates").isJsonNull)
         val data = body.getAsJsonObject("sessionRequestData")
         assertEquals(100013311L, data.get("appId").asLong)
-        assertEquals(1, data.get("appLaunchMode").asInt)
+        assertEquals("device-1", data.get("deviceHashId").asString)
+        assertEquals(1, data.get("streamerVersion").asInt)
+        assertEquals("30.0", data.get("clientVersion").asString)
         assertEquals("GFN-PC", data.get("clientIdentification").asString)
-        // fps / resolution / codec make the server answer 400 on a resume.
-        for (key in listOf("requestedStreamingFeatures", "clientRequestMonitorSettings", "deviceHashId")) {
+        // Echoed from the running session.
+        assertEquals(1, data.get("appLaunchMode").asInt)
+        assertTrue(data.get("enablePersistingInGameSettings").asBoolean)
+        // fps / resolution / codec are the session's own; sending them is what the server refuses.
+        for (key in listOf("requestedStreamingFeatures", "clientRequestMonitorSettings", "useOps", "accountLinked")) {
             assertFalse(key, data.has(key))
         }
         val meta = data.getAsJsonArray("metaData").map { it.asJsonObject }
         assertEquals("sub-1", meta.first { it.get("key").asString == "SubSessionId" }.get("value").asString)
         assertEquals("1", meta.first { it.get("key").asString == "wssignaling" }.get("value").asString)
+        assertFalse(meta.any { it.get("key").asString == "clientPhysicalResolution" })
+    }
+
+    @Test
+    fun parseReadsControlIpAndEchoedSessionFields() {
+        val payload = parse(
+            """{"requestStatus":{"statusCode":1},"sessions":[{"sessionId":"s1","status":3,"sdrHdrMode":0,
+            "sessionControlInfo":{"ip":"5.6.7.8"},
+            "connectionInfo":[{"usage":14,"ip":"1.2.3.4"}],
+            "sessionRequestData":{"appId":"100013311","appLaunchMode":1,"enablePersistingInGameSettings":true}}]}""",
+        )
+        val s = GfnActiveSessions.parse(payload).single()
+        assertEquals("5.6.7.8", s.controlIp)
+        assertEquals("1.2.3.4", s.serverIp)
+        assertEquals(1, s.appLaunchMode)
+        assertEquals(true, s.persistInGameSettings)
+    }
+
+    @Test
+    fun bodyKeysAreDescribedWithoutValues() {
+        val line = GfnActiveSessions.describeBodyKeys(GfnActiveSessions.buildClaimRequestBody("1", "dev"))
+        assertTrue(line.contains("action"))
+        assertTrue(line.contains("deviceHashId"))
+        assertFalse(line.contains("dev,") && line.contains("\"dev\""))
     }
 
     @Test
