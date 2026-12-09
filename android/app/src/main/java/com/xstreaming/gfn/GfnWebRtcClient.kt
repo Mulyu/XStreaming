@@ -457,6 +457,7 @@ class GfnWebRtcClient(
         }
         if (micTrack != null) {
             micTrack?.setEnabled(true)
+            com.xstreaming.gfn.GfnWebRtcFactory.setMicrophoneMute(false)
             return true
         }
         try {
@@ -469,6 +470,7 @@ class GfnWebRtcClient(
             val track = factory.createAudioTrack("gfn_mic", source)
             track.setEnabled(true)
             sender.setTrack(track, false)
+            com.xstreaming.gfn.GfnWebRtcFactory.setMicrophoneMute(false)
             micSource = source
             micTrack = track
             return true
@@ -480,6 +482,9 @@ class GfnWebRtcClient(
     fun stopMic() {
         val track = micTrack
         val source = micSource
+        // Silence first: nothing may reach the network or the recorder once the user turned the mic off.
+        runCatching { track?.setEnabled(false) }
+        com.xstreaming.gfn.GfnWebRtcFactory.setMicrophoneMute(true)
         micTrack = null
         micSource = null
         try {
