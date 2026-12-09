@@ -885,7 +885,7 @@ private fun GfnLane(
     )
     // One slider: 0 is Auto, anything above is a custom cap in Mbps.
     val autoLabel = stringResource(R.string.Auto)
-    SliderRow(
+    InlineSliderRow(
         title = stringResource(R.string.GfnBitrateTitle),
         description = stringResource(R.string.GfnBitrateDesc),
         min = 0f,

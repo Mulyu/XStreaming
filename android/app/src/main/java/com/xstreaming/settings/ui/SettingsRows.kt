@@ -20,10 +20,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.core.ui.tvFocusRing
 import kotlin.math.round
 import kotlin.math.roundToInt
 
@@ -433,4 +438,70 @@ fun BackTopBar(title: String, onBack: () -> Unit) {
             }
         },
     )
+}
+
+/**
+ * A slider that is dragged right on the row (like the in-game volume), not opened in a dialog.
+ * Follows the finger locally and stores the value when it lets go. On a remote the left/right keys
+ * move it one step.
+ */
+@Composable
+fun InlineSliderRow(
+    title: String,
+    description: String?,
+    min: Float,
+    max: Float,
+    step: Float,
+    value: Float,
+    onChange: (Float) -> Unit,
+    formatValue: (Float) -> String,
+    accent: Color = SettingsAccent,
+) {
+    var local by remember { mutableStateOf(value) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(value) { if (!dragging) local = value }
+    val steps = if (step > 0f) (((max - min) / step).roundToInt() - 1).coerceAtLeast(0) else 0
+    Column {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    formatValue(local),
+                    color = accent,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Slider(
+                value = local,
+                onValueChange = {
+                    dragging = true
+                    local = it
+                },
+                onValueChangeFinished = {
+                    dragging = false
+                    onChange(local)
+                },
+                valueRange = min..max,
+                steps = steps,
+                modifier = Modifier.fillMaxWidth().tvFocusRing(RoundedCornerShape(8.dp)),
+                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
+            )
+            if (description != null) {
+                Text(
+                    description,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        Divider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
