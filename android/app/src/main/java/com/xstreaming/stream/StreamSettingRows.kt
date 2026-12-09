@@ -17,7 +17,7 @@ data class StreamSettingRow(val id: StreamSettingId, val valueLabel: String)
  */
 object StreamSettingRows {
     private val GFN_FPS_CHOICES = listOf(30.0, 60.0, 120.0)
-    private val GFN_BITRATES = listOf(10.0, 20.0, 30.0, 40.0, 50.0)
+    private val GFN_BITRATES = listOf(10.0, 20.0, 30.0, 40.0, 50.0, 75.0, 100.0, 125.0, 150.0)
     private val XCLOUD_RESOLUTIONS = listOf(720.0 to "720p", 1080.0 to "1080p", 1081.0 to "1080p HQ")
     private val XCLOUD_CODECS = listOf(
         "" to "Auto",
@@ -63,7 +63,7 @@ object StreamSettingRows {
             }
             StreamSettingId.GFN_FPS -> stored.copy(gfnFps = next(GFN_FPS_CHOICES, effective.gfnFps))
             StreamSettingId.GFN_BITRATE -> {
-                // auto -> 10 -> 20 -> ... -> 50 -> auto
+                // auto -> 10 -> 20 -> ... -> 50 -> 75 -> ... -> 150 -> auto
                 val steps: List<Double?> = listOf<Double?>(null) + GFN_BITRATES
                 val current: Double? = if (effective.gfnBitrateMode == "custom") effective.gfnBitrate else null
                 val nextStep = next(steps, current)
