@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.xstreaming.R
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.requestFocusSafely
+import com.xstreaming.core.ui.sliderKeys
 import com.xstreaming.core.ui.tvFocusRing
 import com.xstreaming.stream.StreamSettingId
 import com.xstreaming.stream.StreamSettingRow
@@ -621,7 +622,14 @@ private fun RailSlider(
             },
             valueRange = range,
             steps = steps,
-            modifier = modifier.height(28.dp).fillMaxWidth().tvFocusRing(SegmentShape),
+            modifier = modifier.height(28.dp).fillMaxWidth()
+                // A gamepad or remote moves it a step per press.
+                .sliderKeys { direction ->
+                    val stepSize = (range.endInclusive - range.start) / (steps + 1)
+                    local = (local + direction * stepSize).coerceIn(range.start, range.endInclusive)
+                    onChange(local)
+                }
+                .tvFocusRing(SegmentShape),
             colors = SliderDefaults.colors(
                 thumbColor = accent,
                 activeTrackColor = accent,
