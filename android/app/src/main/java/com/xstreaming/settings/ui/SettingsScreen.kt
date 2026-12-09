@@ -883,31 +883,23 @@ private fun GfnLane(
         onChange = { v -> update { it.copy(gfnFps = v) } },
         accent = GfnAccent,
     )
-    ChoiceRow(
+    // One slider: 0 is Auto, anything above is a custom cap in Mbps.
+    val autoLabel = stringResource(R.string.Auto)
+    SliderRow(
         title = stringResource(R.string.GfnBitrateTitle),
         description = stringResource(R.string.GfnBitrateDesc),
-        options = listOf(
-            SettingOption("auto", stringResource(R.string.Auto)),
-            SettingOption("custom", stringResource(R.string.Custom)),
-        ),
-        value = settings.gfnBitrateMode,
-        onChange = { v -> update { it.copy(gfnBitrateMode = v) } },
+        min = 0f,
+        max = 150f,
+        step = 5f,
+        value = if (settings.gfnBitrateMode == "custom") settings.gfnBitrate.toFloat().coerceIn(5f, 150f) else 0f,
+        onChange = { v ->
+            update {
+                if (v <= 0f) it.copy(gfnBitrateMode = "auto") else it.copy(gfnBitrateMode = "custom", gfnBitrate = v.toDouble())
+            }
+        },
+        formatValue = { v -> if (v <= 0f) autoLabel else "${v.toInt()} Mbps" },
         accent = GfnAccent,
     )
-    if (settings.gfnBitrateMode == "custom") {
-        SliderRow(
-            title = stringResource(R.string.Custom),
-            description = null,
-            min = 5f,
-            max = 150f,
-            step = 5f,
-            value = settings.gfnBitrate.toFloat().coerceIn(5f, 150f),
-            onChange = { v -> update { it.copy(gfnBitrate = v.toDouble()) } },
-            formatValue = { v -> "${v.toInt()} Mbps" },
-            accent = GfnAccent,
-        )
-    }
-    // H.265 / AV1 are offered only when this device decodes them in hardware.
     // Only worth a row when the device offers more than H.264.
     val codecOptions = GfnCodecSupport.offeredHere(settings.gfnCodec)
     if (codecOptions.size > 1) ChoiceRow(

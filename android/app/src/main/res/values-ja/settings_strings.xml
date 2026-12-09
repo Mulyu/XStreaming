@@ -34,7 +34,7 @@
     <string name="GamepadSettings">ゲームパッド</string>
     <string name="GfnAccountSignedOutDesc">未サインイン — タップしてサインイン</string>
     <string name="GfnAccountTitle">GeForce NOW アカウント</string>
-    <string name="GfnBitrateDesc">GeForce NOW の最大ストリーミングビットレートを設定します（注：回線や端末の性能が低い場合、ビットレートを下げると改善することがあります）。</string>
+    <string name="GfnBitrateDesc">GeForce NOW の最大ストリーミングビットレートを設定します。0 にすると自動になります（注：回線や端末の性能が低い場合、ビットレートを下げると改善することがあります）。</string>
     <string name="GfnBitrateTitle">ビットレート</string>
     <string name="GfnFpsDesc">GeForce NOW でリクエストするストリーミングフレームレートを設定します。120 FPS は GeForce NOW の Ultimate メンバーシップと 120 Hz のディスプレイが必要です。1440p・120 FPS では約 35 Mbps が推奨されています。</string>
     <string name="GfnFps120NeedsDisplay">120 FPS（120 Hz のディスプレイが必要）</string>
