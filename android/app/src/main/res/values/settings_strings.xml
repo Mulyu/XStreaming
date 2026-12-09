@@ -34,7 +34,7 @@
     <string name="GamepadSettings">Gamepad</string>
     <string name="GfnAccountSignedOutDesc">Not signed in — tap to sign in</string>
     <string name="GfnAccountTitle">GeForce NOW account</string>
-    <string name="GfnBitrateDesc">Set the maximum streaming bitrate for GeForce NOW (Note: a lower bitrate can help on weaker networks or devices).</string>
+    <string name="GfnBitrateDesc">Set the maximum streaming bitrate for GeForce NOW. 0 means Auto (Note: a lower bitrate can help on weaker networks or devices).</string>
     <string name="GfnBitrateTitle">Bitrate</string>
     <string name="GfnFpsDesc">Set the streaming frame rate requested from GeForce NOW. 120 FPS needs a GeForce NOW Ultimate membership and a 120 Hz display; GeForce NOW recommends about 35 Mbps for 1440p at 120 FPS.</string>
     <string name="GfnFps120NeedsDisplay">120 FPS (needs a 120 Hz display)</string>
