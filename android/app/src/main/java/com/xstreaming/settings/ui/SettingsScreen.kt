@@ -908,12 +908,14 @@ private fun GfnLane(
         )
     }
     // H.265 / AV1 are offered only when this device decodes them in hardware.
-    ChoiceRow(
+    // Only worth a row when the device offers more than H.264.
+    val codecOptions = GfnCodecSupport.offeredHere(settings.gfnCodec)
+    if (codecOptions.size > 1) ChoiceRow(
         title = stringResource(R.string.Codec),
         description = stringResource(
             R.string.if_your_device_supports_newer_codecs_it_can_reduce_the_video_bandwidth_requirements,
         ),
-        options = GfnCodecSupport.offeredHere(settings.gfnCodec).map {
+        options = codecOptions.map {
             SettingOption(it, if (it == "H264") "H.264" else if (it == "H265") "H.265" else it)
         },
         value = GfnSettingsMapping.normalizeCodec(settings.gfnCodec),
