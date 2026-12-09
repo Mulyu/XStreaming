@@ -321,6 +321,7 @@ class XcloudWebRtcClient(
         }
         if (micTrack != null) {
             micTrack?.setEnabled(true)
+            com.xstreaming.gfn.GfnWebRtcFactory.setMicrophoneMute(false)
             renegotiate()
             return true
         }
@@ -334,6 +335,7 @@ class XcloudWebRtcClient(
             val track = factory.createAudioTrack("xcloud_mic", source)
             track.setEnabled(true)
             sender.setTrack(track, false)
+            com.xstreaming.gfn.GfnWebRtcFactory.setMicrophoneMute(false)
             micSource = source
             micTrack = track
             renegotiate()
@@ -346,6 +348,9 @@ class XcloudWebRtcClient(
     fun stopMic() {
         val track = micTrack
         val source = micSource
+        // Silence first: nothing may reach the network or the recorder once the user turned the mic off.
+        runCatching { track?.setEnabled(false) }
+        com.xstreaming.gfn.GfnWebRtcFactory.setMicrophoneMute(true)
         micTrack = null
         micSource = null
         try {

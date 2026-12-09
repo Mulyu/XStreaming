@@ -31,7 +31,7 @@ import org.webrtc.audio.JavaAudioDeviceModule
  * the RN app's MainApplication gave react-native-webrtc).
  */
 object GfnWebRtcFactory {
-    private class Built(val factory: PeerConnectionFactory, val stereo: Boolean)
+    private class Built(val factory: PeerConnectionFactory, val stereo: Boolean, val adm: JavaAudioDeviceModule)
 
     @Volatile
     private var built: Built? = null
@@ -51,8 +51,8 @@ object GfnWebRtcFactory {
         built?.let { if (it.stereo == stereo) return it.factory }
         synchronized(lock) {
             built?.let { if (it.stereo == stereo) return it.factory }
-            val created = build(appContext, stereo)
-            built = Built(created, stereo)
+            val (created, adm) = build(appContext, stereo)
+            built = Built(created, stereo, adm)
             return created
         }
     }
@@ -67,7 +67,16 @@ object GfnWebRtcFactory {
 
     fun eglContext(): EglBase.Context? = EglUtils.getRootEglBaseContext()
 
-    private fun build(appContext: Context, stereoEnabled: Boolean): PeerConnectionFactory {
+    /**
+     * Mutes (true) or unmutes the microphone capture of the shared audio device. Starts muted: even
+     * if the platform keeps the recorder open after the user switches the mic off, what it reads is
+     * silence, never speech, until the mic is switched on again.
+     */
+    fun setMicrophoneMute(mute: Boolean) {
+        built?.adm?.let { runCatching { it.setMicrophoneMute(mute) } }
+    }
+
+    private fun build(appContext: Context, stereoEnabled: Boolean): Pair<PeerConnectionFactory, JavaAudioDeviceModule> {
         if (!initialized) {
             Diagnostics.trace("webrtc", "factory: initialize (loads the native library)")
             PeerConnectionFactory.initialize(
@@ -107,7 +116,13 @@ object GfnWebRtcFactory {
             .setUseLowLatency(true)
             .setUseStereoInput(stereoEnabled)
             .setUseStereoOutput(stereoEnabled)
+            // Logged so a log shows whether the recorder is open while the mic is off.
+            .setAudioRecordStateCallback(object : JavaAudioDeviceModule.AudioRecordStateCallback {
+                override fun onWebRtcAudioRecordStart() = Diagnostics.trace("webrtc", "audio record: started")
+                override fun onWebRtcAudioRecordStop() = Diagnostics.trace("webrtc", "audio record: stopped")
+            })
             .createAudioDeviceModule()
+        adm.setMicrophoneMute(true)
 
         Diagnostics.trace("webrtc", "factory: creating the PeerConnectionFactory")
         val built = PeerConnectionFactory.builder()
@@ -115,8 +130,8 @@ object GfnWebRtcFactory {
             .setVideoDecoderFactory(decoderFactory)
             .setAudioDeviceModule(adm)
             .createPeerConnectionFactory()
-        adm.release()
+        // The module stays referenced for setMicrophoneMute; the factory holds its own native ref.
         Diagnostics.trace("webrtc", "factory: ready")
-        return built
+        return built to adm
     }
 }
