@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.core.ui.sliderKeys
 import com.xstreaming.core.ui.tvFocusRing
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -491,7 +492,14 @@ fun InlineSliderRow(
                 },
                 valueRange = min..max,
                 steps = steps,
-                modifier = Modifier.fillMaxWidth().tvFocusRing(RoundedCornerShape(8.dp)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // A gamepad or remote moves it a step per press; touch drags as above.
+                    .sliderKeys { direction ->
+                        local = (local + direction * step).coerceIn(min, max)
+                        onChange(local)
+                    }
+                    .tvFocusRing(RoundedCornerShape(8.dp)),
                 colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
             )
             if (description != null) {
