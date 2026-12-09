@@ -58,12 +58,12 @@ class StreamGameSettingsTest {
         var s = defaultSettings
         var stored = StreamGameSettings()
         val seen = mutableListOf<String>()
-        repeat(7) {
+        repeat(11) {
             stored = StreamSettingRows.cycle(StreamSettingId.GFN_BITRATE, s, stored, listOf("H264"))
             s = stored.applyTo(defaultSettings)
             seen += if (s.gfnBitrateMode == "custom") "${s.gfnBitrate.toInt()}" else "auto"
         }
-        assertEquals(listOf("10", "20", "30", "40", "50", "auto", "10"), seen)
+        assertEquals(listOf("10", "20", "30", "40", "50", "75", "100", "125", "150", "auto", "10"), seen)
     }
 
     @Test
