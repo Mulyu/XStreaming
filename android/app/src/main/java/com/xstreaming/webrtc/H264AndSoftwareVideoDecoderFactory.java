@@ -25,10 +25,11 @@ import java.util.List;
  * - In software: VP8, VP9, AV1
  */
 public class H264AndSoftwareVideoDecoderFactory implements VideoDecoderFactory {
-    private static final String[] HARDWARE_ONLY = {"H265", "AV1"};
+    // H265 is deliberately not offered: the bundled libwebrtc cannot receive it (see GfnCodecSupport).
+    private static final String[] HARDWARE_ONLY = {"AV1"};
 
     private static boolean isHardwareCodec(String name) {
-        return name.equalsIgnoreCase("H264") || name.equalsIgnoreCase("H265") || name.equalsIgnoreCase("AV1");
+        return name.equalsIgnoreCase("H264") || name.equalsIgnoreCase("AV1");
     }
 
     /** True when the device's hardware decoder factory advertises [name] (H265 / AV1). */

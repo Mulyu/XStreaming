@@ -5,12 +5,12 @@ import com.xstreaming.webrtc.H264AndSoftwareVideoDecoderFactory
 /** Which GeForce NOW video codecs this device can decode in hardware (H.264 always). */
 object GfnCodecSupport {
     /**
-     * H.265 / AV1 are held back: a session answered with H.265 crashed the app natively (SIGSEGV,
-     * null dereference) a few seconds after connecting, before the decoder was even created (log of
-     * 2026-12-09 15:14, Galaxy SC-55C). Until the receive path is proven on device they are neither
-     * offered nor used; whatever is stored falls back to H.264.
+     * H.265 stays held back: the bundled libwebrtc has no H.265 RTP receive path, and an H.265
+     * session crashed the app natively (SIGSEGV) seconds after connecting (log of 2026-12-09
+     * 15:14, Galaxy SC-55C). AV1 is offered only with a hardware decoder: the library does have an
+     * AV1 receive path, while its software (dav1d) decoder aborted the process.
      */
-    const val H26X_AV1_VERIFIED = false
+    const val H265_VERIFIED = false
 
     /** The codecs to offer: H.264 plus whichever of H.265/AV1 the device decodes, and [current] so a stored choice stays visible. */
     fun offered(hevc: Boolean, av1: Boolean, current: String): List<String> =
@@ -23,9 +23,8 @@ object GfnCodecSupport {
      * WebRTC negotiation uses, so an option shown here is one the answer can really pick.
      */
     fun hasHardwareDecoder(mime: String): Boolean {
-        if (!H26X_AV1_VERIFIED) return false
         val name = when (mime.lowercase()) {
-            "video/hevc" -> "H265"
+            "video/hevc" -> if (H265_VERIFIED) "H265" else return false
             "video/av01" -> "AV1"
             else -> return false
         }
@@ -42,8 +41,7 @@ object GfnCodecSupport {
     }
 
     fun offeredHere(current: String): List<String> {
-        // With the codecs held back there is nothing to choose: H.264 only, whatever is stored.
-        if (!H26X_AV1_VERIFIED) return listOf("H264")
-        return offered(hasHardwareDecoder("video/hevc"), hasHardwareDecoder("video/av01"), current)
+        // A stored H.265 is not kept visible: it is held back and runs as H.264.
+        return offered(hasHardwareDecoder("video/hevc"), hasHardwareDecoder("video/av01"), if (current.equals("AV1", true)) current else "H264")
     }
 }

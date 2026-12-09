@@ -918,7 +918,7 @@ private fun GfnLane(
         options = codecOptions.map {
             SettingOption(it, if (it == "H264") "H.264" else if (it == "H265") "H.265" else it)
         },
-        value = GfnSettingsMapping.normalizeCodec(settings.gfnCodec),
+        value = GfnSettingsMapping.normalizeCodec(settings.gfnCodec).takeIf { it in codecOptions } ?: "H264",
         onChange = { v -> update { it.copy(gfnCodec = v) } },
         accent = GfnAccent,
     )
