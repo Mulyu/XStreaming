@@ -79,6 +79,46 @@ object Palette {
         val iron = Color(0xFF434A54)
     }
 
+    // Drawn controller skins (Settings > Controller skin). Fixed because they depict a physical pad.
+    object PadMetal {
+        val faceHi = Color(0xFF4A4E56)
+        val faceMid = Color(0xFF23262B)
+        val faceLo = Color(0xFF121316)
+        val rim = Color(0xFF6B707A)
+        val glyph = Color(0xFFAAB0BA)
+        val label = Color(0xFF9AA0AA)
+        val arrow = Color(0xFF8D939D)
+        val barTop = Color(0xFF40444B)
+        val barBottom = Color(0xFF1A1C20)
+        val barRim = Color(0xFF5F646D)
+        val socketRing = Color(0xFF5A5F68)
+        val wellHi = Color(0xFF0C0D0F)
+        val wellLo = Color(0xFF1D1F23)
+        val wellRim = Color(0xFF2B2E33)
+        val wellRing = Color(0xFF3A3E45)
+        val capHi = Color(0xFF6A6F78)
+        val capMid = Color(0xFF2A2D33)
+        val capLo = Color(0xFF17181B)
+        val litHi = Color(0xFFFF6A82)
+        val litMid = Color(0xFFB3122F)
+        val litLo = Color(0xFF4D0715)
+        val lit = Color(0xFFFF4A68)
+    }
+
+    object PadKeycap {
+        val depth = Color(0xFF171A1F)
+        val topHi = Color(0xFF454B55)
+        val topLo = Color(0xFF2F343C)
+        val rim = Color(0xFF59606B)
+        val glyph = Color(0xFFD6DBE3)
+        val wellRim = Color(0xFF3A4049)
+        val plus = Color(0xFF6C7480)
+        val litHi = Color(0xFFFFC24D)
+        val litLo = Color(0xFFF59E0B)
+        val litRim = Color(0xFFFFD27A)
+        val litGlyph = Color(0xFF2A1A00)
+    }
+
     /** Background for a discount badge: the provider's colour, or [sale]. */
     fun saleBadge(provider: StreamProvider?): Color = when (provider) {
         StreamProvider.XBOX -> Provider.xbox

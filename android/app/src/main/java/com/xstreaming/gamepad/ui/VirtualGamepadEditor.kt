@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.xstreaming.R
+import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.tvFocusRing
 import com.xstreaming.core.ui.tvFocusRow
@@ -97,6 +98,8 @@ fun VirtualGamepadEditor(
     // Over a running stream: the game stays visible behind the layout (RN
     // overlay was black at 55%).
     translucent: Boolean = false,
+    // The controller skin chosen in Settings; the layout is shown in it.
+    skin: PadSkin = PadSkin.STANDARD,
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
@@ -104,7 +107,7 @@ fun VirtualGamepadEditor(
     ) {
         val surfaceW = maxWidth.value.toDouble()
         val surfaceH = maxHeight.value.toDouble()
-        EditorSurface(store, profileName, profileLabel, surfaceW, surfaceH, onSave, onCancel, onResetToDefault)
+        EditorSurface(store, profileName, profileLabel, surfaceW, surfaceH, onSave, onCancel, onResetToDefault, skin)
     }
 }
 
@@ -120,6 +123,7 @@ private fun EditorSurface(
     onSave: (GamepadEditorResult) -> Unit,
     onCancel: () -> Unit,
     onResetToDefault: (() -> Unit)?,
+    skin: PadSkin,
 ) {
     var buttons by remember { mutableStateOf<List<ButtonConfig>>(emptyList()) }
     var swipe by remember { mutableStateOf(SwipeConfig()) }
@@ -246,7 +250,7 @@ private fun EditorSurface(
                         if (button.isKey) {
                             KeyChipFace(button.keyLabel ?: "?", bw, bh, scale)
                         } else {
-                            PadButtonFace(button.name, scale)
+                            PadButtonFace(button.name, scale, skin = skin)
                         }
                     }
                 }

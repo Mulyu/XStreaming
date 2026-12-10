@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.xstreaming.app.AppContainer
+import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.gamepad.model.GameMapDraft
 import com.xstreaming.gamepad.model.GamepadProfileStore
 import com.xstreaming.gamepad.ui.GameMapDetailScreen
@@ -41,9 +43,11 @@ fun CustomGamepadEntry(container: AppContainer, onBack: () -> Unit) {
     val profile = remember(store) { store.defaultProfile() }
     LandscapeImmersive()
     BackHandler(onBack = onBack)
+    val settings by container.settings.settings.collectAsState()
     VirtualGamepadEditor(
         store = store,
         profileName = profile,
+        skin = PadSkin.fromKey(settings.padSkin),
         onSave = { result ->
             store.saveEditorResult(GamepadProfileStore.DEFAULT_PROFILE, result)
             onBack()

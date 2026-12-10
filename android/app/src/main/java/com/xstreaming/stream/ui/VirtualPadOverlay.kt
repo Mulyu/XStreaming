@@ -33,11 +33,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
+import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.gamepad.model.ButtonConfig
 import com.xstreaming.gamepad.model.GamepadLayout
 import com.xstreaming.gamepad.ui.GamepadArt
 import com.xstreaming.gamepad.ui.PadButtonFace
+import com.xstreaming.gamepad.ui.PadSkinPainter
+import com.xstreaming.gamepad.ui.PadSkinPainters
+import com.xstreaming.gamepad.ui.PadSkinSpec
 
 /** What a finger did on one on-screen control, in that control's own px coordinates. */
 private interface PadTouchHandler {
@@ -99,6 +103,7 @@ internal fun VirtualPadOverlay(
     onSwipe: (dx: Float, dy: Float) -> Unit,
     onSwipeEnd: () -> Unit,
     opacity: Float = DEFAULT_OPACITY,
+    skin: PadSkin = PadSkin.STANDARD,
 ) {
     val free = joystickMode != 0
     val shown = layout.filter { it.isShown && !it.isKey }
@@ -111,6 +116,7 @@ internal fun VirtualPadOverlay(
                     handleRadiusPx = FREE_LEFT_HANDLE,
                     onStick = onStick,
                     onStickPress = onStickPress,
+                    skin = skin,
                     modifier = Modifier.fillMaxWidth(0.5f).fillMaxHeight().align(Alignment.TopStart),
                 )
             }
@@ -121,6 +127,7 @@ internal fun VirtualPadOverlay(
                     handleRadiusPx = FREE_RIGHT_HANDLE,
                     onStick = onStick,
                     onStickPress = onStickPress,
+                    skin = skin,
                     modifier = Modifier.fillMaxWidth(0.5f).fillMaxHeight().align(Alignment.TopEnd),
                 )
             }
@@ -140,13 +147,18 @@ internal fun VirtualPadOverlay(
             when {
                 button.name == GamepadLayout.SWIPE_AIM_NAME -> Unit
                 button.isStick -> if (!free) {
+                    // A skin draws its own socket; the standard art sits on a round white disc.
+                    val socket = if (skin == PadSkin.STANDARD) {
+                        Modifier.clip(CircleShape).background(Palette.white.copy(alpha = 0.5f))
+                    } else {
+                        Modifier
+                    }
                     Box(
                         Modifier
                             .offset(button.x.dp, button.y.dp)
                             .size(FIXED_STICK_DP.dp)
                             .alpha(opacity)
-                            .clip(CircleShape)
-                            .background(Palette.white.copy(alpha = 0.5f)),
+                            .then(socket),
                     ) {
                         VirtualStick(
                             right = button.name == ButtonConfig.RIGHT_STICK,
@@ -154,6 +166,8 @@ internal fun VirtualPadOverlay(
                             handleRadiusPx = FIXED_HANDLE,
                             onStick = onStick,
                             onStickPress = onStickPress,
+                            skin = skin,
+                            fixedSocket = true,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -162,6 +176,7 @@ internal fun VirtualPadOverlay(
                     button = button,
                     looping = button.name in looping,
                     opacity = opacity,
+                    skin = skin,
                     onPressIn = onPressIn,
                     onPressOut = onPressOut,
                 )
@@ -175,6 +190,7 @@ private fun PadButton(
     button: ButtonConfig,
     looping: Boolean,
     opacity: Float,
+    skin: PadSkin,
     onPressIn: (String) -> Unit,
     onPressOut: (String) -> Unit,
 ) {
@@ -220,10 +236,10 @@ private fun PadButton(
             .padTouches(handler),
     ) {
         val pressedArt = pressedDrawable(name)
-        if (pressed && pressedArt != null) {
+        if (skin == PadSkin.STANDARD && pressed && pressedArt != null) {
             Image(painter = painterResource(pressedArt), contentDescription = name, modifier = Modifier.fillMaxSize())
         } else {
-            PadButtonFace(name = name, scale = scale, pressed = pressed)
+            PadButtonFace(name = name, scale = scale, pressed = pressed, skin = skin)
         }
         if (looping && GamepadLayout.isMacroButtonName(name)) {
             Box(
@@ -243,7 +259,9 @@ private fun VirtualStick(
     handleRadiusPx: Float,
     onStick: (right: Boolean, x: Float, y: Float) -> Unit,
     onStickPress: (right: Boolean, pressed: Boolean) -> Unit,
+    skin: PadSkin,
     modifier: Modifier,
+    fixedSocket: Boolean = false,
 ) {
     val config = ViewConfiguration.get(LocalContext.current)
     val stick by rememberUpdatedState(onStick)
@@ -305,14 +323,49 @@ private fun VirtualStick(
     }
     val base = painterResource(R.drawable.control_analog_stick_base)
     val knob = painterResource(R.drawable.control_analog_stick_handle)
+    val skinPainter = PadSkinPainters.of(skin)
     Box(modifier.padTouches(handler)) {
         Canvas(Modifier.fillMaxSize()) {
+            if (skinPainter != null) {
+                drawSkinnedStick(skinPainter, drawn, radiusPx, handleRadiusPx, fixedSocket)
+                return@Canvas
+            }
             val (center, handle) = drawn ?: return@Canvas
             val outer = radiusPx + handleRadiusPx
             drawPainterAt(base, center, outer)
             drawPainterAt(knob, Offset(center.x + handle.x * radiusPx, center.y + handle.y * radiusPx), handleRadiusPx)
         }
     }
+}
+
+/**
+ * A skin's stick. A free stick is drawn like the standard art: where the finger landed, only
+ * while it is down. A fixed one is a socket that is always there, its cap moving inside it.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSkinnedStick(
+    painter: PadSkinPainter,
+    drawn: Pair<Offset, Offset>?,
+    radiusPx: Float,
+    handleRadiusPx: Float,
+    fixedSocket: Boolean,
+) {
+    if (fixedSocket) {
+        val outer = size.minDimension / 2
+        val capRadius = outer * PadSkinSpec.FIXED_CAP_FRACTION
+        val travel = PadSkinSpec.fixedCapTravel(outer, capRadius)
+        val handle = drawn?.second ?: Offset.Zero
+        painter.stick(this, center, outer, Offset(center.x + handle.x * travel, center.y + handle.y * travel), capRadius, drawn != null)
+        return
+    }
+    val (touch, handle) = drawn ?: return
+    painter.stick(
+        this,
+        touch,
+        radiusPx + handleRadiusPx,
+        Offset(touch.x + handle.x * radiusPx, touch.y + handle.y * radiusPx),
+        handleRadiusPx,
+        active = true,
+    )
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPainterAt(

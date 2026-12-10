@@ -125,6 +125,27 @@ class SettingsE2eTest {
     }
 
     @Test
+    fun padSkinDefaultsToStandardAndRoundTripsUnderItsOwnKey() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // An older blob without the key keeps today's artwork.
+        e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
+        assertEquals("standard", getSettings(context).padSkin)
+        assertEquals(250.0, getSettings(context).pollingRate, 0.0)
+
+        saveSettings(context, getSettings(context).copy(padSkin = "keycap"))
+        assertEquals("keycap", getSettings(context).padSkin)
+        assertTrue(e2e.store.getString("user.settings")!!.contains("\"pad_skin\":\"keycap\""))
+
+        // A hand-edited or removed skin falls back to standard.
+        e2e.store.putString("user.settings", """{"pad_skin":"angular"}""")
+        assertEquals("standard", getSettings(context).padSkin)
+
+        saveSettings(context, getSettings(context).copy(padSkin = "dark_metal"))
+        resetSettings(context)
+        assertEquals("standard", getSettings(context).padSkin)
+    }
+
+    @Test
     fun sessionTimePositionDefaultsToTopRightAndRoundTrips() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         e2e.store.putString("user.settings", """{"polling_rate":250.0}""")
