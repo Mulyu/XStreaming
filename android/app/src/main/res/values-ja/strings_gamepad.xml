@@ -112,7 +112,7 @@
     <string name="gamepad_mouse_2">右クリック</string>
     <string name="gamepad_mouse_3">戻るボタン</string>
     <string name="gamepad_mouse_4">進むボタン</string>
-    <string name="gamepad_grid">グリッド</string>
+    <string name="gamepad_skin">スキン</string>
     <string name="gamepad_cover">カバー画面</string>
     <string name="gamepad_map_detail_press">割り当て先のボタン（下）として使う、コントローラーのボタンを押してください:</string>
     <string name="gamepad_map_detail_after">割り当てが終わると、この画面は自動で閉じます</string>

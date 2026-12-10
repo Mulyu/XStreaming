@@ -43,7 +43,6 @@ import com.xstreaming.core.ui.FilterPill
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.PillGroupDivider
 import com.xstreaming.core.ui.TabHeader
-import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.UiMode
 import com.xstreaming.core.ui.rememberIsTelevision
@@ -268,18 +267,6 @@ private fun CommonLane(
         ),
         value = settings.trailerAutoplay,
         onChange = { v -> update { it.copy(trailerAutoplay = v) } },
-    )
-    ChoiceRow(
-        title = stringResource(R.string.pad_skin),
-        description = stringResource(R.string.PadSkinDesc),
-        options = listOf(
-            SettingOption(PadSkin.STANDARD.key, stringResource(R.string.pad_skin_standard)),
-            SettingOption(PadSkin.DARK_METAL.key, stringResource(R.string.pad_skin_dark_metal)),
-            SettingOption(PadSkin.LINE.key, stringResource(R.string.pad_skin_line)),
-            SettingOption(PadSkin.KEYCAP.key, stringResource(R.string.pad_skin_keycap)),
-        ),
-        value = PadSkin.fromKey(settings.padSkin).key,
-        onChange = { v -> update { it.copy(padSkin = v) } },
     )
 
     SectionLabel(stringResource(R.string.GamepadSettings))

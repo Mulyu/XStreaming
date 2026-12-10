@@ -121,7 +121,7 @@
     <string name="trailer_autoplay_wifi">Wi-Fiのみ</string>
     <string name="trailer_autoplay_always">常に再生</string>
     <string name="pad_skin">コントローラーのスキン</string>
-    <string name="PadSkinDesc">プレイ中の画面上のコントローラーの見た目を選びます。変わるのは描き方だけで、ボタンの位置や大きさはそのままです。次回のストリーム開始時から反映されます。</string>
+    <string name="PadSkinDesc">画面上のコントローラーの見た目を選びます。変わるのは描き方だけで、ボタンの位置や大きさはそのままです。</string>
     <string name="pad_skin_standard">標準</string>
     <string name="pad_skin_dark_metal">ダークメタル</string>
     <string name="pad_skin_line">ラインアート</string>

@@ -41,6 +41,5 @@
     <string name="gamepad_wait">Esperar</string>
     <string name="gamepad_warning">Aviso</string>
     <string name="gamepad_joystick_title">Diseño de joystick virtual</string>
-    <string name="gamepad_grid">Cuadrícula</string>
     <string name="gamepad_cover">Pantalla exterior</string>
 </resources>

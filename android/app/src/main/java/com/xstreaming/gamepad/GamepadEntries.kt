@@ -48,6 +48,7 @@ fun CustomGamepadEntry(container: AppContainer, onBack: () -> Unit) {
         store = store,
         profileName = profile,
         skin = PadSkin.fromKey(settings.padSkin),
+        onSkinChange = { skin -> container.settings.update { it.copy(padSkin = skin.key) } },
         onSave = { result ->
             store.saveEditorResult(GamepadProfileStore.DEFAULT_PROFILE, result)
             onBack()
