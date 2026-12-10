@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,6 +97,7 @@ internal fun VirtualPadOverlay(
     joystickMode: Int,
     looping: Set<String>,
     swipeAim: Boolean,
+    latched: Set<String> = emptySet(),
     onPressIn: (String) -> Unit,
     onPressOut: (String) -> Unit,
     onStick: (right: Boolean, x: Float, y: Float) -> Unit,
@@ -175,6 +177,7 @@ internal fun VirtualPadOverlay(
                 else -> PadButton(
                     button = button,
                     looping = button.name in looping,
+                    latched = button.name in latched,
                     opacity = opacity,
                     skin = skin,
                     onPressIn = onPressIn,
@@ -189,6 +192,7 @@ internal fun VirtualPadOverlay(
 private fun PadButton(
     button: ButtonConfig,
     looping: Boolean,
+    latched: Boolean,
     opacity: Float,
     skin: PadSkin,
     onPressIn: (String) -> Unit,
@@ -235,12 +239,15 @@ private fun PadButton(
             .alpha(opacity)
             .padTouches(handler),
     ) {
+        // A latched toggle-hold button stays drawn lit, in every skin, until it is tapped off.
+        val lit = pressed || latched
         val pressedArt = pressedDrawable(name)
-        if (skin == PadSkin.STANDARD && pressed && pressedArt != null) {
+        if (skin == PadSkin.STANDARD && lit && pressedArt != null) {
             Image(painter = painterResource(pressedArt), contentDescription = name, modifier = Modifier.fillMaxSize())
         } else {
-            PadButtonFace(name = name, scale = scale, pressed = pressed, skin = skin)
+            PadButtonFace(name = name, scale = scale, pressed = lit, skin = skin)
         }
+        if (latched) LatchedMark()
         if (looping && GamepadLayout.isMacroButtonName(name)) {
             Box(
                 Modifier
@@ -249,6 +256,18 @@ private fun PadButton(
             )
         }
     }
+}
+
+/** A small dot on a toggle-hold button that is latched on, so "on" never looks like a plain press. */
+@Composable
+private fun BoxScope.LatchedMark() {
+    Box(
+        Modifier
+            .align(Alignment.TopEnd)
+            .size(10.dp)
+            .background(Palette.accent, CircleShape)
+            .border(1.5.dp, Palette.onAccent, CircleShape),
+    )
 }
 
 /** Port of touchcontrols/AnalogStickView: drawn where the finger landed while it is down. */

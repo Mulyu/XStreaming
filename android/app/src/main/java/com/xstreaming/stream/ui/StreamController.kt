@@ -233,6 +233,10 @@ internal class StreamController(
     var padLooping by mutableStateOf<Set<String>>(emptySet())
         private set
 
+    /** Toggle-hold buttons latched on now (every skin draws them lit). */
+    var padLatched by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     /** Swipe-aim's activation (always / while LT or LB held) is met now. */
     var swipeAimGate by mutableStateOf(false)
         private set
@@ -271,6 +275,7 @@ internal class StreamController(
     ).also {
         it.vibration = true
         it.onLooping = { names -> padLooping = names }
+        it.onLatched = { names -> padLatched = names }
         it.onSwipeGate = { gate -> swipeAimGate = gate }
     }
 

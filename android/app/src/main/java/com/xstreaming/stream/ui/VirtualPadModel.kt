@@ -95,6 +95,11 @@ class VirtualPadEngine(
     /** Macro buttons whose sequence keeps repeating (drawn with a ring). */
     var onLooping: (Set<String>) -> Unit = {}
 
+    /** Toggle-hold buttons latched on, on every change of them (drawn lit). */
+    var onLatched: (Set<String>) -> Unit = {}
+
+    private var lastLatched: Set<String> = emptySet()
+
     private var buttons = 0
     private var leftTrigger = 0f
     private var rightTrigger = 0f
@@ -135,6 +140,7 @@ class VirtualPadEngine(
         turboNames = layout.filter { it.turbo == true }.map { it.name }.toSet()
         holdNames = layout.filter { it.holdToggle == true }.map { it.name }.toSet()
         macroConfigs = layout.filter { GamepadLayout.isMacroButtonName(it.name) }.associateBy { it.name }
+        notifyLatched()
     }
 
     // ---- buttons ----
@@ -505,7 +511,18 @@ class VirtualPadEngine(
         }
     }
 
-    private fun emit() = onFrame(frame())
+    private fun emit() {
+        onFrame(frame())
+        notifyLatched()
+    }
+
+    private fun notifyLatched() {
+        val latched = holdNames.filterTo(HashSet()) { isOn(it) }
+        if (latched != lastLatched) {
+            lastLatched = latched
+            onLatched(latched)
+        }
+    }
 
     private fun buzz(ms: Long) {
         if (vibration) haptic(ms)
