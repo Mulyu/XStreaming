@@ -132,7 +132,9 @@ object StoreLogic {
             rows += StoreRow(
                 id = productId,
                 rank = index + 1,
-                title = title?.title ?: extra!!.title,
+                // The edition's own name as the Store lists it ("... 無料スターターパック"); the catalog's name
+                // is for the game as a whole and would hide which edition this row (and its price) is.
+                title = fromBrowse?.title?.takeIf { it.isNotBlank() } ?: title?.title ?: extra!!.title,
                 imageUrl = if (title != null) title.imageUrl else extra!!.imageUrl,
                 price = price?.takeUnless { free }?.let { StorePrice.formatPrice(it.listPrice, it.currencyCode) },
                 free = free,

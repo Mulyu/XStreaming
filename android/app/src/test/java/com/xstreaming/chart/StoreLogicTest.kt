@@ -81,6 +81,16 @@ class StoreLogicTest {
         assertEquals(50, row.discountPercent)
     }
 
+    @Test fun showsTheEditionNameFromTheBrowseResponseOverTheCatalogGameName() {
+        val lookup = StoreLogic.xcloudByProductId(listOf(xbox("AAA", "007 First Light")))
+        val inline = mapOf("AAA" to XboxInline(title = "007 First Light - Free Starter Pack", price = PriceInfo(0.0, 0.0, "JPY", false)))
+        val row = StoreLogic.buildXboxStoreRows(listOf("AAA"), lookup, emptyMap(), inline = inline).single()
+        assertEquals("007 First Light - Free Starter Pack", row.title)
+        assertTrue(row.free)
+        // Without a browse name the catalog's is used.
+        assertEquals("007 First Light", StoreLogic.buildXboxStoreRows(listOf("AAA"), lookup, emptyMap()).single().title)
+    }
+
     @Test fun omitsTheOriginalWithoutARealDiscount() {
         val lookup = StoreLogic.xcloudByProductId(listOf(xbox("AAA", "Game A")))
         val prices = mapOf("AAA" to PriceInfo(10.0, 10.0, "USD", onSale = false, saleEndDate = null))
