@@ -83,16 +83,18 @@ private fun DrawScope.drawArrow(dir: PadDirection, c: Offset, m: Float, color: C
     drawPath(path, color)
 }
 
-/** An open ">" in a D-pad arm's box, pointing the arm's way. */
-private fun DrawScope.drawChevron(dir: PadDirection, c: Offset, m: Float, color: Color, width: Float) {
-    val tip = Offset(c.x + dir.dx * m * 0.3f, c.y + dir.dy * m * 0.3f)
-    val back = Offset(c.x - dir.dx * m * 0.05f, c.y - dir.dy * m * 0.05f)
-    val px = -dir.dy * m * 0.25f
-    val py = dir.dx * m * 0.25f
+/** An outlined triangle, centred in a D-pad arm's circle, pointing the arm's way. */
+private fun DrawScope.drawTriangleOutline(dir: PadDirection, c: Offset, m: Float, color: Color, width: Float) {
+    val half = m * 0.15f
+    val tip = Offset(c.x + dir.dx * half * 1.15f, c.y + dir.dy * half * 1.15f)
+    val base = Offset(c.x - dir.dx * half * 0.85f, c.y - dir.dy * half * 0.85f)
+    val px = -dir.dy * half * 1.05f
+    val py = dir.dx * half * 1.05f
     val path = Path().apply {
-        moveTo(back.x + px, back.y + py)
-        lineTo(tip.x, tip.y)
-        lineTo(back.x - px, back.y - py)
+        moveTo(tip.x, tip.y)
+        lineTo(base.x + px, base.y + py)
+        lineTo(base.x - px, base.y - py)
+        close()
     }
     drawPath(path, color, style = roundStroke(width))
 }
@@ -237,8 +239,11 @@ private object LinePainter : PadSkinPainter {
                 drawCircle(outline, r, c, style = roundStroke(width))
                 PadSkinSpec.icon(name)?.let { drawIcon(it, c, r, labelColor(PadShape.SMALL, pressed), width) }
             }
-            PadShape.DPAD -> PadSkinSpec.direction(name)?.let {
-                drawChevron(it, c, side, outline, if (pressed) width * 2 else width)
+            PadShape.DPAD -> {
+                val r = side * 0.4f
+                if (pressed) drawCircle(ink.copy(alpha = FILL), r, c)
+                drawCircle(outline, r, c, style = roundStroke(width))
+                PadSkinSpec.direction(name)?.let { drawTriangleOutline(it, c, side, outline, width) }
             }
             PadShape.BAR -> {
                 val top = side * 0.22f
