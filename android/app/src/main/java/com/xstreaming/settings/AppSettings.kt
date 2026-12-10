@@ -2,6 +2,7 @@ package com.xstreaming.settings
 
 import android.content.Context
 import com.xstreaming.core.data.MmkvDefault
+import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.UiMode
 import com.google.gson.Gson
@@ -74,6 +75,8 @@ data class Settings(
     @SerializedName("session_time_position") val sessionTimePosition: String = SessionTimePosition.DEFAULT,
     /** Title-detail trailer autoplay: "off" | "wifi" (not on a metered connection) | "always". */
     @SerializedName("trailer_autoplay") val trailerAutoplay: String = "wifi",
+    /** Look of the on-screen controller: a [PadSkin] key. Additive key; absent means "standard". */
+    @SerializedName("pad_skin") val padSkin: String = PadSkin.DEFAULT.key,
 )
 
 val defaultSettings = Settings(
@@ -228,6 +231,7 @@ private fun mergeWithDefaults(json: JsonObject): Settings {
         stereoAudio = bool("stereo_audio", defaultSettings.stereoAudio),
         uiMode = str("ui_mode", defaultSettings.uiMode),
         trailerAutoplay = str("trailer_autoplay", defaultSettings.trailerAutoplay),
+        padSkin = PadSkin.fromKey(str("pad_skin", defaultSettings.padSkin)).key,
         // An older blob only has the boolean `show_session_time`: false meant "off".
         sessionTimePosition = if (json.has("session_time_position")) {
             SessionTimePosition.resolve(str("session_time_position", SessionTimePosition.DEFAULT))

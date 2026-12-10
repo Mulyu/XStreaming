@@ -35,6 +35,7 @@ import com.xstreaming.app.AppContainer
 import androidx.compose.ui.res.stringResource
 import com.xstreaming.R
 import com.xstreaming.stream.StreamSettingId
+import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.core.ui.SessionTimePosition
 import com.xstreaming.core.ui.isTelevision
@@ -74,6 +75,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
     StreamWindowEffect(isTv)
 
     val settings by container.settings.settings.collectAsState()
+    val padSkin = PadSkin.fromKey(settings.padSkin)
     val bindings by container.inputBindings.bindings.collectAsState()
 
     // Physical gamepad / keyboard / mouse.
@@ -184,7 +186,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
         }
 
         if (streaming && controller.inputMode == StreamInputMode.GAMEPAD && !controller.padEditorOpen) {
-            VirtualPadLayer(controller)
+            VirtualPadLayer(controller, padSkin)
         }
 
         // GFN Native touch: the profile's key buttons and the on-screen keyboard over the picture.
@@ -289,6 +291,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                 onCancel = controller::closePadEditor,
                 onResetToDefault = if (controller.gameProfileKey.isNotEmpty()) controller::resetPadProfile else null,
                 translucent = true,
+                skin = padSkin,
             )
         }
     }
@@ -300,7 +303,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
  * profile is saved.
  */
 @Composable
-private fun VirtualPadLayer(controller: StreamController) {
+private fun VirtualPadLayer(controller: StreamController, skin: PadSkin) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth.value.toDouble()
         val height = maxHeight.value.toDouble()
@@ -319,6 +322,7 @@ private fun VirtualPadLayer(controller: StreamController) {
             onStickPress = controller::padStickPress,
             onSwipe = controller::padSwipeMove,
             onSwipeEnd = controller::padSwipeEnd,
+            skin = skin,
         )
     }
 }

@@ -1,10 +1,13 @@
 package com.xstreaming.gamepad.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xstreaming.R
+import com.xstreaming.core.ui.PadSkin
 import com.xstreaming.core.ui.Palette
 import com.xstreaming.gamepad.model.GamepadLayout
 
@@ -103,11 +107,25 @@ object GamepadArt {
     }
 }
 
-/** A pad button's face at its canonical size times [scale]. */
+/**
+ * A pad button's face at its canonical size times [scale], in [skin] (the bundled artwork for
+ * [PadSkin.STANDARD], and for any control a skin does not draw).
+ */
 @Composable
-fun PadButtonFace(name: String, scale: Double, modifier: Modifier = Modifier, pressed: Boolean = false) {
+fun PadButtonFace(
+    name: String,
+    scale: Double,
+    modifier: Modifier = Modifier,
+    pressed: Boolean = false,
+    skin: PadSkin = PadSkin.STANDARD,
+) {
     val (w, h) = GamepadLayout.baseSize(name)
     val sizeMod = modifier.size((w * scale).dp, (h * scale).dp)
+    val painter = PadSkinPainters.of(skin)
+    if (painter != null && PadSkinSpec.shape(name) != PadShape.UNSKINNED) {
+        SkinnedFace(painter, name, scale, pressed, sizeMod)
+        return
+    }
     val drawable = GamepadArt.drawableFor(name)
     when {
         drawable != null -> Image(painter = painterResource(drawable), contentDescription = name, modifier = sizeMod)
@@ -130,6 +148,34 @@ fun PadButtonFace(name: String, scale: Double, modifier: Modifier = Modifier, pr
             contentAlignment = Alignment.Center,
         ) {
             Text(text = GamepadArt.shortLabel(name), color = Palette.white, fontSize = 11.sp)
+        }
+    }
+}
+
+/** One control drawn by a skin: its chrome on a canvas, and its label (if any) centred on top. */
+@Composable
+private fun SkinnedFace(painter: PadSkinPainter, name: String, scale: Double, pressed: Boolean, modifier: Modifier) {
+    val shape = PadSkinSpec.shape(name)
+    val (w, h) = GamepadLayout.baseSize(name)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            if (shape == PadShape.STICK) {
+                // The editor's stand-in for a stick: its idle socket.
+                val outer = size.minDimension / 2
+                painter.stick(this, center, outer, center, outer * PadSkinSpec.FIXED_CAP_FRACTION, active = false)
+            } else {
+                painter.button(this, name, pressed)
+            }
+        }
+        PadSkinSpec.label(name)?.let { label ->
+            Text(
+                text = label,
+                color = painter.labelColor(shape, pressed),
+                fontFamily = painter.labelFont,
+                fontWeight = painter.labelWeight,
+                fontSize = (PadSkinSpec.labelSize(shape) * scale).sp,
+                modifier = Modifier.offset(y = (PadSkinSpec.labelShift(painter.skin, pressed) * minOf(w, h) * scale).dp),
+            )
         }
     }
 }

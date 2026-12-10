@@ -120,6 +120,12 @@
     <string name="trailer_autoplay_off">Off</string>
     <string name="trailer_autoplay_wifi">Wi-Fi only</string>
     <string name="trailer_autoplay_always">Always</string>
+    <string name="pad_skin">Controller skin</string>
+    <string name="PadSkinDesc">How the on-screen controller looks while you play. Only the drawing changes; button positions and sizes stay as laid out. Takes effect at the next stream start.</string>
+    <string name="pad_skin_standard">Standard</string>
+    <string name="pad_skin_dark_metal">Dark metal</string>
+    <string name="pad_skin_line">Line art</string>
+    <string name="pad_skin_keycap">Keycap</string>
     <string name="session_time_position">Remaining time in stream</string>
     <string name="SessionTimePositionDesc">Shows the time left on the stream screen when the service reports it, in the corner you choose.</string>
     <string name="session_time_position_off">Off</string>

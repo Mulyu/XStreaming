@@ -120,6 +120,12 @@
     <string name="trailer_autoplay_off">オフ</string>
     <string name="trailer_autoplay_wifi">Wi-Fiのみ</string>
     <string name="trailer_autoplay_always">常に再生</string>
+    <string name="pad_skin">コントローラーのスキン</string>
+    <string name="PadSkinDesc">プレイ中の画面上のコントローラーの見た目を選びます。変わるのは描き方だけで、ボタンの位置や大きさはそのままです。次回のストリーム開始時から反映されます。</string>
+    <string name="pad_skin_standard">標準</string>
+    <string name="pad_skin_dark_metal">ダークメタル</string>
+    <string name="pad_skin_line">ラインアート</string>
+    <string name="pad_skin_keycap">キーキャップ</string>
     <string name="session_time_position">ストリーム中の残り時間</string>
     <string name="SessionTimePositionDesc">サービスから残り時間が通知されたときに、ストリーム画面の選んだ隅に表示します。</string>
     <string name="session_time_position_off">非表示</string>
