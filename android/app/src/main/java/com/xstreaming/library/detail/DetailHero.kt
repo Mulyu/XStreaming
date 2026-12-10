@@ -83,7 +83,7 @@ internal fun DetailHero(
     var trailerFrame by remember(trailerUrl) { mutableStateOf(false) }
     var trailerOver by remember(trailerUrl) { mutableStateOf(false) }
     val trailerPlay = trailerUrl != null && !trailerOver &&
-        TrailerAutoplay.shouldPlay(true, true, resumed, onScreen, windowFocused, userTouched, animationsOn)
+        TrailerAutoplay.shouldPlay(true, true, resumed, onScreen, windowFocused, userTouched)
     val trailerVisible = trailerFrame && !trailerOver && !userTouched
     val auto = Slideshow.autoAdvance(count, resumed, onScreen, userTouched, animationsOn) && !trailerVisible
     val maxPx = if (isTv) TV_SLIDE_PX else PHONE_SLIDE_PX

@@ -258,13 +258,14 @@ class DetailLogicTest {
 
     // ---- Trailer autoplay ----
 
-    @Test fun trailerPrefersAProgressiveFileThenHlsAndSkipsDashOnly() {
+    @Test fun trailerPrefersAProgressiveFileThenHlsThenDash() {
         val hls = TitleTrailer(hlsUrl = "https://x/a.m3u8", source = MediaSource.STEAM)
         val mp4 = TitleTrailer(mp4Url = "https://x/a.mp4", source = MediaSource.MS_STORE)
         val dash = TitleTrailer(dashUrl = "https://x/a.mpd", source = MediaSource.STEAM)
         assertEquals("https://x/a.mp4", TrailerAutoplay.pick(listOf(hls, mp4)))
         assertEquals("https://x/a.m3u8", TrailerAutoplay.pick(listOf(dash, hls)))
-        assertNull(TrailerAutoplay.pick(listOf(dash)))
+        assertEquals("https://x/a.mpd", TrailerAutoplay.pick(listOf(dash)))
+        assertNull(TrailerAutoplay.pick(listOf(TitleTrailer(source = MediaSource.STEAM))))
         assertNull(TrailerAutoplay.pick(emptyList()))
     }
 
@@ -282,13 +283,11 @@ class DetailLogicTest {
             onScreen: Boolean = true,
             focused: Boolean = true,
             touched: Boolean = false,
-            animations: Boolean = true,
-        ) = TrailerAutoplay.shouldPlay(true, true, resumed, onScreen, focused, touched, animations)
+        ) = TrailerAutoplay.shouldPlay(true, true, resumed, onScreen, focused, touched)
         assertTrue(play())
         assertFalse(play(resumed = false))
         assertFalse(play(onScreen = false))
         assertFalse(play(focused = false))
         assertFalse(play(touched = true))
-        assertFalse(play(animations = false))
     }
 }

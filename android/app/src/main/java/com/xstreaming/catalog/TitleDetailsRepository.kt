@@ -293,7 +293,8 @@ class TitleDetailsRepository(
     }
 
     companion object {
-        const val KEY = "title.details.v1"
+        // v2: details saved before Microsoft Store trailers were read (CMSVideos) have none; they are refetched.
+        const val KEY = "title.details.v2"
         const val MAX_ENTRIES = 40
         const val TTL_MS = 24L * 60 * 60 * 1000
     }
