@@ -78,9 +78,10 @@ fun GamepadProfileStore.saveEditorResult(profile: String, result: GamepadEditorR
  * Port of widgets/virtual-gamepad-editor: the touch-controller editor shared by
  * Settings (the default profile) and the in-game customization (a game's own
  * profile, S7). Drag a control to move it (its center snaps to a 20dp grid),
- * tap it for size / show / turbo / toggle-hold / macro options. The toolbar
- * opens swipe-aim and stick mode, the cover-screen layout and the
- * GFN key picker. Nothing is written until Save; the cover layout keeps RN's
+ * tap it for size / show / turbo / toggle-hold / macro options (the swipe-aim
+ * pad and the sticks open their own options the same way). The toolbar opens
+ * the skin chooser, the cover-screen layout and the GFN key picker; the grid is
+ * always on. Nothing is written until Save; the cover layout keeps RN's
  * own Save in its overlay.
  *
  * The play surface is this composable's own size, read from its constraints;
@@ -98,8 +99,11 @@ fun VirtualGamepadEditor(
     // Over a running stream: the game stays visible behind the layout (RN
     // overlay was black at 55%).
     translucent: Boolean = false,
-    // The controller skin chosen in Settings; the layout is shown in it.
+    // The controller skin (the pad_skin setting); the layout is shown in it.
     skin: PadSkin = PadSkin.STANDARD,
+    // Picking a skin in the toolbar's skin dialog; the caller writes the setting
+    // and passes the new [skin] back, so the layout redraws at once.
+    onSkinChange: ((PadSkin) -> Unit)? = null,
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
@@ -107,7 +111,7 @@ fun VirtualGamepadEditor(
     ) {
         val surfaceW = maxWidth.value.toDouble()
         val surfaceH = maxHeight.value.toDouble()
-        EditorSurface(store, profileName, profileLabel, surfaceW, surfaceH, onSave, onCancel, onResetToDefault, skin)
+        EditorSurface(store, profileName, profileLabel, surfaceW, surfaceH, onSave, onCancel, onResetToDefault, skin, onSkinChange)
     }
 }
 
@@ -124,14 +128,15 @@ private fun EditorSurface(
     onCancel: () -> Unit,
     onResetToDefault: (() -> Unit)?,
     skin: PadSkin,
+    onSkinChange: ((PadSkin) -> Unit)?,
 ) {
     var buttons by remember { mutableStateOf<List<ButtonConfig>>(emptyList()) }
     var swipe by remember { mutableStateOf(SwipeConfig()) }
     var stickMode by remember { mutableStateOf(1) }
-    var showGrid by remember { mutableStateOf(true) }
     var current by remember { mutableStateOf("") }
     var showButtonModal by remember { mutableStateOf(false) }
     var showSwipeModal by remember { mutableStateOf(false) }
+    var showSkinModal by remember { mutableStateOf(false) }
     var coverMode by remember { mutableStateOf(false) }
     var keyPickerTarget by remember { mutableStateOf<String?>(null) }
     var editingStep by remember { mutableStateOf<MacroStepEdit?>(null) }
@@ -141,7 +146,6 @@ private fun EditorSurface(
         buttons = GamepadLayout.resolve(store.layout(profileName), surfaceW, surfaceH)
         swipe = store.swipeConfig(profileName)
         stickMode = if (store.joystickMode(profileName) == 0) 0 else 1
-        showGrid = true
     }
 
     if (coverMode) {
@@ -161,7 +165,8 @@ private fun EditorSurface(
     val currentButton = buttons.firstOrNull { it.name == current }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (showGrid) GridBackground(GamepadLayout.SNAP_GRID.toFloat())
+        // The grid is always on: every control snaps to it.
+        GridBackground(GamepadLayout.SNAP_GRID.toFloat())
 
         buttons.forEach { button ->
             val hidden = !button.isShown
@@ -259,9 +264,7 @@ private fun EditorSurface(
 
         EditorToolbar(
             label = profileLabel ?: stringResource(R.string.gamepad_default_profile),
-            showGrid = showGrid,
-            onToggleGrid = { showGrid = !showGrid },
-            onSwipe = { showSwipeModal = true },
+            onSkin = onSkinChange?.let { { showSkinModal = true } },
             onCover = { coverMode = true },
             onAddKey = { keyPickerTarget = NEW_KEY },
             resetLabel = stringResource(if (onResetToDefault != null) R.string.gamepad_reset_to_default else R.string.gamepad_reset),
@@ -286,6 +289,8 @@ private fun EditorSurface(
             button = currentButton,
             onDismiss = { showButtonModal = false },
             onChange = { next -> update(currentButton.name) { next } },
+            stickMode = stickMode,
+            onStickMode = { stickMode = it },
             onChangeKey = { keyPickerTarget = currentButton.name },
             onRemoveKey = {
                 buttons = buttons.filter { it.name != currentButton.name }
@@ -326,11 +331,15 @@ private fun EditorSurface(
     if (showSwipeModal) {
         SwipeDialog(
             swipe = swipe,
-            stickMode = stickMode,
+            shown = buttons.firstOrNull { it.name == GamepadLayout.SWIPE_AIM_NAME }?.isShown ?: true,
+            onShown = { shown -> update(GamepadLayout.SWIPE_AIM_NAME) { it.copy(show = shown) } },
             onSwipe = { swipe = it },
-            onStickMode = { stickMode = it },
             onDismiss = { showSwipeModal = false },
         )
+    }
+
+    if (showSkinModal && onSkinChange != null) {
+        SkinDialog(skin = skin, onSkin = onSkinChange, onDismiss = { showSkinModal = false })
     }
 
     keyPickerTarget?.let { target ->
@@ -407,9 +416,7 @@ private fun SwipePadFace(w: Double, h: Double, hidden: Boolean) {
 @Composable
 private fun EditorToolbar(
     label: String,
-    showGrid: Boolean,
-    onToggleGrid: () -> Unit,
-    onSwipe: () -> Unit,
+    onSkin: (() -> Unit)?,
     onCover: () -> Unit,
     onAddKey: () -> Unit,
     resetLabel: String,
@@ -442,8 +449,7 @@ private fun EditorToolbar(
                 modifier = Modifier.padding(horizontal = 6.dp).widthIn(max = 160.dp),
             )
             ToolbarDivider()
-            ToolChip(stringResource(R.string.gamepad_grid), selected = showGrid, onClick = onToggleGrid)
-            ToolChip(stringResource(R.string.gamepad_swipe_aim), onClick = onSwipe)
+            if (onSkin != null) ToolChip(stringResource(R.string.gamepad_skin), onClick = onSkin)
             ToolChip(stringResource(R.string.gamepad_cover), onClick = onCover)
             ToolChip("+ " + stringResource(R.string.gamepad_add_a_key), onClick = onAddKey)
             ToolbarDivider()
@@ -490,6 +496,8 @@ private fun ButtonOptionsDialog(
     button: ButtonConfig,
     onDismiss: () -> Unit,
     onChange: (ButtonConfig) -> Unit,
+    stickMode: Int,
+    onStickMode: (Int) -> Unit,
     onChangeKey: () -> Unit,
     onRemoveKey: () -> Unit,
     onAddStep: () -> Unit,
@@ -499,6 +507,15 @@ private fun ButtonOptionsDialog(
     val isStick = button.isStick
     val isMacro = GamepadLayout.isMacroButtonName(name)
     EditorDialog(onDismiss = onDismiss) {
+        if (isStick) {
+            // The fixed / free stick layout is one setting for the whole pad; it lives on the sticks.
+            SectionTitle(stringResource(R.string.gamepad_joystick_title))
+            RadioGroup(
+                options = listOf(stringResource(R.string.gamepad_free) to 1, stringResource(R.string.gamepad_fixed) to 0),
+                selected = stickMode,
+                onSelect = onStickMode,
+            )
+        }
         if (!isStick) {
             val scale = button.scale ?: 1.0
             SectionTitle("${stringResource(R.string.gamepad_size)}: ${jsNumber(scale)}")
@@ -741,17 +758,18 @@ private fun activationOptions(): List<Pair<String, Int>> = listOf(
 @Composable
 private fun SwipeDialog(
     swipe: SwipeConfig,
-    stickMode: Int,
+    shown: Boolean,
+    onShown: (Boolean) -> Unit,
     onSwipe: (SwipeConfig) -> Unit,
-    onStickMode: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     EditorDialog(onDismiss = onDismiss) {
-        SectionTitle(stringResource(R.string.gamepad_joystick_title))
-        RadioGroup(
-            options = listOf(stringResource(R.string.gamepad_free) to 1, stringResource(R.string.gamepad_fixed) to 0),
-            selected = stickMode,
-            onSelect = onStickMode,
+        BoolSection(
+            title = stringResource(R.string.gamepad_swipe_aim),
+            value = shown,
+            onChange = onShown,
+            falseLabel = stringResource(R.string.gamepad_disable),
+            trueLabel = stringResource(R.string.gamepad_enable),
         )
         SectionTitle("${stringResource(R.string.gamepad_swipe_sens)}: ${swipe.sensitivity}")
         SnapSlider(
@@ -780,6 +798,25 @@ private fun SwipeDialog(
         )
         SectionTitle(stringResource(R.string.gamepad_swipe_activation))
         RadioGroup(options = activationOptions(), selected = swipe.activation, onSelect = { onSwipe(swipe.copy(activation = it)) })
+        CloseButton(stringResource(R.string.gamepad_close), onDismiss)
+    }
+}
+
+@Composable
+private fun SkinDialog(skin: PadSkin, onSkin: (PadSkin) -> Unit, onDismiss: () -> Unit) {
+    EditorDialog(onDismiss = onDismiss) {
+        SectionTitle(stringResource(R.string.pad_skin))
+        RadioGroup(
+            options = listOf(
+                stringResource(R.string.pad_skin_standard) to PadSkin.STANDARD,
+                stringResource(R.string.pad_skin_dark_metal) to PadSkin.DARK_METAL,
+                stringResource(R.string.pad_skin_line) to PadSkin.LINE,
+                stringResource(R.string.pad_skin_keycap) to PadSkin.KEYCAP,
+            ),
+            selected = skin,
+            onSelect = onSkin,
+        )
+        DimText(stringResource(R.string.PadSkinDesc))
         CloseButton(stringResource(R.string.gamepad_close), onDismiss)
     }
 }

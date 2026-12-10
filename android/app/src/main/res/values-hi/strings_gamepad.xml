@@ -41,6 +41,5 @@
     <string name="gamepad_wait">प्रतीक्षा</string>
     <string name="gamepad_warning">चेतावनी</string>
     <string name="gamepad_joystick_title">वर्चुअल जॉयस्टिक लेआउट</string>
-    <string name="gamepad_grid">ग्रिड</string>
     <string name="gamepad_cover">कवर स्क्रीन</string>
 </resources>

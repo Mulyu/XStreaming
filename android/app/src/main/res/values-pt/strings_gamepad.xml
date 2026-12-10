@@ -41,6 +41,5 @@
     <string name="gamepad_wait">Aguardar</string>
     <string name="gamepad_warning">Aviso</string>
     <string name="gamepad_joystick_title">Layout do joystick virtual</string>
-    <string name="gamepad_grid">Grade</string>
     <string name="gamepad_cover">Tela externa</string>
 </resources>

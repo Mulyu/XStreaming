@@ -41,6 +41,5 @@
     <string name="gamepad_wait">대기</string>
     <string name="gamepad_warning">경고</string>
     <string name="gamepad_joystick_title">가상 조이스틱 레이아웃</string>
-    <string name="gamepad_grid">격자</string>
     <string name="gamepad_cover">커버 화면</string>
 </resources>

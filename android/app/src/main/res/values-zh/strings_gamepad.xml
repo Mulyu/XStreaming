@@ -41,6 +41,5 @@
     <string name="gamepad_wait">等待</string>
     <string name="gamepad_warning">提示</string>
     <string name="gamepad_joystick_title">虚拟按键摇杆布局</string>
-    <string name="gamepad_grid">网格</string>
     <string name="gamepad_cover">封面屏幕</string>
 </resources>

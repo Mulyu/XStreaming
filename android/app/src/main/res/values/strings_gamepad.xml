@@ -117,7 +117,7 @@
     <string name="gamepad_mouse_2">Right click</string>
     <string name="gamepad_mouse_3">Back button</string>
     <string name="gamepad_mouse_4">Forward button</string>
-    <string name="gamepad_grid">Grid</string>
+    <string name="gamepad_skin">Skin</string>
     <string name="gamepad_cover">Cover screen</string>
     <string name="gamepad_cover_idle">Start a game to use cover controls</string>
 </resources>

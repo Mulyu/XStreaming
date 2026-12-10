@@ -292,6 +292,7 @@ internal fun StreamScreen(container: AppContainer, request: StreamRequest, onExi
                 onResetToDefault = if (controller.gameProfileKey.isNotEmpty()) controller::resetPadProfile else null,
                 translucent = true,
                 skin = padSkin,
+                onSkinChange = { skin -> container.settings.update { it.copy(padSkin = skin.key) } },
             )
         }
     }
