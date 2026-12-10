@@ -119,4 +119,23 @@ class GamepadLayoutTest {
         assertTrue(json, json.contains("\"future\":\"kept\""))
         assertTrue(json, json.contains("20.5"))
     }
+
+    @Test
+    fun resolve_keepsAHiddenMacroHiddenAndAddsTheMissingOnes() {
+        val saved = listOf(
+            ButtonConfig("A", 10.0, 10.0, show = true),
+            ButtonConfig("Macro2", 5.0, 6.0, show = false),
+        )
+        val result = GamepadLayout.resolve(saved, 800.0, 400.0)
+        val macro2 = result.single { it.name == "Macro2" }
+        // The user's own choice is kept (the editor draws it faintly so it can be shown again).
+        assertEquals(false, macro2.show)
+        assertEquals(5.0, macro2.x, 0.0)
+        // Missing slots come back visible, in distinct places.
+        val m1 = result.single { it.name == "Macro1" }
+        val m3 = result.single { it.name == "Macro3" }
+        assertTrue(m1.isShown && m3.isShown)
+        assertTrue(m1.y != m3.y)
+        assertTrue(result.any { it.name == GamepadLayout.SWIPE_AIM_NAME })
+    }
 }

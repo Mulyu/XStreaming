@@ -39,9 +39,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -228,9 +233,10 @@ private fun EditorSurface(
                         modifier = Modifier
                             .size(STICK_SIZE.dp)
                             .background(
-                                if (hidden) Palette.white.copy(alpha = 0.25f) else Palette.white,
+                                if (hidden) Palette.white.copy(alpha = HIDDEN_FILL_ALPHA) else Palette.white,
                                 CircleShape,
-                            ),
+                            )
+                            .hiddenOutline(hidden, null),
                     )
                 }
                 else -> {
@@ -250,12 +256,21 @@ private fun EditorSurface(
                             showButtonModal = true
                         },
                         onDragEnd = { l, t -> handleDrag(button.name, l, t, bw * scale, bh * scale) },
-                        modifier = Modifier.alpha(if (hidden) 0.3f else 1f),
                     ) {
-                        if (button.isKey) {
-                            KeyChipFace(button.keyLabel ?: "?", bw, bh, scale)
-                        } else {
-                            PadButtonFace(button.name, scale, skin = skin)
+                        // A hidden control stays here, faint with a dashed outline, so it can be tapped
+                        // and shown again. The outline is drawn apart from the dimmed art: a skin's own
+                        // lines are already thin and nearly vanish at low alpha.
+                        Box(
+                            modifier = Modifier.hiddenOutline(hidden, if (button.isKey) 8.dp else null),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.alpha(if (hidden) HIDDEN_ART_ALPHA else 1f)) {
+                                if (button.isKey) {
+                                    KeyChipFace(button.keyLabel ?: "?", bw, bh, scale)
+                                } else {
+                                    PadButtonFace(button.name, scale, skin = skin)
+                                }
+                            }
                         }
                     }
                 }
@@ -391,6 +406,32 @@ private fun EditorSurface(
 }
 
 private const val STICK_SIZE = 100.0
+
+/** A hidden control's art and fill in the editor: faint, but plainly there. */
+private const val HIDDEN_ART_ALPHA = 0.5f
+private const val HIDDEN_FILL_ALPHA = 0.3f
+
+/**
+ * A dashed outline around a control that is hidden in play, so the editor still shows where it
+ * is (a [corner] of null draws a circle). Does nothing for a shown control.
+ */
+private fun Modifier.hiddenOutline(hidden: Boolean, corner: Dp?): Modifier =
+    if (!hidden) {
+        this
+    } else {
+        this.drawBehind {
+            val stroke = Stroke(
+                width = 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+            )
+            val color = Palette.white.copy(alpha = 0.85f)
+            if (corner == null) {
+                drawCircle(color, size.minDimension / 2, style = stroke)
+            } else {
+                drawRoundRect(color, cornerRadius = CornerRadius(corner.toPx()), style = stroke)
+            }
+        }
+    }
 private const val NEW_KEY = "\u0000new"
 
 @Composable
@@ -400,9 +441,9 @@ private fun SwipePadFace(w: Double, h: Double, hidden: Boolean) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(w.dp, h.dp)
-            .alpha(if (hidden) 0.35f else 1f)
-            .background(Palette.accent.copy(alpha = 0.12f), shape)
-            .border(1.5.dp, Palette.accent, shape),
+            .background(Palette.accent.copy(alpha = if (hidden) 0.06f else 0.12f), shape)
+            .border(1.5.dp, if (hidden) Palette.accent.copy(alpha = HIDDEN_ART_ALPHA) else Palette.accent, shape)
+            .hiddenOutline(hidden, 12.dp),
     ) {
         Text(
             text = stringResource(R.string.gamepad_swipe_aim),

@@ -96,6 +96,29 @@ class VirtualPadModelTest {
     }
 
     @Test
+    fun latchedHoldButtonsAreReportedForTheSkins() {
+        val seen = mutableListOf<Set<String>>()
+        pad.onLatched = { seen.add(it) }
+        pad.setLayout(
+            listOf(
+                ButtonConfig("X", 0.0, 0.0, holdToggle = true),
+                ButtonConfig("LeftTrigger", 0.0, 0.0, holdToggle = true),
+                ButtonConfig("A", 0.0, 0.0),
+            ),
+        )
+        pad.pressIn("X")
+        pad.pressOut("X")
+        assertEquals(setOf("X"), seen.last())
+        pad.pressIn("LeftTrigger")
+        assertEquals(setOf("X", "LeftTrigger"), seen.last())
+        // A plain button never counts as latched.
+        pad.pressIn("A")
+        assertEquals(setOf("X", "LeftTrigger"), seen.last())
+        pad.pressIn("X")
+        assertEquals(setOf("LeftTrigger"), seen.last())
+    }
+
+    @Test
     fun leftThumbLetsGoAfterAShortDelay() {
         pad.pressIn("LeftThumb")
         pad.pressOut("LeftThumb")

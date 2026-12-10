@@ -316,6 +316,7 @@ private fun VirtualPadLayer(controller: StreamController, skin: PadSkin) {
             layout = layout,
             joystickMode = controller.padJoystickMode,
             looping = controller.padLooping,
+            latched = controller.padLatched,
             swipeAim = swipe.sensitivity > 0 && controller.swipeAimGate,
             onPressIn = controller::padPressIn,
             onPressOut = controller::padPressOut,
