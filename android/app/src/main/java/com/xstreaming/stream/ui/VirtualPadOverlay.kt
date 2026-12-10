@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
@@ -42,6 +45,7 @@ import com.xstreaming.gamepad.ui.GamepadArt
 import com.xstreaming.gamepad.ui.PadButtonFace
 import com.xstreaming.gamepad.ui.PadSkinPainter
 import com.xstreaming.gamepad.ui.PadSkinPainters
+import com.xstreaming.gamepad.ui.PadShape
 import com.xstreaming.gamepad.ui.PadSkinSpec
 
 /** What a finger did on one on-screen control, in that control's own px coordinates. */
@@ -247,28 +251,35 @@ private fun PadButton(
         } else {
             PadButtonFace(name = name, scale = scale, pressed = lit, skin = skin)
         }
-        if (latched) LatchedMark()
+        // An outline just outside the button, like the old RN loop ring: a latched toggle-hold button
+        // and a running macro keep it until they are switched off.
         if (looping && GamepadLayout.isMacroButtonName(name)) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .border(3.dp, GamepadArt.macroColor(name), CircleShape),
-            )
+            StateRing(name, scale, skin, GamepadArt.macroColor(name))
+        } else if (latched) {
+            StateRing(name, scale, skin, Palette.accent)
         }
     }
 }
 
-/** A small dot on a toggle-hold button that is latched on, so "on" never looks like a plain press. */
+/** A ring drawn [RING_GAP] outside a button, following the button's own outline. */
 @Composable
-private fun BoxScope.LatchedMark() {
+private fun BoxScope.StateRing(name: String, scale: Double, skin: PadSkin, color: Color) {
+    val (w, h) = GamepadLayout.baseSize(name)
+    val shape = when (PadSkinSpec.shape(name)) {
+        PadShape.BAR -> RoundedCornerShape(((h * scale) * 0.3).dp + RING_GAP)
+        PadShape.DPAD -> if (skin == PadSkin.LINE) CircleShape else RoundedCornerShape(((h * scale) * 0.2).dp + RING_GAP)
+        else -> CircleShape
+    }
     Box(
         Modifier
-            .align(Alignment.TopEnd)
-            .size(10.dp)
-            .background(Palette.accent, CircleShape)
-            .border(1.5.dp, Palette.onAccent, CircleShape),
+            .align(Alignment.Center)
+            .requiredSize((w * scale).dp + RING_GAP * 2, (h * scale).dp + RING_GAP * 2)
+            .border(RING_WIDTH, color, shape),
     )
 }
+
+private val RING_GAP = 2.dp
+private val RING_WIDTH = 3.dp
 
 /** Port of touchcontrols/AnalogStickView: drawn where the finger landed while it is down. */
 @Composable
