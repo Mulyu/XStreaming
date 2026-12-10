@@ -54,7 +54,23 @@ internal object MsStoreDetails {
             .mapNotNull { (it as? Map<*, *>)?.get("Name") as? String }
             .toSet()
         val capabilities = CAPABILITIES.filter { (_, names) -> names.any { it in attributes } }.map { it.first }
-        val trailers = (lp["Videos"] as? List<*>).orEmpty().mapNotNull { video ->
+        // CMSVideos is where the Store keeps its trailers (HLS and DASH); the older Videos list is
+        // usually empty but is still read.
+        val cmsTrailers = (lp["CMSVideos"] as? List<*>).orEmpty().mapNotNull { video ->
+            val map = video as? Map<*, *> ?: return@mapNotNull null
+            if ((map["VideoPurpose"] as? String)?.let { !it.equals("trailer", ignoreCase = true) } == true) return@mapNotNull null
+            val hls = (map["HLS"] as? String)?.takeIf { it.isNotBlank() }
+            val dash = (map["DASH"] as? String)?.takeIf { it.isNotBlank() }
+            if (hls == null && dash == null) return@mapNotNull null
+            TitleTrailer(
+                hlsUrl = hls,
+                dashUrl = dash,
+                previewUrl = absUri((map["PreviewImage"] as? Map<*, *>)?.get("Uri")),
+                name = (map["Caption"] as? String)?.takeIf { it.isNotBlank() },
+                source = MediaSource.MS_STORE,
+            )
+        }
+        val trailers = cmsTrailers + (lp["Videos"] as? List<*>).orEmpty().mapNotNull { video ->
             val map = video as? Map<*, *> ?: return@mapNotNull null
             val uri = absUri(map["Uri"]) ?: return@mapNotNull null
             val path = uri.substringBefore('?').lowercase(Locale.ROOT)

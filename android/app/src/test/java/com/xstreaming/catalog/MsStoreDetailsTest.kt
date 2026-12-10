@@ -117,6 +117,24 @@ class MsStoreDetailsTest {
         assertEquals("https://v/c.mpd?x=1", d.trailers[2].dashUrl)
     }
 
+    @Test fun cmsVideosAreTheStoresTrailers() {
+        val cms = listOf(
+            mapOf(
+                "HLS" to "https://cdn/x-AVS.m3u8?packagedStreaming=true", "DASH" to "https://cdn/x-AVS.mpd",
+                "VideoPurpose" to "trailer", "Caption" to "Rules of Spycraft",
+                "PreviewImage" to mapOf("Uri" to "//img/p.jpg"),
+            ),
+            mapOf("HLS" to "https://cdn/y.m3u8", "VideoPurpose" to "gameplay"),
+            mapOf("VideoPurpose" to "trailer"),
+        )
+        val d = MsStoreDetails.extract(product(localized = mapOf("CMSVideos" to cms, "Videos" to emptyList<Any>(), "ProductDescription" to "x")), "JP")!!
+        assertEquals(1, d.trailers.size)
+        assertEquals("https://cdn/x-AVS.m3u8?packagedStreaming=true", d.trailers[0].hlsUrl)
+        assertEquals("https://cdn/x-AVS.mpd", d.trailers[0].dashUrl)
+        assertEquals("https://img/p.jpg", d.trailers[0].previewUrl)
+        assertEquals("Rules of Spycraft", d.trailers[0].name)
+    }
+
     @Test fun aProductWithoutLocalizedPropertiesIsUnusable() {
         assertNull(MsStoreDetails.extract(mapOf("Properties" to emptyMap<String, Any>()), "US"))
         assertNull(MsStoreDetails.extract(mapOf("LocalizedProperties" to emptyList<Any>()), "US"))
