@@ -12,6 +12,9 @@ import com.xstreaming.catalog.PopularOrderClient
 import com.xstreaming.catalog.SteamPriceClient
 import com.xstreaming.catalog.SteamPriceFetch
 import com.xstreaming.catalog.SteamPriceInfo
+import com.xstreaming.catalog.SteamReviewClient
+import com.xstreaming.catalog.SteamReviewFetch
+import com.xstreaming.catalog.SteamReviewSummary
 import com.xstreaming.catalog.XcloudCatalogClient
 import com.xstreaming.chart.StorePrice
 import com.xstreaming.chart.StorePriceCache
@@ -66,6 +69,15 @@ class LibraryExtrasLoader(
     @Volatile private var releaseIds: Set<String> = emptySet()
     @Volatile private var popularMarket = ""
     private val gfnRankLoading = HashSet<String>()
+
+    // Steam review totals: what the rating filter asked for last, one run at a time, with a
+    // budget of requests per app run and a pause after Steam throttled.
+    private val reviewLock = Any()
+    @Volatile private var reviewWanted: List<String> = emptyList()
+    @Volatile private var reviewRunning = false
+    @Volatile private var reviewCacheRead = false
+    @Volatile private var reviewRetryAt = 0L
+    @Volatile private var reviewBudget = REVIEW_BUDGET
 
     private fun region(): StorePrice.MarketLanguage =
         StorePrice.deriveMarketLanguage(preferredGameLanguage(), deviceRegion())
@@ -128,7 +140,11 @@ class LibraryExtrasLoader(
             val cache = priceCache.fresh(market)
             if (cache != null) {
                 mutableState.update {
-                    it.copy(xboxPrices = cache.prices, gamePass = cache.gamePass.orEmpty())
+                    it.copy(
+                        xboxPrices = cache.prices,
+                        gamePass = cache.gamePass.orEmpty(),
+                        xboxRatings = cache.ratings.orEmpty(),
+                    )
                 }
                 if (cache.sig == sig && cache.complete) return@launch
             }
@@ -143,7 +159,11 @@ class LibraryExtrasLoader(
             }
             if (fetched != null && (fetched.prices.isNotEmpty() || fetched.gamePass.isNotEmpty())) {
                 mutableState.update {
-                    it.copy(xboxPrices = it.xboxPrices + fetched.prices, gamePass = it.gamePass + fetched.gamePass)
+                    it.copy(
+                        xboxPrices = it.xboxPrices + fetched.prices,
+                        gamePass = it.gamePass + fetched.gamePass,
+                        xboxRatings = it.xboxRatings + fetched.ratings,
+                    )
                 }
             }
             // A failed sweep is asked for again on a later catalog update; the sweeper only
@@ -245,6 +265,90 @@ class LibraryExtrasLoader(
             if (prices.all { (id, p) -> current.steamPrices[id] == p }) current
             else current.copy(steamPrices = current.steamPrices + prices)
         }
+    }
+
+    /**
+     * Steam review totals for [appIds], asked for only while the Store's rating filter is on: one
+     * request per app, a few at a time, from the front of the list (the order the Store shows),
+     * with a budget per app run and a stop at the first sign of throttling. What came back is kept
+     * for a day. Titles still waiting are shown rather than hidden while this runs
+     * ([LibraryExtras.steamReviewsLoading]).
+     */
+    fun loadSteamReviews(appIds: List<String>) {
+        if (appIds.isEmpty()) return
+        reviewWanted = appIds.distinct()
+        scope.launch {
+            if (!reviewCacheRead) {
+                reviewCacheRead = true
+                readReviewCache()?.let { cached ->
+                    mutableState.update { it.copy(steamReviews = cached + it.steamReviews) }
+                }
+            }
+            synchronized(reviewLock) {
+                if (reviewRunning || now() < reviewRetryAt) return@launch
+                reviewRunning = true
+            }
+            try {
+                while (reviewBudget > 0) {
+                    val known = mutableState.value.steamReviews
+                    val todo = reviewWanted.filter { it !in known }.take(minOf(reviewBudget, REVIEW_PASS_MAX))
+                    if (todo.isEmpty()) break
+                    mutableState.update { it.copy(steamReviewsLoading = true) }
+                    var gaveUp = false
+                    for (chunk in todo.chunked(REVIEW_CHUNK)) {
+                        val fetched = runCatching { SteamReviewClient.fetch(chunk) }
+                            .getOrDefault(SteamReviewFetch(emptyMap(), gaveUp = true))
+                        reviewBudget -= chunk.size
+                        if (fetched.summaries.isNotEmpty()) {
+                            mutableState.update { it.copy(steamReviews = it.steamReviews + fetched.summaries) }
+                            saveReviewCache(mutableState.value.steamReviews)
+                        }
+                        if (fetched.gaveUp) {
+                            gaveUp = true
+                            break
+                        }
+                    }
+                    if (gaveUp) {
+                        reviewRetryAt = now() + REVIEW_RETRY_COOLDOWN_MS
+                        break
+                    }
+                }
+            } finally {
+                mutableState.update { it.copy(steamReviewsLoading = false) }
+                synchronized(reviewLock) { reviewRunning = false }
+            }
+        }
+    }
+
+    /** `user.steam.reviews`: `{updatedAt, map: {appId: [positive, negative]}}`, younger than 12 hours. */
+    private fun readReviewCache(): Map<String, SteamReviewSummary>? {
+        val root = readJson(REVIEWS_KEY) ?: return null
+        val updatedAt = root.long("updatedAt") ?: return null
+        if (now() - updatedAt >= REVIEWS_TTL_MS) return null
+        val map = root.get("map")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        return map.entrySet().mapNotNull { (id, value) ->
+            val pair = value.takeIf { it.isJsonArray }?.asJsonArray?.takeIf { it.size() == 2 } ?: return@mapNotNull null
+            val positive = pair[0].takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong ?: return@mapNotNull null
+            val negative = pair[1].takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asLong ?: return@mapNotNull null
+            id to SteamReviewSummary(positive, negative)
+        }.toMap()
+    }
+
+    private fun saveReviewCache(reviews: Map<String, SteamReviewSummary>) {
+        writeJson(
+            REVIEWS_KEY,
+            JsonObject().apply {
+                addProperty("updatedAt", now())
+                add(
+                    "map",
+                    JsonObject().apply {
+                        reviews.forEach { (id, r) ->
+                            add(id, JsonArray().apply { add(r.positive); add(r.negative) })
+                        }
+                    },
+                )
+            },
+        )
     }
 
     private fun loadXcloudPopular() {
@@ -393,6 +497,14 @@ class LibraryExtrasLoader(
         const val STEAM_KEY = "user.steam.prices"
         const val POPULAR_KEY = "user.xcloud.popular"
         const val GFN_RANK_PREFIX = "gfn.rank."
+
+        /** Additive key: Steam review totals for the Store's rating filter. */
+        const val REVIEWS_KEY = "user.steam.reviews"
+        private const val REVIEWS_TTL_MS = 12L * 60 * 60 * 1000
+        private const val REVIEW_BUDGET = 1500
+        private const val REVIEW_PASS_MAX = 600
+        private const val REVIEW_CHUNK = 24
+        private const val REVIEW_RETRY_COOLDOWN_MS = 2L * 60 * 1000
         const val GFN_POPULAR = "popular"
         const val GFN_NEWEST = "newest"
         const val TTL_MS = 24L * 60 * 60 * 1000

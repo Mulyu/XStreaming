@@ -2,7 +2,9 @@ package com.xstreaming.library
 
 import com.xstreaming.catalog.CatalogTitle
 import com.xstreaming.catalog.SteamPriceInfo
+import com.xstreaming.catalog.SteamReviewSummary
 import com.xstreaming.chart.PriceInfo
+import com.xstreaming.chart.RatingInfo
 import com.xstreaming.chart.StorePrice
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -30,6 +32,12 @@ data class LibraryExtras(
     val gfnPopular: Map<String, Int> = emptyMap(),
     /** GFN catalog-wide Newest (last added) position by variant id. */
     val gfnNewest: Map<String, Int> = emptyMap(),
+    /** Microsoft Store star ratings by uppercased store id (kept from the same sweep as the prices). */
+    val xboxRatings: Map<String, RatingInfo> = emptyMap(),
+    /** Steam review totals by app id, fetched only while the Store's rating filter is on (0 / 0 = no reviews). */
+    val steamReviews: Map<String, SteamReviewSummary> = emptyMap(),
+    /** A review fetch is running: titles still waiting for a verdict are not hidden by the rating filter. */
+    val steamReviewsLoading: Boolean = false,
 )
 
 /** Which providers the list looks at (providerScope.ts): the chips that are on, or both when none is. */
@@ -188,4 +196,49 @@ object LibraryRanking {
         // Equal discounts keep the first (Xbox), as in bestSale.
         return SaleRule.best(candidates)
     }
+
+    /**
+     * The cheapest current price (what one would pay now, sale included) the looked-at services
+     * quote for [title], in [currency] only: Xbox and Steam may quote different currencies, and
+     * an amount in another currency cannot be compared with the slider. Null when no price is known
+     * (Steam does not price free-to-play games; a wishlisted title outside every catalog has only
+     * the display text saved with it).
+     */
+    fun price(title: CatalogTitle, extras: LibraryExtras, scope: ProviderScope, currency: String): Double? {
+        val candidates = ArrayList<Double>(2)
+        if (scope.xcloud) {
+            val info = title.xcloud?.productId?.let { StorePrice.lookup(extras.xboxPrices, it) }
+            if (info != null && info.currencyCode.equals(currency, ignoreCase = true)) candidates += info.listPrice
+        }
+        if (scope.gfn) {
+            title.gfn?.variants.orEmpty().forEach { v ->
+                val steam = v.steamAppId?.let { extras.steamPrices[it] }
+                if (steam != null && steam.currencyCode.equals(currency, ignoreCase = true)) candidates += steam.final / 100.0
+            }
+        }
+        return candidates.minOrNull()
+    }
+
+    /**
+     * The best Steam-style verdict among the looked-at services for [title]: Xbox's stars are mapped
+     * onto Steam's scale, Steam's totals count as they are. Null when no service has one.
+     */
+    fun ratingTier(title: CatalogTitle, extras: LibraryExtras, scope: ProviderScope): RatingTier? {
+        val tiers = ArrayList<RatingTier>(2)
+        if (scope.xcloud) {
+            title.xcloud?.productId?.let { StorePrice.lookup(extras.xboxRatings, it) }
+                ?.let { RatingTier.ofXbox(it.average, it.count) }?.let(tiers::add)
+        }
+        if (scope.gfn) {
+            title.gfn?.variants.orEmpty().forEach { v ->
+                v.steamAppId?.let { extras.steamReviews[it]?.tier }?.let(tiers::add)
+            }
+        }
+        return tiers.maxOrNull()
+    }
+
+    /** Whether a verdict for [title] may still arrive: a looked-at Steam id with no answer yet. */
+    fun ratingPending(title: CatalogTitle, extras: LibraryExtras, scope: ProviderScope): Boolean =
+        extras.steamReviewsLoading && scope.gfn &&
+            title.gfn?.variants.orEmpty().any { v -> v.steamAppId?.let { it !in extras.steamReviews } == true }
 }

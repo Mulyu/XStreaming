@@ -125,6 +125,10 @@ internal fun LibraryScreen(
     var filterFavorite by rememberSaveable { mutableStateOf(false) }
     var filterWishlist by rememberSaveable { mutableStateOf(true) }
     var filterCatalog by rememberSaveable { mutableStateOf(false) }
+    // Store side: the price slider's position (the last one = no limit) and the rating floor's.
+    var priceStep by rememberSaveable { mutableStateOf(PriceScale.NO_LIMIT) }
+    var ratingStep by rememberSaveable { mutableStateOf(0) }
+    var filterSheetOpen by rememberSaveable { mutableStateOf(false) }
     // Each mode keeps the order picked there.
     var sortOwned by rememberSaveable { mutableStateOf(defaultSort(LibraryMode.OWNED).name) }
     var sortStore by rememberSaveable { mutableStateOf(defaultSort(LibraryMode.STORE).name) }
@@ -196,6 +200,17 @@ internal fun LibraryScreen(
         library.changed()
     }
 
+    val storeMode = mode == LibraryMode.STORE
+    // The slider speaks the currency the prices came in (the Store's, then Steam's, then the device's).
+    val priceScale = remember(extras.xboxPrices, extras.steamPrices) {
+        PriceScale.of(
+            PriceScale.currencyFor(
+                xbox = extras.xboxPrices.values.firstOrNull()?.currencyCode,
+                steam = extras.steamPrices.values.firstOrNull()?.currencyCode,
+                device = runCatching { java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode }.getOrNull(),
+            ),
+        )
+    }
     val filters = LibraryFilters(
         mode = mode,
         keyword = keyword,
@@ -204,11 +219,26 @@ internal fun LibraryScreen(
         favorite = filterFavorite,
         wishlist = filterWishlist,
         catalog = filterCatalog,
+        priceLimit = if (storeMode) priceScale.limit(priceStep) else null,
+        priceCurrency = priceScale.currency,
+        ratingStep = if (storeMode) ratingStep else 0,
         sort = sort,
     )
     val items = remember(titles, filters, favoriteKeys, wishlist, playHistory, extras) {
         LibraryList.build(titles, filters, favoriteKeys, wishlist, playHistory, extras)
     }
+    // The rating filter needs Steam's review totals: ask for the titles it is looking at, in list order.
+    val reviewIds = remember(titles, ratingStep, filters.copy(ratingStep = 0), favoriteKeys, wishlist, playHistory, extras.steamPrices, extras.xboxPrices, extras.gamePass) {
+        if (storeMode && ratingStep > 0 && providerScope.gfn) {
+            LibraryList.build(titles, filters.copy(ratingStep = 0), favoriteKeys, wishlist, playHistory, extras)
+                .flatMap { it.title.gfn?.variants.orEmpty().mapNotNull { v -> v.steamAppId } }
+                .filter { it.isNotEmpty() }
+                .distinct()
+        } else {
+            emptyList()
+        }
+    }
+    LaunchedEffect(reviewIds) { if (reviewIds.isNotEmpty()) library.extras.loadSteamReviews(reviewIds) }
     val wishlistSaleCount = remember(titles, wishlist, extras, providerScope) {
         if (mode == LibraryMode.STORE) {
             LibraryList.wishlistSaleCount(titles.associateBy { it.key }, wishlist, extras, providerScope)
@@ -240,6 +270,31 @@ internal fun LibraryScreen(
             )
         }
         library.changed()
+    }
+
+    if (filterSheetOpen) {
+        LibraryFilterSheet(
+            mode = mode,
+            favorite = filterFavorite,
+            onFavorite = { filterFavorite = it },
+            wishlist = filterWishlist,
+            onWishlist = { filterWishlist = it },
+            wishlistSaleCount = wishlistSaleCount,
+            priceScale = priceScale,
+            pricePosition = priceStep,
+            onPrice = { priceStep = it },
+            ratingPosition = ratingStep,
+            onRating = { ratingStep = it },
+            ratingLoading = extras.steamReviewsLoading,
+            resultCount = items.size,
+            onReset = {
+                filterFavorite = false
+                filterWishlist = true
+                priceStep = PriceScale.NO_LIMIT
+                ratingStep = 0
+            },
+            onDismiss = { filterSheetOpen = false },
+        )
     }
 
     Column(
@@ -280,23 +335,19 @@ internal fun LibraryScreen(
             FilterPill(stringResource(R.string.library_filter_xcloud), filterXcloud, { filterXcloud = !filterXcloud }, big = isTv)
             FilterPill(stringResource(R.string.library_filter_gfn), filterGfn, { filterGfn = !filterGfn }, big = isTv)
             PillGroupDivider()
-            if (mode == LibraryMode.OWNED) {
-                FilterPill(
-                    label = stringResource(R.string.library_filter_favorite),
-                    active = filterFavorite,
-                    onClick = { filterFavorite = !filterFavorite },
-                    icon = if (filterFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    big = isTv,
-                )
+            val activeFilters = if (storeMode) {
+                (if (filterWishlist) 1 else 0) + (if (filters.priceActive) 1 else 0) + (if (filters.ratingActive) 1 else 0)
             } else {
-                FilterPill(
-                    label = stringResource(R.string.library_filter_wishlist),
-                    active = filterWishlist,
-                    onClick = { filterWishlist = !filterWishlist },
-                    icon = if (filterWishlist) Icons.Filled.Check else Icons.Filled.Add,
-                    big = isTv,
-                    badge = wishlistSaleCount,
-                )
+                if (filterFavorite) 1 else 0
+            }
+            FilterPill(
+                label = stringResource(R.string.library_filter_more),
+                active = activeFilters > 0,
+                onClick = { filterSheetOpen = true },
+                big = isTv,
+                badge = activeFilters,
+            )
+            if (storeMode) {
                 FilterPill(
                     label = stringResource(R.string.library_filter_catalog),
                     active = filterCatalog && providerScope.catalogAvailable,
@@ -372,7 +423,7 @@ internal fun LibraryScreen(
                     CenterMessage(text = stringResource(R.string.library_loading), loading = true)
                 items.isEmpty() -> CenterMessage(
                     text = stringResource(
-                        if (mode == LibraryMode.STORE && filterWishlist) {
+                        if (storeMode && filterWishlist && !filters.priceActive && !filters.ratingActive) {
                             R.string.library_wishlist_empty
                         } else {
                             R.string.library_no_results

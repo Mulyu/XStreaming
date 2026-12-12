@@ -45,8 +45,16 @@ data class LibraryFilters(
     val wishlist: Boolean = true,
     /** Store side: only titles included with Game Pass (the Catalog chip). */
     val catalog: Boolean = false,
+    /** Store side: ceiling on the current price in [priceCurrency] (0 = free only); null = no limit. */
+    val priceLimit: Double? = null,
+    val priceCurrency: String = "",
+    /** Store side: the [RatingFloor] position (0 = any verdict). */
+    val ratingStep: Int = 0,
     val sort: SortMode = defaultSort(mode),
-)
+) {
+    val priceActive: Boolean get() = priceLimit != null
+    val ratingActive: Boolean get() = ratingStep > 0
+}
 
 object LibraryList {
 
@@ -100,6 +108,22 @@ object LibraryList {
         list = list.filter { owned(it.title) == ownedMode }
         if (!ownedMode && filters.catalog && scope.catalogAvailable) {
             list = list.filter { LibraryRanking.inGamePass(it.title, extras, scope) }
+        }
+
+        if (!ownedMode && filters.priceActive) {
+            val limit = filters.priceLimit!!
+            // A title whose price is not known (yet) stays out while a ceiling is set.
+            list = list.filter { item ->
+                val price = LibraryRanking.price(item.title, extras, scope, filters.priceCurrency)
+                price != null && price <= limit
+            }
+        }
+        if (!ownedMode && filters.ratingActive) {
+            // A title still waiting for its Steam verdict stays in the list until the answer is in.
+            list = list.filter { item ->
+                RatingFloor.passes(filters.ratingStep, LibraryRanking.ratingTier(item.title, extras, scope)) ||
+                    LibraryRanking.ratingPending(item.title, extras, scope)
+            }
         }
 
         val query = filters.keyword.trim().lowercase()
