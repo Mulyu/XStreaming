@@ -122,7 +122,7 @@ internal fun LibraryScreen(
     var keyword by rememberSaveable { mutableStateOf("") }
     var filterXcloud by rememberSaveable { mutableStateOf(false) }
     var filterGfn by rememberSaveable { mutableStateOf(false) }
-    var filterFavorite by rememberSaveable { mutableStateOf(false) }
+    var filterFavorite by rememberSaveable { mutableStateOf(true) }
     var filterWishlist by rememberSaveable { mutableStateOf(true) }
     var filterCatalog by rememberSaveable { mutableStateOf(false) }
     // Store side: the price slider's position (the last one = no limit) and the rating floor's.
@@ -274,12 +274,9 @@ internal fun LibraryScreen(
 
     if (filterSheetOpen) {
         LibraryFilterSheet(
-            mode = mode,
-            favorite = filterFavorite,
-            onFavorite = { filterFavorite = it },
-            wishlist = filterWishlist,
-            onWishlist = { filterWishlist = it },
-            wishlistSaleCount = wishlistSaleCount,
+            catalog = filterCatalog && providerScope.catalogAvailable,
+            onCatalog = { filterCatalog = it },
+            catalogAvailable = providerScope.catalogAvailable,
             priceScale = priceScale,
             pricePosition = priceStep,
             onPrice = { priceStep = it },
@@ -287,9 +284,9 @@ internal fun LibraryScreen(
             onRating = { ratingStep = it },
             ratingLoading = extras.steamReviewsLoading,
             resultCount = items.size,
+            // Favorites and Wishlist are pills of their own: Reset leaves them as they are.
             onReset = {
-                filterFavorite = false
-                filterWishlist = true
+                filterCatalog = false
                 priceStep = PriceScale.NO_LIMIT
                 ratingStep = 0
             },
@@ -335,25 +332,32 @@ internal fun LibraryScreen(
             FilterPill(stringResource(R.string.library_filter_xcloud), filterXcloud, { filterXcloud = !filterXcloud }, big = isTv)
             FilterPill(stringResource(R.string.library_filter_gfn), filterGfn, { filterGfn = !filterGfn }, big = isTv)
             PillGroupDivider()
-            val activeFilters = if (storeMode) {
-                (if (filterWishlist) 1 else 0) + (if (filters.priceActive) 1 else 0) + (if (filters.ratingActive) 1 else 0)
-            } else {
-                if (filterFavorite) 1 else 0
-            }
-            FilterPill(
-                label = stringResource(R.string.library_filter_more),
-                active = activeFilters > 0,
-                onClick = { filterSheetOpen = true },
-                big = isTv,
-                badge = activeFilters,
-            )
-            if (storeMode) {
+            if (mode == LibraryMode.OWNED) {
                 FilterPill(
-                    label = stringResource(R.string.library_filter_catalog),
-                    active = filterCatalog && providerScope.catalogAvailable,
-                    onClick = { filterCatalog = !filterCatalog },
+                    label = stringResource(R.string.library_filter_favorite),
+                    active = filterFavorite,
+                    onClick = { filterFavorite = !filterFavorite },
+                    icon = if (filterFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     big = isTv,
-                    enabled = providerScope.catalogAvailable,
+                )
+            } else {
+                FilterPill(
+                    label = stringResource(R.string.library_filter_wishlist),
+                    active = filterWishlist,
+                    onClick = { filterWishlist = !filterWishlist },
+                    icon = if (filterWishlist) Icons.Filled.Check else Icons.Filled.Add,
+                    big = isTv,
+                    badge = wishlistSaleCount,
+                )
+                // The Library has nothing to filter by price, rating or catalog: the sheet is the Store's.
+                val activeFilters = (if (filterCatalog && providerScope.catalogAvailable) 1 else 0) +
+                    (if (filters.priceActive) 1 else 0) + (if (filters.ratingActive) 1 else 0)
+                FilterPill(
+                    label = stringResource(R.string.library_filter_more),
+                    active = activeFilters > 0,
+                    onClick = { filterSheetOpen = true },
+                    big = isTv,
+                    badge = activeFilters,
                 )
             }
             val options = sortOptions(mode)
@@ -423,10 +427,11 @@ internal fun LibraryScreen(
                     CenterMessage(text = stringResource(R.string.library_loading), loading = true)
                 items.isEmpty() -> CenterMessage(
                     text = stringResource(
-                        if (storeMode && filterWishlist && !filters.priceActive && !filters.ratingActive) {
-                            R.string.library_wishlist_empty
-                        } else {
-                            R.string.library_no_results
+                        when {
+                            storeMode && filterWishlist && !filters.priceActive && !filters.ratingActive -> R.string.library_wishlist_empty
+                            // The Library opens on Favorites: say so when that is why nothing shows.
+                            !storeMode && filterFavorite && keyword.isEmpty() && !filterXcloud && !filterGfn -> R.string.library_favorite_empty
+                            else -> R.string.library_no_results
                         },
                     ),
                 )

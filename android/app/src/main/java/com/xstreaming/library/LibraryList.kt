@@ -40,7 +40,8 @@ data class LibraryFilters(
     val keyword: String = "",
     val xcloud: Boolean = false,
     val gfn: Boolean = false,
-    val favorite: Boolean = false,
+    /** On by default in the Library: it opens on the user's favorites (the Store ignores it). */
+    val favorite: Boolean = true,
     /** On by default: the Store side opens on the user's own wishlist. */
     val wishlist: Boolean = true,
     /** Store side: only titles included with Game Pass (the Catalog chip). */

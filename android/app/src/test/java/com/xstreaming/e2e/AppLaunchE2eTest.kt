@@ -3,6 +3,7 @@ package com.xstreaming.e2e
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -18,6 +19,9 @@ class AppLaunchE2eTest {
         e2e.network.stubEverything()
         e2e.launchApp()
 
+        // The Library opens on Favorites; the fixture has none, and the empty state says so.
+        e2e.waitForText("No favorites yet. Turn off Favorite to show every game.")
+        e2e.compose.onNodeWithText("Favorite").performClick()
         e2e.waitForText("Stub Racer")
         // The header counts "shown/loaded": both stub titles are loaded, one is owned.
         e2e.waitForText("1/2")

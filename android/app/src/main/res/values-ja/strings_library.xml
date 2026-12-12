@@ -10,6 +10,7 @@
     <string name="library_loading">読み込み中…</string>
     <string name="library_no_results">検索・フィルタ条件に一致するゲームがありません</string>
     <string name="library_wishlist_empty">ウィッシュリストにタイトルがありません。「ウィッシュ」を外すとストア全体を表示します</string>
+    <string name="library_favorite_empty">お気に入りがありません。「お気に入り」を外すと全て表示します</string>
     <string name="library_filter_xcloud">Xbox Cloud</string>
     <string name="library_filter_gfn">GeForce NOW</string>
     <string name="library_filter_favorite">お気に入り</string>
@@ -47,13 +48,12 @@
     <string name="library_sort_discount">割引率順</string>
     <string name="library_sort_popular">人気順</string>
     <string name="library_sort_newest">新着順</string>
-    <string name="library_filter_more">絞り込み</string>
-    <string name="library_filter_title">絞り込み</string>
+    <string name="library_filter_more">フィルタ</string>
+    <string name="library_filter_title">フィルタ</string>
     <string name="library_filter_reset">リセット</string>
     <string name="library_filter_show">%1$d件を表示</string>
-    <string name="library_filter_favorite_only">お気に入りのみ</string>
-    <string name="library_filter_wishlist_only">ウィッシュリストのみ</string>
-    <string name="library_filter_wishlist_sale">セール中 %1$d件</string>
+    <string name="library_filter_catalog_only">カタログ(Game Pass対象)のみ</string>
+    <string name="library_filter_catalog_unavailable">Xbox Cloudを選んでいるときに使えます</string>
     <string name="library_filter_any">指定なし</string>
     <string name="library_filter_price">価格</string>
     <string name="library_filter_price_free">無料のみ</string>

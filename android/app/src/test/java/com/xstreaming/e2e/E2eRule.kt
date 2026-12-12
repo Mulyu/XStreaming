@@ -2,7 +2,9 @@ package com.xstreaming.e2e
 
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -95,6 +97,12 @@ class E2eRule : TestRule {
      * [text]. A timeout reports the screen and the requests so far, since
      * "text never appeared" alone says nothing about why.
      */
+    /** The Library opens on Favorites and the fixture has none: turn that pill off so the owned titles show. */
+    fun showAllLibraryTitles() {
+        waitForText("Favorite")
+        compose.onNodeWithText("Favorite").performClick()
+    }
+
     fun waitForText(text: String, timeoutMillis: Long = 20_000) {
         val deadline = System.nanoTime() + timeoutMillis * 1_000_000
         // waitForIdle (not waitUntil) so results hopping back to the main

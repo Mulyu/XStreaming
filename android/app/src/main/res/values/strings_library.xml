@@ -13,6 +13,7 @@
     <string name="library_loading">Loading…</string>
     <string name="library_no_results">No games match your search/filters</string>
     <string name="library_wishlist_empty">Your wishlist is empty. Turn off Wishlist to browse the whole store.</string>
+    <string name="library_favorite_empty">No favorites yet. Turn off Favorite to show every game.</string>
     <string name="library_filter_xcloud">Xbox Cloud</string>
     <string name="library_filter_gfn">GeForce NOW</string>
     <string name="library_filter_favorite">Favorite</string>
@@ -54,9 +55,8 @@
     <string name="library_filter_title">Filter</string>
     <string name="library_filter_reset">Reset</string>
     <string name="library_filter_show">Show %1$d titles</string>
-    <string name="library_filter_favorite_only">Favorites only</string>
-    <string name="library_filter_wishlist_only">Wishlist only</string>
-    <string name="library_filter_wishlist_sale">%1$d on sale now</string>
+    <string name="library_filter_catalog_only">Catalog (Game Pass) only</string>
+    <string name="library_filter_catalog_unavailable">Available when Xbox Cloud is selected</string>
     <string name="library_filter_any">Any</string>
     <string name="library_filter_price">Price</string>
     <string name="library_filter_price_free">Free only</string>
