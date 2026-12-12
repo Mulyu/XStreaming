@@ -281,6 +281,12 @@ class GfnStreamSession(
             clientGen++
             peerConnected = false
             safe { old?.dispose() }
+            // Another device may have claimed the session: re-signalling to it would fight for the seat.
+            val jwt = token
+            if (jwt != null && !GfnTakeover.mayReconnect(cloudMatch.ownership(session, jwt))) {
+                markTakenOver("reconnect")
+                return@launch
+            }
             delay(RECONNECT_BACKOFF_MS * attempt)
             if (stopped.get()) return@launch
             try {
@@ -293,6 +299,15 @@ class GfnStreamSession(
             }
         }
         return true
+    }
+
+    // Set once the session is known to belong to another device: this client neither reconnects to it nor deletes it.
+    @Volatile private var takenOver = false
+
+    private fun markTakenOver(where: String) {
+        takenOver = true
+        StreamTrace.step(request, "takeover detected ($where): the session now belongs to another device; not reconnecting, not deleting it")
+        endAfterDrop(appContext.getString(R.string.gfn_taken_over))
     }
 
     private fun endAfterDrop(detail: String?) {
@@ -589,6 +604,9 @@ class GfnStreamSession(
         promptChannel.close()
         StreamTrace.step(request, "stop")
         val current = stateFlow.value
+        // A drop since the stream was live: the peer is down, reconnecting, or the screen shows its end.
+        val connectionLost = everStreamed &&
+            (!peerConnected || inReconnect || current is StreamState.Failed || current is StreamState.Ended)
         if (current !is StreamState.Failed && current !is StreamState.Ended) {
             stateFlow.value = StreamState.Ended()
         }
@@ -610,8 +628,8 @@ class GfnStreamSession(
         client = null
         scope.cancel()
         safe { c?.dispose() }
-        // Free the seat on NVIDIA's side, also when cancelled mid-queue.
-        releaseCloudSession()
+        // Free the seat on NVIDIA's side, also when cancelled mid-queue (unless another device took it over).
+        releaseCloudSession(checkOwnership = everStreamed, connectionLost = connectionLost)
     }
 
     // A session created after stop() began is released at once.
@@ -623,14 +641,31 @@ class GfnStreamSession(
     // Deletes the CloudMatch session once (stop() and a failed launch both
     // land here), so a failed or abandoned launch doesn't keep a seat or a
     // queue slot on NVIDIA's side.
-    private fun releaseCloudSession() {
+    private fun releaseCloudSession(checkOwnership: Boolean = false, connectionLost: Boolean = false) {
         val session: GfnCloudMatchSession
         synchronized(cloudSessionLock) {
             session = cloudSession ?: return
             cloudSession = null
         }
         val jwt = token ?: return
-        CoroutineScope(Dispatchers.IO + NonCancellable).launch { cloudMatch.stop(session, jwt) }
+        val alreadyTakenOver = takenOver
+        CoroutineScope(Dispatchers.IO + NonCancellable).launch {
+            // A stream that was live may have been claimed by another device: deleting the session
+            // would end that device's game. A launch that never streamed owns its session outright.
+            if (checkOwnership) {
+                if (alreadyTakenOver) {
+                    StreamTrace.step(request, "skip delete: the session was taken over by another device")
+                    return@launch
+                }
+                val ownership = cloudMatch.ownership(session, jwt)
+                if (!GfnTakeover.shouldDelete(ownership, connectionLost)) {
+                    StreamTrace.step(request, "skip delete: ownership=$ownership connectionLost=$connectionLost (the session stays for a resume or times out)")
+                    return@launch
+                }
+                StreamTrace.step(request, "delete session: ownership=$ownership connectionLost=$connectionLost")
+            }
+            cloudMatch.stop(session, jwt)
+        }
     }
 
     private inline fun safe(block: () -> Unit) {
