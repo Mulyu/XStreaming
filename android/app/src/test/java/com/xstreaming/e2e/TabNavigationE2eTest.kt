@@ -2,6 +2,7 @@ package com.xstreaming.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,8 +29,10 @@ class TabNavigationE2eTest {
 
         e2e.compose.tab("Store").performClick()
         e2e.compose.tab("Store").assertIsSelected()
-        // The Store opens on the wishlist (empty here); turn it off to browse everything not owned.
-        e2e.compose.onNodeWithText("Wishlist").performClick()
+        // The Store opens on the wishlist (empty here); turn it off in the filter sheet to browse everything not owned.
+        e2e.compose.onNodeWithText("Filter").performClick()
+        e2e.compose.onNodeWithText("Wishlist only").performClick()
+        e2e.compose.onNode(hasText("Show", substring = true)).performClick()
         e2e.waitForText("Stub Quest")
         e2e.compose.onNodeWithText("Stub Quest").assertIsDisplayed()
 
