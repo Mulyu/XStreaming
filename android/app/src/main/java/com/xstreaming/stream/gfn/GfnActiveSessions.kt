@@ -30,6 +30,11 @@ data class GfnActiveSession(
     val sdrHdrMode: Int? = null,
     val appLaunchMode: Int? = null,
     val persistInGameSettings: Boolean? = null,
+    /**
+     * The deviceHashId of the client that created or last claimed the session, when the listing
+     * echoes it (null when it does not: then ownership is unknown, see [GfnTakeover]).
+     */
+    val ownerDeviceId: String? = null,
 )
 
 /** What a launch does about the sessions that already exist. */
@@ -155,9 +160,22 @@ object GfnActiveSessions {
                 appLaunchMode = s.obj("sessionRequestData")?.int("appLaunchMode"),
                 persistInGameSettings = s.obj("sessionRequestData")?.get("enablePersistingInGameSettings")
                     ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean,
+                ownerDeviceId = ownerOf(s),
             )
         }
     }
+
+    /**
+     * The device that owns the session, from the places the claim/create body's deviceHashId may
+     * be echoed (sessionRequestData first). Null when the listing does not say.
+     */
+    fun ownerOf(session: JsonObject): String? =
+        session.obj("sessionRequestData")?.str("deviceHashId")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: session.str("deviceHashId")?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** Key names (no values) of one session object of a listing, for the app log. */
+    fun describeSessionKeys(session: JsonObject): String =
+        session.keySet().joinToString(",") + " / " + (session.obj("sessionRequestData")?.keySet()?.joinToString(",") ?: "-")
 
     /** The top-level and sessionRequestData key names of a request body, for the app log (no values). */
     fun describeBodyKeys(body: JsonObject): String =

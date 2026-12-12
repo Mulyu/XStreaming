@@ -467,6 +467,11 @@ class GfnCloudMatchApi(
         .callTimeout(CLOUDMATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(CLOUDMATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .build()
+
+    // The ownership check runs while a stream is ending: one short attempt.
+    private val quickClient = http.newBuilder()
+        .callTimeout(OWNERSHIP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
     /**
      * A device id kept stable across create -> poll -> resume; NVIDIA's resume
      * reliability depends on it. Same MMKV key the RN app uses.
@@ -623,6 +628,47 @@ class GfnCloudMatchApi(
             trace("list active failed: ${e.javaClass.simpleName}")
             emptyList()
         }
+    }
+
+    /**
+     * Who the session behind [session] belongs to now (GET /v2/session, one quick attempt, no
+     * retries). Never throws: any failure is [GfnOwnership.UNKNOWN].
+     */
+    suspend fun ownership(session: GfnCloudMatchSession, token: String): GfnOwnership {
+        val base = session.streamingBaseUrl.ifEmpty { GfnCloudMatchCodec.DEFAULT_BASE_URL }
+        val active = try {
+            val request = Request.Builder()
+                .url("$base/v2/session")
+                .headers(GfnCloudMatchCodec.headers(token, session.clientId, session.deviceId, includeOrigin = false))
+                .get()
+                .build()
+            withContext(Dispatchers.IO) {
+                quickClient.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        trace("ownership: HTTP ${response.code}")
+                        return@use null
+                    }
+                    val parsed = JsonParser.parseString(text)
+                    if (!parsed.isJsonObject) return@use null
+                    val root = parsed.asJsonObject
+                    // Key names only: shows in a log whether the listing says who owns a session.
+                    root.getAsJsonArray("sessions")
+                        ?.mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
+                        ?.firstOrNull { it.get("sessionId")?.takeIf { e -> e.isJsonPrimitive }?.asString == session.sessionId }
+                        ?.let { trace("ownership: session keys ${GfnActiveSessions.describeSessionKeys(it)}") }
+                    GfnActiveSessions.parse(root, includeSetup = true)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            trace("ownership failed: ${e.javaClass.simpleName}")
+            null
+        }
+        val result = GfnTakeover.ownership(active, session.sessionId, session.deviceId)
+        trace("ownership ${session.sessionId.take(8)}: $result (listed=${active?.any { it.sessionId == session.sessionId }})")
+        return result
     }
 
     /**
@@ -898,6 +944,7 @@ class GfnCloudMatchApi(
     companion object {
         const val DEVICE_ID_KEY = "gfn.cloudMatchDeviceId"
         private const val CLOUDMATCH_TIMEOUT_MS = 30_000L
+        private const val OWNERSHIP_TIMEOUT_MS = 5_000L
         private const val GET_RETRIES = 2
         private const val RESUME_MAX_ATTEMPTS = 60
         private const val CLAIM_RETRY_MS = 1_000L
