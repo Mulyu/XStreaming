@@ -34,6 +34,7 @@ class SettingsE2eTest {
         e2e.network.stubEverything()
         assertNull(e2e.store.getString("user.settings"))
         e2e.launchApp()
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
 
         e2e.compose.tab("Settings").performClick()
@@ -52,6 +53,7 @@ class SettingsE2eTest {
     fun togglingStereoAudioIsSavedAndAppliedToAudioConfig() {
         e2e.network.stubEverything()
         e2e.launchApp()
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
 
         e2e.compose.tab("Settings").performClick()
@@ -72,6 +74,7 @@ class SettingsE2eTest {
     fun rowTitlesUseTheThemeTextColourNotTheDefaultBlack() {
         e2e.network.stubEverything()
         e2e.launchApp()
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
 
         e2e.compose.tab("Settings").performClick()
@@ -88,6 +91,7 @@ class SettingsE2eTest {
     fun checkForUpdatesRowReportsTheResult() {
         e2e.network.stubEverything()
         e2e.launchApp()
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
 
         e2e.compose.tab("Settings").performClick()
@@ -185,6 +189,7 @@ class SettingsE2eTest {
     fun uiModeChoiceIsSavedAndDecidesTheLayout() {
         e2e.network.stubEverything()
         e2e.launchApp()
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
 
         e2e.compose.tab("Settings").performClick()

@@ -71,7 +71,7 @@ class LibraryLogicTest {
         )
         val owned = LibraryList.build(
             titles,
-            LibraryFilters(mode = LibraryMode.OWNED, sort = SortMode.RECENT),
+            LibraryFilters(mode = LibraryMode.OWNED, favorite = false, sort = SortMode.RECENT),
             favoriteKeys = emptySet(),
             wishlist = emptyList(),
             playHistory = mapOf("a" to 10L),
@@ -80,7 +80,7 @@ class LibraryLogicTest {
 
         val byName = LibraryList.build(
             titles,
-            LibraryFilters(mode = LibraryMode.OWNED, sort = SortMode.NAME),
+            LibraryFilters(mode = LibraryMode.OWNED, favorite = false, sort = SortMode.NAME),
             emptySet(),
             emptyList(),
             emptyMap(),

@@ -2,7 +2,6 @@ package com.xstreaming.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,16 +22,16 @@ class TabNavigationE2eTest {
         // waiting on a screen's own text, not a title that other screens also
         // show, keeps a step from passing on the previous screen's content.
         e2e.waitForText("Recently played")
+        // The Library opens on Favorites and the fixture has none: turn the pill off to see the owned titles.
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
         // A phone refreshes by pulling the list: no refresh button in the header.
         e2e.compose.onNodeWithContentDescription("Refresh").assertDoesNotExist()
 
         e2e.compose.tab("Store").performClick()
         e2e.compose.tab("Store").assertIsSelected()
-        // The Store opens on the wishlist (empty here); turn it off in the filter sheet to browse everything not owned.
-        e2e.compose.onNodeWithText("Filter").performClick()
-        e2e.compose.onNodeWithText("Wishlist only").performClick()
-        e2e.compose.onNode(hasText("Show", substring = true)).performClick()
+        // The Store opens on the wishlist (empty here); turn it off to browse everything not owned.
+        e2e.compose.onNodeWithText("Wishlist").performClick()
         e2e.waitForText("Stub Quest")
         e2e.compose.onNodeWithText("Stub Quest").assertIsDisplayed()
 

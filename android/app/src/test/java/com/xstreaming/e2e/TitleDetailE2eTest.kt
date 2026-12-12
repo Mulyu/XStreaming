@@ -36,6 +36,8 @@ class TitleDetailE2eTest {
         e2e.network.stubTitleDetails()
         e2e.network.stubStoreImages()
         e2e.launchApp()
+        // The Library opens on Favorites and the fixture has none: turn the pill off to see the owned titles.
+        e2e.showAllLibraryTitles()
         e2e.waitForText("Stub Racer")
         // No remembered provider: a tap on the card opens the detail screen.
         e2e.compose.onNodeWithText("Stub Racer").performClick()

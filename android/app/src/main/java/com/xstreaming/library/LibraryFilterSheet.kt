@@ -51,18 +51,14 @@ import com.xstreaming.core.ui.tvFocusRing
 import kotlin.math.roundToInt
 
 /**
- * The Library and Store filter sheet (a bottom sheet over the grid): the switches that used to be
- * pills (Favorites in the Library, Wishlist in the Store) and, in the Store, the price ceiling and
- * the rating floor. Changes apply to the grid behind it at once; the button closes the sheet.
+ * The Store's Filter sheet (a bottom sheet over the grid): the Game Pass catalog switch, the price
+ * ceiling and the rating floor. Favorites and Wishlist stay pills of their own. Changes apply to the grid behind it at once; the button closes the sheet.
  */
 @Composable
 internal fun LibraryFilterSheet(
-    mode: LibraryMode,
-    favorite: Boolean,
-    onFavorite: (Boolean) -> Unit,
-    wishlist: Boolean,
-    onWishlist: (Boolean) -> Unit,
-    wishlistSaleCount: Int,
+    catalog: Boolean,
+    onCatalog: (Boolean) -> Unit,
+    catalogAvailable: Boolean,
     priceScale: PriceScale,
     pricePosition: Int,
     onPrice: (Int) -> Unit,
@@ -127,27 +123,16 @@ internal fun LibraryFilterSheet(
                     )
                 }
 
-                if (mode == LibraryMode.OWNED) {
-                    SwitchRow(
-                        title = stringResource(R.string.library_filter_favorite_only),
-                        subtitle = null,
-                        checked = favorite,
-                        onChange = onFavorite,
-                    )
-                } else {
-                    SwitchRow(
-                        title = stringResource(R.string.library_filter_wishlist_only),
-                        subtitle = if (wishlistSaleCount > 0) {
-                            stringResource(R.string.library_filter_wishlist_sale, wishlistSaleCount)
-                        } else {
-                            null
-                        },
-                        checked = wishlist,
-                        onChange = onWishlist,
-                    )
-                    PriceSliderBlock(priceScale, pricePosition, onPrice)
-                    RatingSliderBlock(ratingPosition, onRating, ratingLoading)
-                }
+                SwitchRow(
+                    title = stringResource(R.string.library_filter_catalog_only),
+                    subtitle = if (catalogAvailable) null else stringResource(R.string.library_filter_catalog_unavailable),
+                    subtitleColor = Palette.textDim,
+                    checked = catalog,
+                    enabled = catalogAvailable,
+                    onChange = onCatalog,
+                )
+                PriceSliderBlock(priceScale, pricePosition, onPrice)
+                RatingSliderBlock(ratingPosition, onRating, ratingLoading)
 
                 Button(
                     onClick = onDismiss,
@@ -171,7 +156,14 @@ internal fun LibraryFilterSheet(
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    subtitleColor: androidx.compose.ui.graphics.Color = Palette.sale,
+) {
     val shape = RoundedCornerShape(10.dp)
     Row(
         Modifier
@@ -179,14 +171,14 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
             .padding(bottom = 10.dp)
             .tvFocusRing(shape)
             .clip(shape)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Palette.text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-            if (subtitle != null) Text(subtitle, color = Palette.sale, fontSize = 11.5.sp)
+            if (subtitle != null) Text(subtitle, color = subtitleColor, fontSize = 11.5.sp)
         }
         Switch(
             checked = checked,
