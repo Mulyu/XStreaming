@@ -69,3 +69,6 @@ yarn-error.log
 /coverage
 
 server.json
+
+# web-client-dump の取得物（公式JSなので絶対にコミットしない）
+tools/web-client-dump/out/
