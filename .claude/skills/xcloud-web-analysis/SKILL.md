@@ -13,7 +13,7 @@ node tools/web-client-dump/dump.mjs xcloud-legacy --format  # 旧クライアン
 ```
 
 - 出力: `tools/web-client-dump/out/xcloud/<日付>/{raw,pretty,manifest.json}`。以降の grep は `pretty/` に対して行う。取得物はコミットしない（`.gitignore` 済み）。
-- 必要ホスト: `play.xbox.com`, `www.xbox.com`, `assets.play.xbox.com`。クラウドセッションの Default 環境は limited なので、personal 環境（無制限）で始める。足りなければ `update_environment` で許可を取る。
+- 必要ホスト: `play.xbox.com`, `www.xbox.com`, `assets.play.xbox.com`。
 - 新クライアントは約1500ファイル・100MB超で数分かかる。バックグラウンドで走らせる。
 - 旧クライアントは A/B 配信（同じURLでも新しい方へ 307 されることがある）。スクリプトが最大12回リトライする。
 

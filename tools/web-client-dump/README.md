@@ -9,7 +9,7 @@ node tools/web-client-dump/dump.mjs <xcloud|xcloud-legacy|gfn|all> [--format] [-
 - 出力先は既定で `tools/web-client-dump/out/<service>/<日付>/`（`.gitignore` 済み。取得物は絶対にコミットしない）。
 - `raw/` に取得そのまま、`--format` を付けると `pretty/` に prettier 整形済みのコピーを作る（初回は `npx` で prettier を取得する）。
 - `manifest.json` に取得URL一覧と失敗分が入る。
-- 必要なホスト: `play.xbox.com`, `www.xbox.com`, `assets.play.xbox.com`, `play.geforcenow.com`。クラウドセッションでは personal 環境（ネットワーク無制限）で始めるのが楽。
+- 必要なホスト: `play.xbox.com`, `www.xbox.com`, `assets.play.xbox.com`, `play.geforcenow.com`。
 
 | service | 入口 | チャンクの辿り方 |
 | --- | --- | --- |

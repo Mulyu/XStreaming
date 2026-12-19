@@ -13,7 +13,6 @@ node tools/web-client-dump/dump.mjs gfn --format
 
 - 出力: `tools/web-client-dump/out/gfn/<日付>/{raw,pretty,manifest.json}`。以降の grep は `pretty/play.geforcenow.com/mall/` に対して行う。取得物はコミットしない（`.gitignore` 済み）。
 - 必要ホスト: `play.geforcenow.com` のみ。取得は数十秒（35ファイル, raw 約14MB / 整形後 約24MB）。
-- クラウドセッションの Default 環境は limited なので、personal 環境（無制限）で始めるか、ホスト許可を取る。
 
 ## 構造（2026-12-19 時点, アプリ名 `gfn-mall`）
 
