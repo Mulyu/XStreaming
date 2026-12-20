@@ -145,6 +145,23 @@ jobs:
           name: test-report
           path: android/app/build/reports/tests/testDevDebugUnitTest
 
+      # Android Lint: existing findings are in android/app/lint-baseline.xml,
+      # so only new ones fail the build.
+      - name: Run Android Lint
+        timeout-minutes: 25
+        working-directory: android
+        run: ./gradlew lintDevDebug --no-daemon -Pxstreaming.abis=arm64-v8a
+
+      - name: Upload lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: |
+            android/app/build/reports/lint-results-devDebug.*
+            android/app/lint-baseline.xml
+          if-no-files-found: ignore
+
       - name: Build release APK (debug-signed)
         working-directory: android
         env:

@@ -22,6 +22,15 @@ android {
             abiFilters(*xstreamingTargetAbis)
         }
     }
+    // Android Lint (CI: `./gradlew lintDevDebug`). Existing findings live in
+    // lint-baseline.xml; only new ones fail the build. Regenerate the baseline
+    // by deleting the file and running lintDevDebug again.
+    lint {
+        baseline file("lint-baseline.xml")
+        abortOnError true
+        checkDependencies false
+        warningsAsErrors false
+    }
     flavorDimensions "environment"
     productFlavors {
         dev {
