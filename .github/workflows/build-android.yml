@@ -156,8 +156,12 @@ jobs:
         if: always() && github.event_name == 'pull_request'
         run: |
           [ -f android/app/lint-baseline.xml ] || exit 0
+          cp android/app/lint-baseline.xml /tmp/lint-baseline.xml
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
+          git fetch origin ${{ github.head_ref }}
+          git checkout -f -B tmpbranch FETCH_HEAD
+          cp /tmp/lint-baseline.xml android/app/lint-baseline.xml
           git add android/app/lint-baseline.xml
           git commit -m "lint-baseline.xmlを生成" || exit 0
           git push origin HEAD:${{ github.head_ref }}
