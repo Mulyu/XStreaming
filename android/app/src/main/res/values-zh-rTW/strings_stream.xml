@@ -26,4 +26,5 @@
     <string name="stream_packet_loss">丟包</string>
     <string name="stream_bitrate">碼率</string>
     <string name="stream_decode_time">解碼</string>
+    <string name="stream_thermal_warning">裝置溫度過高，串流可能卡頓或裝置可能變慢。建議休息一下、降低畫質或取下保護殼。</string>
 </resources>
