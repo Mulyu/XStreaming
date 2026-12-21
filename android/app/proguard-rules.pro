@@ -30,6 +30,9 @@
 # in call to GetStaticMethodID").
 -keep class org.jni_zero.** { *; }
 
+# J.N holds the generated native-method stubs (the .so exports Java_J_N_*).
+-keep class J.** { *; }
+
 # MMKV's Java side is called from its native library.
 -keep class com.tencent.mmkv.** { *; }
 
