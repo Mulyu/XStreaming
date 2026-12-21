@@ -42,3 +42,5 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# libwebrtc ships the AV1 (dav1d) JNI wrapper without its generated Natives interface.
+-dontwarn org.webrtc.Dav1dDecoder$Natives
