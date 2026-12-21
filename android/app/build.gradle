@@ -95,7 +95,7 @@ android {
 dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     // HTTP and WebSocket for every service client (same version React Native used to bring).
-    implementation("com.squareup.okhttp3:okhttp:4.9.2")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     // libwebrtc, the build react-native-webrtc 124 used (xCloud and GFN streams).
     implementation("org.jitsi:webrtc:155.0.1")
     // Key-value storage, the same files react-native-mmkv wrote (core/data/KeyValueStore.kt).
