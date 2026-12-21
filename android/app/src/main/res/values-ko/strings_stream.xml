@@ -26,4 +26,5 @@
     <string name="stream_packet_loss">PL</string>
     <string name="stream_bitrate">비트레이트</string>
     <string name="stream_decode_time">DT</string>
+    <string name="stream_thermal_warning">기기가 뜨거워지고 있습니다. 스트리밍이 끊기거나 기기가 느려질 수 있습니다. 잠시 쉬거나, 화질을 낮추거나, 케이스를 벗겨 보세요.</string>
 </resources>

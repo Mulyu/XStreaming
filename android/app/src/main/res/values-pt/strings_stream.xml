@@ -26,4 +26,5 @@
     <string name="stream_packet_loss">Perda de pacotes</string>
     <string name="stream_bitrate">Bitrate</string>
     <string name="stream_decode_time">Decodificação</string>
+    <string name="stream_thermal_warning">O dispositivo está superaquecendo. O streaming pode travar ou o aparelho pode ficar lento. Faça uma pausa, reduza a qualidade ou retire a capa.</string>
 </resources>

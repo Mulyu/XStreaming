@@ -86,6 +86,8 @@ internal class StreamController(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val keepAlive = StreamKeepAliveBridge(activity)
+    // Warn-only: a toast, so the game keeps its input (a dialog would take focus mid-play).
+    private val thermal = ThermalWatcher(activity) { toast(activity.getString(R.string.stream_thermal_warning), long = true) }
     private val wifiLock = StreamWifiLock(activity)
     private val rumbleOut = GamepadRumble(activity)
 
@@ -311,6 +313,7 @@ internal class StreamController(
             StreamTrace.step(request, "display: asked for a refresh rate for ${targetFrameRate.toInt()} fps: $asked")
         }
         keepAlive.attach(activity, Runnable { scope.launch { disconnect() } })
+        thermal.start()
         if (!isTelevision) {
             CoverDisplay.watch()
             scope.launch { CoverDisplay.status.collect { onCoverStatus(it) } }
@@ -1106,14 +1109,15 @@ internal class StreamController(
         stopSession()
         tearDownBackground()
         keepAlive.attach(null, null)
+        thermal.stop()
         bannerJob?.cancel()
         menuJob?.cancel()
         scope.cancel()
     }
 
-    private fun toast(text: String) {
+    private fun toast(text: String, long: Boolean = false) {
         try {
-            Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
         }
     }

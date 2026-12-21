@@ -26,4 +26,5 @@
     <string name="stream_packet_loss">PL</string>
     <string name="stream_bitrate">बिटरेट</string>
     <string name="stream_decode_time">DT</string>
+    <string name="stream_thermal_warning">डिवाइस गर्म हो रहा है। स्ट्रीमिंग अटक सकती है या डिवाइस धीमा हो सकता है। ब्रेक लें, क्वालिटी घटाएँ या केस हटा दें।</string>
 </resources>
