@@ -24,6 +24,15 @@
 # libwebrtc calls back into its Java classes from native code by name.
 -keep class org.webrtc.** { *; }
 
+# libwebrtc 155 (org.jitsi:webrtc) moved its JNI glue into org.jni_zero, which the
+# native library looks up by name at PeerConnectionFactory.initialize. Without this
+# rule R8 removes it and the process aborts ("JNI DETECTED ERROR: java_class == null
+# in call to GetStaticMethodID").
+-keep class org.jni_zero.** { *; }
+
+# J.N holds the generated native-method stubs (the .so exports Java_J_N_*).
+-keep class J.** { *; }
+
 # MMKV's Java side is called from its native library.
 -keep class com.tencent.mmkv.** { *; }
 
