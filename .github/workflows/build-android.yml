@@ -83,6 +83,7 @@ jobs:
         run: |
           sdkmanager --install \
             "platforms;android-34" \
+            "platforms;android-37.0" \
             "build-tools;34.0.0"
 
       # Stamp the CI run number into the platform_build_number resource so

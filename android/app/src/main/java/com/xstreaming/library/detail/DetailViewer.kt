@@ -64,7 +64,7 @@ internal fun ScreenshotViewer(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    val pager = rememberPagerState(initialPage = Slideshow.clamp(startIndex, count))
+    val pager = rememberPagerState(initialPage = Slideshow.clamp(startIndex, count)) { count }
     val scope = rememberCoroutineScope()
     val closeFocus = remember { FocusRequester() }
     val guard = remember { OpenGuard() }
@@ -98,7 +98,7 @@ internal fun ScreenshotViewer(
                     }
                 },
         ) {
-            HorizontalPager(pageCount = count, state = pager, modifier = Modifier.fillMaxSize()) { p ->
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { p ->
                 RemoteImage(
                     url = items[p].url,
                     modifier = Modifier.fillMaxSize(),

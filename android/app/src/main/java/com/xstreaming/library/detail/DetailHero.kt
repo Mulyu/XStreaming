@@ -192,4 +192,4 @@ private fun StorySegments(count: Int, current: Int, progress: () -> Float, modif
 
 /** The dark fade the title and buttons sit on. */
 internal fun Modifier.heroFade(start: Float = 0.45f): Modifier =
-    background(Brush.verticalGradient(start to Color.Transparent, 1f to Palette.bg))
+    this.background(Brush.verticalGradient(start to Color.Transparent, 1f to Palette.bg))
