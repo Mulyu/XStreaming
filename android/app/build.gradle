@@ -99,7 +99,7 @@ dependencies {
     // libwebrtc, the build react-native-webrtc 124 used (xCloud and GFN streams).
     implementation("org.jitsi:webrtc:155.0.1")
     // Key-value storage, the same files react-native-mmkv wrote (core/data/KeyValueStore.kt).
-    implementation("com.tencent:mmkv:1.3.14")
+    implementation("com.tencent:mmkv:2.5.0")
     implementation "androidx.media3:media3-common:1.3.1"
     // Title-detail trailers: Steam serves fMP4 HLS and DASH, which the platform MediaPlayer cannot play.
     implementation "androidx.media3:media3-exoplayer:1.3.1"
