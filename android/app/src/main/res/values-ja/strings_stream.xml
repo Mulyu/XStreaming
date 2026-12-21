@@ -78,4 +78,5 @@
     <string name="stream_setting_fps">フレームレート</string>
     <string name="stream_setting_bitrate">ビットレート</string>
     <string name="stream_setting_codec">コーデック</string>
+    <string name="stream_thermal_warning">端末が高温になっています。映像がカクついたり動作が遅くなる可能性があります。休憩する、画質を下げる、ケースを外すなどをお試しください。</string>
 </resources>
