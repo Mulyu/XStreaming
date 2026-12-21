@@ -53,3 +53,6 @@
 -dontwarn org.openjsse.**
 # libwebrtc ships the AV1 (dav1d) JNI wrapper without its generated Natives interface.
 -dontwarn org.webrtc.Dav1dDecoder$Natives
+# The generated *Jni helper classes of jni_zero are not shipped in the AAR; the native
+# library never loads them through Java.
+-dontwarn org.jni_zero.**
