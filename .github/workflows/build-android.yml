@@ -45,10 +45,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -60,7 +60,7 @@ jobs:
       # downloads also means fewer HTTP 429s from Maven Central while several
       # migration PRs build at once.
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -70,7 +70,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           # Override the action's default `tools platform-tools`: the legacy
           # standalone "tools" package has been removed from Google's SDK
@@ -102,7 +102,7 @@ jobs:
       # use. Cached separately from the Gradle dependencies, keyed on the
       # build file that names the Robolectric version.
       - name: Cache Robolectric android-all
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('android/app/build.gradle') }}
@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload test report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-report
           path: android/app/build/reports/tests/testDevDebugUnitTest
@@ -154,7 +154,7 @@ jobs:
 
       - name: Upload lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lint-reports
           path: |
@@ -270,7 +270,7 @@ jobs:
           PY
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: xstreaming-prod-release-apk
           path: android/app/build/outputs/apk/prod/release/*.apk
