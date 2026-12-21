@@ -1,5 +1,4 @@
 apply plugin: "com.android.application"
-apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "org.jetbrains.kotlin.plugin.compose"
 
 def xstreamingTargetAbis = (project.findProperty("xstreaming.abis") ?: "armeabi-v7a,arm64-v8a")
@@ -9,7 +8,7 @@ def xstreamingTargetAbis = (project.findProperty("xstreaming.abis") ?: "armeabi-
         .findAll { it }
 
 android {
-    compileSdkVersion rootProject.ext.compileSdkVersion
+    compileSdk { version = release(rootProject.ext.compileSdkVersion) { minorApiLevel = 0 } }
 
     namespace "com.xstreaming"
     defaultConfig {
@@ -68,12 +67,12 @@ android {
             signingConfig signingConfigs.release
             // R8 is switched on in size.gradle (kill switch -Pxstreaming.minify=false).
             minifyEnabled false
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
     }
     testOptions {
         // Robolectric (e2e tier, see docs/e2e-testing.md) needs the merged resources.
@@ -86,7 +85,7 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 

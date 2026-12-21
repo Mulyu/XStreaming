@@ -13,7 +13,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("com.android.tools.build:gradle:8.13.2")
+        classpath("com.android.tools.build:gradle:9.1.0")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
         // Compose compiler plugin (Kotlin 2 ships it separately, versioned with Kotlin).
         classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlinVersion")
