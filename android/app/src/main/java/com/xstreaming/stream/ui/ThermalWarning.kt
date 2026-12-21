@@ -3,6 +3,7 @@ package com.xstreaming.stream.ui
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 
 /**
  * Decides when a thermal status change deserves a warning. Warn-only: nothing
@@ -36,6 +37,10 @@ internal class ThermalWatcher(context: Context, private val onWarn: () -> Unit) 
     private val gate = ThermalWarningGate()
     private var listener: Any? = null
 
+    private companion object {
+        const val TAG = "ThermalWatcher"
+    }
+
     fun start() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || listener != null) return
         val pm = powerManager ?: return
@@ -44,7 +49,8 @@ internal class ThermalWatcher(context: Context, private val onWarn: () -> Unit) 
             // Delivered on the main thread, which is where the stream screen lives.
             pm.addThermalStatusListener(l)
             listener = l
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "could not watch thermal status", e)
         }
     }
 
@@ -54,7 +60,8 @@ internal class ThermalWatcher(context: Context, private val onWarn: () -> Unit) 
         listener = null
         try {
             powerManager?.removeThermalStatusListener(l)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "could not stop watching thermal status", e)
         }
     }
 }
