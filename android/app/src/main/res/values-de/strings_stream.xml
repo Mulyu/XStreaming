@@ -26,4 +26,5 @@
     <string name="stream_packet_loss">Paketverlust</string>
     <string name="stream_bitrate">Bitrate</string>
     <string name="stream_decode_time">Dekodierung</string>
+    <string name="stream_thermal_warning">Das Gerät läuft heiß. Das Streaming kann ruckeln oder das Gerät langsamer werden. Mach am besten eine Pause, senke die Qualität oder nimm die Hülle ab.</string>
 </resources>

@@ -80,4 +80,5 @@
     <string name="stream_setting_fps">Frame rate</string>
     <string name="stream_setting_bitrate">Bitrate</string>
     <string name="stream_setting_codec">Codec</string>
+    <string name="stream_thermal_warning">The device is running hot. Streaming may stutter or the device may slow down. Consider taking a break, lowering the quality or removing the case.</string>
 </resources>
