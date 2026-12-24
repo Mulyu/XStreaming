@@ -16,10 +16,10 @@ data class StreamSettingRow(val id: StreamSettingId, val valueLabel: String)
  * own over them). Pure, so the cycling is unit-tested.
  */
 object StreamSettingRows {
-    private val GFN_FPS_CHOICES = listOf(30.0, 60.0, 120.0)
-    private val GFN_BITRATES = listOf(10.0, 20.0, 30.0, 40.0, 50.0, 75.0, 100.0, 125.0, 150.0)
-    private val XCLOUD_RESOLUTIONS = listOf(720.0 to "720p", 1080.0 to "1080p", 1081.0 to "1080p HQ")
-    private val XCLOUD_CODECS = listOf(
+    internal val GFN_FPS_CHOICES = listOf(30.0, 60.0, 120.0)
+    internal val GFN_BITRATES = listOf(10.0, 20.0, 30.0, 40.0, 50.0, 75.0, 100.0, 125.0, 150.0)
+    internal val XCLOUD_RESOLUTIONS = listOf(720.0 to "720p", 1080.0 to "1080p", 1081.0 to "1080p HQ")
+    internal val XCLOUD_CODECS = listOf(
         "" to "Auto",
         "video/H264-4d" to "H264 High",
         "video/H264-42e" to "H264 Medium",

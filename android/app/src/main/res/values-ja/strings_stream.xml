@@ -79,4 +79,16 @@
     <string name="stream_setting_bitrate">ビットレート</string>
     <string name="stream_setting_codec">コーデック</string>
     <string name="stream_thermal_warning">端末が高温になっています。映像がカクついたり動作が遅くなる可能性があります。休憩する、画質を下げる、ケースを外すなどをお試しください。</string>
+    <string name="game_settings_title">%1$sのストリーム設定</string>
+    <string name="game_settings_subtitle">このゲームだけに適用され、次回の起動から反映されます</string>
+    <string name="game_settings_subtitle_gfn">このゲームだけに、GeForce NOW のすべてのストアで共通に適用され、次回の起動から反映されます</string>
+    <string name="game_settings_follow_app">アプリ設定に従う</string>
+    <string name="game_settings_app_value">アプリ設定: %1$s</string>
+    <string name="game_settings_this_game">ゲーム別</string>
+    <string name="game_settings_auto">自動</string>
+    <string name="game_settings_custom">カスタム</string>
+    <string name="game_settings_save">保存</string>
+    <string name="game_settings_cancel">キャンセル</string>
+    <string name="game_settings_badge">カスタム</string>
+    <string name="game_settings_button_desc">%1$sのストリーム設定</string>
 </resources>

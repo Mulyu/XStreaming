@@ -67,6 +67,15 @@ sealed class StreamRequest {
     }
 }
 
+/**
+ * Whose per-game stream settings the detail screen's settings dialog edits. GeForce NOW keeps one
+ * setting per game across its stores: it is read from, and written to, every store's [appIds].
+ */
+sealed class GameSettingsTarget {
+    data class Xcloud(val titleId: String) : GameSettingsTarget()
+    data class Gfn(val appIds: List<String>) : GameSettingsTarget()
+}
+
 sealed class StreamState {
     object Idle : StreamState()
 
