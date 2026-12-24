@@ -57,6 +57,13 @@ class GameSettingsEditorTest {
     }
 
     @Test
+    fun anInheritedBitrateSnapsToASliderStep() {
+        assertEquals(50.0, GameSettingsEditor.snapBitrate(55.0), 0.0)
+        assertEquals(75.0, GameSettingsEditor.snapBitrate(80.0), 0.0)
+        assertEquals(75.0, GameSettingsEditor.withBitrate(StreamGameSettings(), "custom", 76.0).gfnBitrate!!, 0.0)
+    }
+
+    @Test
     fun bitrateModes() {
         val base = StreamGameSettings(gfnBitrateMode = "custom", gfnBitrate = 40.0)
         assertNull(GameSettingsEditor.withBitrate(base, null, null).gfnBitrateMode)

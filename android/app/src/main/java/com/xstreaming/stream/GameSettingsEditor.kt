@@ -30,6 +30,9 @@ object GameSettingsEditor {
     fun withBitrate(s: StreamGameSettings, mode: String?, mbps: Double?): StreamGameSettings = when (mode) {
         null -> s.copy(gfnBitrateMode = null, gfnBitrate = null)
         "auto" -> s.copy(gfnBitrateMode = "auto", gfnBitrate = null)
-        else -> s.copy(gfnBitrateMode = "custom", gfnBitrate = mbps ?: 50.0)
+        else -> s.copy(gfnBitrateMode = "custom", gfnBitrate = snapBitrate(mbps ?: 50.0))
     }
+
+    /** The slider step nearest to [mbps], so what the dialog shows is what is stored and used. */
+    fun snapBitrate(mbps: Double): Double = bitrateSteps.minByOrNull { kotlin.math.abs(it - mbps) } ?: mbps
 }
