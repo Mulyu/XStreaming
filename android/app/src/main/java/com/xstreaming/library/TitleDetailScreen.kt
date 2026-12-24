@@ -68,6 +68,9 @@ import com.xstreaming.library.detail.rememberXboxRating
 import com.xstreaming.library.detail.swallowConfirmWhile
 import com.xstreaming.platform.PlatformModule
 import com.xstreaming.platform.launch.TitleLaunch
+import com.xstreaming.stream.GameSettingsTarget
+import com.xstreaming.stream.ui.StreamGameSettingsEntry
+import com.xstreaming.stream.ui.streamGameSettingsOverrideCount
 import com.xstreaming.platform.launch.TitleShortcuts
 import com.xstreaming.settings.getSettings
 import com.xstreaming.settings.ui.GfnSignInDialog
@@ -155,6 +158,12 @@ internal fun TitleDetailScreen(
     // A GFN launch waiting on the sign-in dialog.
     var pendingGfn by remember { mutableStateOf<CatalogPreference.Gfn?>(null) }
     var gfnExpanded by rememberSaveable { mutableStateOf(false) }
+    // The per-game stream settings dialog (null = closed); settingsVersion refreshes the row badges.
+    var settingsTarget by remember { mutableStateOf<GameSettingsTarget?>(null) }
+    var settingsVersion by remember { mutableStateOf(0) }
+    val xcloudTarget = TitleLauncher.xcloudStreamingId(title)?.let { GameSettingsTarget.Xcloud(it) }
+    val gfnTarget = title.gfn?.variants?.map { it.appId }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
+        ?.let { GameSettingsTarget.Gfn(it) }
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
     var heroIndex by rememberSaveable { mutableStateOf(0) }
     var userTouched by rememberSaveable { mutableStateOf(false) }
@@ -302,6 +311,8 @@ internal fun TitleDetailScreen(
             xboxProductId = refs?.xbox,
             steamAppId = refs?.steam,
             snapshot = wishlistEntry?.snapshot,
+            xcloudOverrides = settingsVersion.let { xcloudTarget?.let { t -> streamGameSettingsOverrideCount(container, t) } ?: 0 },
+            gfnOverrides = settingsVersion.let { gfnTarget?.let { t -> streamGameSettingsOverrideCount(container, t) } ?: 0 },
         ),
         heroIndex = heroIndex,
         userTouched = userTouched,
@@ -330,6 +341,8 @@ internal fun TitleDetailScreen(
                 addShortcut(TitleLauncher.plan(title, CatalogPreference.Xcloud)?.recent)
             },
             onGfnShortcut = { addShortcut(TitleLauncher.gfnShortcut(title, it)) },
+            onXcloudSettings = { settingsTarget = xcloudTarget },
+            onGfnSettings = { settingsTarget = gfnTarget },
         ),
     )
 
@@ -339,6 +352,16 @@ internal fun TitleDetailScreen(
         }
     } else {
         DetailPhone(model, actions, providerAnchor)
+    }
+
+    settingsTarget?.let { target ->
+        StreamGameSettingsEntry(
+            container = container,
+            target = target,
+            gameTitle = title.title,
+            onDismiss = { settingsTarget = null },
+            onSaved = { settingsVersion++ },
+        )
     }
 
     viewerAt?.let { start ->

@@ -42,6 +42,12 @@ object TitleLauncher {
         }
     }
 
+    /** The id an xCloud stream of [title] launches with (the key its per-game stream settings are stored under). */
+    fun xcloudStreamingId(title: CatalogTitle): String? {
+        val entry = title.xcloud ?: return null
+        return entry.streamingId?.trim()?.takeIf { it.isNotEmpty() } ?: streamingIdOf(entry.raw)
+    }
+
     private fun planXcloud(title: CatalogTitle): Launch? {
         val entry = title.xcloud ?: return null
         val raw = entry.raw

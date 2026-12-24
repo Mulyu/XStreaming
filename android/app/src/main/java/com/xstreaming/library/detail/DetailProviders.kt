@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,6 +63,9 @@ internal class ProviderModel(
     val xboxProductId: String?,
     val steamAppId: String?,
     val snapshot: WishlistSnapshot?,
+    /** How many per-game stream settings the game overrides (the badge on the row's settings button). */
+    val xcloudOverrides: Int = 0,
+    val gfnOverrides: Int = 0,
 )
 
 internal class ProviderActions(
@@ -71,6 +75,8 @@ internal class ProviderActions(
     val onOpenUrl: (String) -> Unit,
     val onXcloudShortcut: () -> Unit,
     val onGfnShortcut: (GfnVariant) -> Unit,
+    val onXcloudSettings: () -> Unit,
+    val onGfnSettings: () -> Unit,
 )
 
 /**
@@ -116,6 +122,8 @@ internal fun ProviderSection(
                 storeUrl = productId.takeIf { it.isNotEmpty() }?.let(TitleLauncher::xboxStoreUrl),
                 onStore = actions.onOpenUrl,
                 onShortcut = if (model.shortcutsSupported) actions.onXcloudShortcut else null,
+                settingsOverrides = model.xcloudOverrides,
+                onSettings = actions.onXcloudSettings,
                 trailing = Icons.Filled.KeyboardArrowRight,
                 onClick = actions.onPlayXcloud,
             )
@@ -140,6 +148,8 @@ internal fun ProviderSection(
                 } else {
                     null
                 },
+                settingsOverrides = model.gfnOverrides,
+                onSettings = actions.onGfnSettings,
                 trailing = when {
                     sole != null -> Icons.Filled.KeyboardArrowRight
                     model.gfnExpanded -> Icons.Filled.KeyboardArrowUp
@@ -200,6 +210,8 @@ private fun ProviderRow(
     storeUrl: String?,
     onStore: (String) -> Unit,
     onShortcut: (() -> Unit)?,
+    settingsOverrides: Int,
+    onSettings: () -> Unit,
     trailing: ImageVector,
     onClick: () -> Unit,
     price: SteamPriceInfo? = null,
@@ -219,12 +231,22 @@ private fun ProviderRow(
     ) {
         ProviderMark(letter, color, lit)
         Column(Modifier.weight(1f)) {
-            Text(name, color = if (lit) Palette.text else Palette.textSoft, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, color = if (lit) Palette.text else Palette.textSoft, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (settingsOverrides > 0) {
+                    Text(
+                        stringResource(R.string.game_settings_badge) + " $settingsOverrides",
+                        color = Palette.warning,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
             Text(sub, color = Palette.textSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             price?.let { PriceLine(it) }
             rowPrice?.let { RowPriceLine(it) }
         }
         if (remembered) Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        SmallAction(Icons.Filled.Settings, stringResource(R.string.game_settings_button_desc, name), onSettings)
         RowActions(storeUrl, onStore, onShortcut)
         Icon(trailing, contentDescription = null, tint = Palette.textSoft, modifier = Modifier.size(20.dp))
     }
