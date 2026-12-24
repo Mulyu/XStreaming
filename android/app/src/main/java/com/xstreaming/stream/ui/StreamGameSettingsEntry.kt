@@ -48,6 +48,10 @@ import com.xstreaming.stream.gfn.GfnCodecSupport
 /** One option of a dialog row: its stored value and label. */
 private data class Opt<T>(val value: T, val label: String)
 
+/** How many per-game stream settings [target] overrides: the badge on the detail screen's provider row. */
+fun streamGameSettingsOverrideCount(container: AppContainer, target: GameSettingsTarget): Int =
+    GameSettingsEditor.overrideCount(GameSettingsEditor.load(StreamGameSettingsStore(container.keyValueStore), target))
+
 /**
  * The detail screen's per-game stream settings dialog (resolution, frame rate, bitrate, codec for
  * GeForce NOW; resolution, codec for xCloud). Every row can follow the app-wide setting; only what

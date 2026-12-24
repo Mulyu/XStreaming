@@ -68,10 +68,9 @@ import com.xstreaming.library.detail.rememberXboxRating
 import com.xstreaming.library.detail.swallowConfirmWhile
 import com.xstreaming.platform.PlatformModule
 import com.xstreaming.platform.launch.TitleLaunch
-import com.xstreaming.stream.GameSettingsEditor
 import com.xstreaming.stream.GameSettingsTarget
-import com.xstreaming.stream.StreamGameSettingsStore
 import com.xstreaming.stream.ui.StreamGameSettingsEntry
+import com.xstreaming.stream.ui.streamGameSettingsOverrideCount
 import com.xstreaming.platform.launch.TitleShortcuts
 import com.xstreaming.settings.getSettings
 import com.xstreaming.settings.ui.GfnSignInDialog
@@ -162,7 +161,6 @@ internal fun TitleDetailScreen(
     // The per-game stream settings dialog (null = closed); settingsVersion refreshes the row badges.
     var settingsTarget by remember { mutableStateOf<GameSettingsTarget?>(null) }
     var settingsVersion by remember { mutableStateOf(0) }
-    val gameSettingsStore = remember { StreamGameSettingsStore(container.keyValueStore) }
     val xcloudTarget = TitleLauncher.xcloudStreamingId(title)?.let { GameSettingsTarget.Xcloud(it) }
     val gfnTarget = title.gfn?.variants?.map { it.appId }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
         ?.let { GameSettingsTarget.Gfn(it) }
@@ -313,8 +311,8 @@ internal fun TitleDetailScreen(
             xboxProductId = refs?.xbox,
             steamAppId = refs?.steam,
             snapshot = wishlistEntry?.snapshot,
-            xcloudOverrides = settingsVersion.let { xcloudTarget?.let { t -> GameSettingsEditor.overrideCount(GameSettingsEditor.load(gameSettingsStore, t)) } ?: 0 },
-            gfnOverrides = settingsVersion.let { gfnTarget?.let { t -> GameSettingsEditor.overrideCount(GameSettingsEditor.load(gameSettingsStore, t)) } ?: 0 },
+            xcloudOverrides = settingsVersion.let { xcloudTarget?.let { t -> streamGameSettingsOverrideCount(container, t) } ?: 0 },
+            gfnOverrides = settingsVersion.let { gfnTarget?.let { t -> streamGameSettingsOverrideCount(container, t) } ?: 0 },
         ),
         heroIndex = heroIndex,
         userTouched = userTouched,
