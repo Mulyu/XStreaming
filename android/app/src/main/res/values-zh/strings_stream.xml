@@ -27,4 +27,16 @@
     <string name="stream_bitrate">码率</string>
     <string name="stream_decode_time">解码</string>
     <string name="stream_thermal_warning">设备温度过高，串流可能卡顿或设备可能变慢。建议休息一下、降低画质或取下保护壳。</string>
+    <string name="game_settings_title">%1$s stream settings</string>
+    <string name="game_settings_subtitle">Applies to this game only, from the next launch</string>
+    <string name="game_settings_subtitle_gfn">Applies to this game on every GeForce NOW store, from the next launch</string>
+    <string name="game_settings_follow_app">Follow app settings</string>
+    <string name="game_settings_app_value">App setting: %1$s</string>
+    <string name="game_settings_this_game">This game</string>
+    <string name="game_settings_auto">Auto</string>
+    <string name="game_settings_custom">Custom</string>
+    <string name="game_settings_save">Save</string>
+    <string name="game_settings_cancel">Cancel</string>
+    <string name="game_settings_badge">Custom</string>
+    <string name="game_settings_button_desc">%1$s stream settings</string>
 </resources>

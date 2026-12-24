@@ -27,4 +27,16 @@
     <string name="stream_bitrate">비트레이트</string>
     <string name="stream_decode_time">DT</string>
     <string name="stream_thermal_warning">기기가 뜨거워지고 있습니다. 스트리밍이 끊기거나 기기가 느려질 수 있습니다. 잠시 쉬거나, 화질을 낮추거나, 케이스를 벗겨 보세요.</string>
+    <string name="game_settings_title">%1$s stream settings</string>
+    <string name="game_settings_subtitle">Applies to this game only, from the next launch</string>
+    <string name="game_settings_subtitle_gfn">Applies to this game on every GeForce NOW store, from the next launch</string>
+    <string name="game_settings_follow_app">Follow app settings</string>
+    <string name="game_settings_app_value">App setting: %1$s</string>
+    <string name="game_settings_this_game">This game</string>
+    <string name="game_settings_auto">Auto</string>
+    <string name="game_settings_custom">Custom</string>
+    <string name="game_settings_save">Save</string>
+    <string name="game_settings_cancel">Cancel</string>
+    <string name="game_settings_badge">Custom</string>
+    <string name="game_settings_button_desc">%1$s stream settings</string>
 </resources>
