@@ -97,18 +97,28 @@ class CrashReportActivity : Activity() {
 
         /** True in the ":crash" process: it must skip the app's own startup. */
         fun isCrashProcess(): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
-            return android.app.Application.getProcessName()?.endsWith(":crash") == true
+            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                android.app.Application.getProcessName()
+            } else {
+                // Before API 28 the process name is only in /proc/self/cmdline.
+                try {
+                    java.io.File("/proc/self/cmdline").readText().trim { it == '\u0000' || it.isWhitespace() }
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            return name?.endsWith(":crash") == true
         }
 
         fun show(context: Context) {
             try {
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putLong(KEY_JAVA, System.currentTimeMillis()).commit()
                 context.startActivity(
                     Intent(context, CrashReportActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                 )
+                // Marked only once the start went through, so the next launch retries otherwise.
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putLong(KEY_JAVA, System.currentTimeMillis()).commit()
             } catch (_: Throwable) {
                 // Showing the report must never hide the crash itself.
             }
