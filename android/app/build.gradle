@@ -67,7 +67,7 @@ android {
             signingConfig signingConfigs.release
             // R8 is switched on in size.gradle (kill switch -Pxstreaming.minify=false).
             minifyEnabled false
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
     compileOptions {
