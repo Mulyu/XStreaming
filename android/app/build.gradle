@@ -119,7 +119,7 @@ dependencies {
     debugImplementation "androidx.compose.ui:ui-tooling"
 
     // Restarts the process after settings that need it (settings/ui/SettingsRestart.kt).
-    implementation "com.jakewharton:process-phoenix:2.1.2"
+    implementation "com.jakewharton:process-phoenix:3.0.0"
 
     // JVM unit tests (src/test).
     testImplementation "junit:junit:4.13.2"
