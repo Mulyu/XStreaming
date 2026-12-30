@@ -96,6 +96,14 @@
         android:hardwareAccelerated="true"
         android:exported="true" />
 
+      <!-- Shows the app log after a crash; own process so it survives the crash. -->
+      <activity
+        android:name=".core.diag.CrashReportActivity"
+        android:process=":crash"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:exported="false"
+        android:excludeFromRecents="true" />
+
       <!-- The React Native app's component name, kept as an alias so the
            launcher entry, pinned shortcuts and widget tiles made by older
            versions (which name .MainActivity) keep working. -->
