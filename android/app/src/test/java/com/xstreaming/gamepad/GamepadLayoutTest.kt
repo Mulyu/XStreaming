@@ -138,4 +138,56 @@ class GamepadLayoutTest {
         assertTrue(m1.y != m3.y)
         assertTrue(result.any { it.name == GamepadLayout.SWIPE_AIM_NAME })
     }
+
+    private fun centerOf(b: ButtonConfig): Pair<Double, Double> {
+        val scale = b.scale ?: 1.0
+        val (w, h) = GamepadLayout.baseSize(b.name)
+        return (b.x + w * scale / 2) to (b.y + h * scale / 2)
+    }
+
+    @Test
+    fun fitToSurface_sameSizeChangesNothing() {
+        val layout = GamepadLayout.buildDefault(800.0, 400.0)
+        assertEquals(layout, GamepadLayout.fitToSurface(layout, 800.0, 400.0, 800.0, 400.0))
+    }
+
+    @Test
+    fun fitToSurface_keepsEachCentreAtTheSameFractionOfTheScreen() {
+        val layout = GamepadLayout.buildDefault(800.0, 400.0)
+        val fitted = GamepadLayout.fitToSurface(layout, 800.0, 400.0, 400.0, 400.0)
+        for ((old, new) in layout.zip(fitted)) {
+            if (old.isStick || old.name == GamepadLayout.SWIPE_AIM_NAME) continue
+            val (ox, oy) = centerOf(old)
+            val (nx, ny) = centerOf(new)
+            assertEquals(ox / 2, nx, 1e-6)
+            assertEquals(oy, ny, 1e-6)
+        }
+    }
+
+    @Test
+    fun fitToSurface_shrinksButtonsByTheSmallerAxisRatioWithinLimits() {
+        val a = ButtonConfig(name = "A", x = 100.0, y = 100.0, scale = 1.0)
+        // Width halves, height stays: buttons use the smaller ratio (0.5), clamped to FIT_MIN.
+        assertEquals(GamepadLayout.FIT_MIN, GamepadLayout.fitToSurface(listOf(a), 800.0, 400.0, 400.0, 400.0)[0].scale!!, 1e-9)
+        // Mild change: used as is.
+        assertEquals(0.8, GamepadLayout.fitToSurface(listOf(a), 1000.0, 500.0, 800.0, 500.0)[0].scale!!, 1e-9)
+        // A much bigger screen: clamped to FIT_MAX.
+        assertEquals(GamepadLayout.FIT_MAX, GamepadLayout.fitToSurface(listOf(a), 400.0, 200.0, 1600.0, 800.0)[0].scale!!, 1e-9)
+    }
+
+    @Test
+    fun fitToSurface_swipePadFollowsEachAxis() {
+        val pad = ButtonConfig(name = GamepadLayout.SWIPE_AIM_NAME, x = 400.0, y = 80.0, width = 300.0, height = 200.0)
+        val f = GamepadLayout.fitToSurface(listOf(pad), 800.0, 400.0, 400.0, 400.0)[0]
+        assertEquals(150.0, f.width!!, 1e-9)
+        assertEquals(200.0, f.height!!, 1e-9)
+        assertEquals(200.0, f.x, 1e-9) // centre 550 -> 275, left 200
+        assertEquals(80.0, f.y, 1e-9)
+    }
+
+    @Test
+    fun fitToSurface_ignoresUnusableSizes() {
+        val layout = listOf(ButtonConfig(name = "A", x = 1.0, y = 2.0))
+        assertEquals(layout, GamepadLayout.fitToSurface(layout, 0.0, 400.0, 800.0, 400.0))
+    }
 }

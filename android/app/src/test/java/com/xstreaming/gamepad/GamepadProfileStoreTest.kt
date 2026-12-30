@@ -106,4 +106,22 @@ class GamepadProfileStoreTest {
         assertEquals(DEFAULT_PROFILE, store.ensureGameProfile(""))
         assertEquals(DEFAULT_PROFILE, store.resetGameProfile(""))
     }
+
+    @Test
+    fun remembersTheSurfaceALayoutWasSavedOn() {
+        store.saveLayout(DEFAULT_PROFILE, listOf(button("A", 1.0)), 800.0 to 400.0)
+        assertEquals(800.0 to 400.0, store.layoutSurface(DEFAULT_PROFILE))
+        // The layout itself keeps its stored shape.
+        assertEquals(listOf("A" to 1.0), shape(DEFAULT_PROFILE))
+        store.saveLayout(DEFAULT_PROFILE, listOf(button("A", 2.0)))
+        assertNull(store.layoutSurface(DEFAULT_PROFILE))
+    }
+
+    @Test
+    fun aGameProfileCopiesTheSurfaceWithTheLayout() {
+        store.defaultProfile()
+        store.saveLayout(DEFAULT_PROFILE, listOf(button("A", 10.0)), 900.0 to 450.0)
+        val name = store.ensureGameProfile("game")
+        assertEquals(900.0 to 450.0, store.layoutSurface(name))
+    }
 }
