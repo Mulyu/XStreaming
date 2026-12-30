@@ -232,10 +232,12 @@ internal class StreamInputRouter(
 
     // ---- motion ----
 
-    private fun handleMotion(event: MotionEvent): Boolean? {
-        val padMotion = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
+    private fun padMotion(event: MotionEvent): Boolean =
+        event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
             event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
-        if (padMotion) {
+
+    private fun handleMotion(event: MotionEvent): Boolean? {
+        if (padMotion(event)) {
             if (!controller.inputActive) return null
             reader.onMotionEvent(event)
             sendFrames()
@@ -259,6 +261,13 @@ internal class StreamInputRouter(
 
     private fun onCapturedPointer(event: MotionEvent): Boolean {
         if (!controller.inputActive) return true
+        // While the pointer is captured (e.g. Google TV lists a remote/mouse device) the
+        // system can deliver a pad's stick motion here instead of the window callback.
+        if (padMotion(event)) {
+            reader.onMotionEvent(event)
+            sendFrames()
+            return true
+        }
         if (!event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) return true
         if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
             flushMove()
