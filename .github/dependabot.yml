@@ -11,6 +11,10 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    ignore:
+      # MMKV 2.0+ は 64bit アプリ専用で、32bit の TV 端末（Google TV Streamer 等）で起動時にクラッシュする
+      - dependency-name: "com.tencent:mmkv"
+        update-types: ["version-update:semver-major"]
     groups:
       # マイナー/パッチ更新は1本のPRにまとめる
       gradle-minor-patch:
