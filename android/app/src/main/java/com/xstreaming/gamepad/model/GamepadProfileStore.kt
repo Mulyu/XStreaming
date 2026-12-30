@@ -64,21 +64,53 @@ class GamepadProfileStore(private val store: KeyValueStore) {
     /** The saved layout of [profile], or null when it has none (the default layout applies). */
     fun layout(profile: String): List<ButtonConfig>? = LayoutJson.layoutFrom(readLayouts().get(profile))
 
-    fun saveLayout(profile: String, buttons: List<ButtonConfig>) {
+    /**
+     * Saves [buttons]. [surface] is the dp size of the screen they were laid out on; it is kept
+     * (under its own key, so the layout's stored shape is unchanged) so the layout can be fitted
+     * to another screen size later. Without it the layout is played as saved.
+     */
+    fun saveLayout(profile: String, buttons: List<ButtonConfig>, surface: Pair<Double, Double>? = null) {
         val all = readLayouts()
         all.add(profile, LayoutJson.layoutToJson(buttons))
         safePut(LAYOUT_KEY, all.toString())
+        val refs = readMap(LAYOUT_REF_KEY)
+        if (surface != null && surface.first > 0 && surface.second > 0) {
+            refs.add(
+                profile,
+                JsonObject().apply {
+                    addProperty("w", surface.first)
+                    addProperty("h", surface.second)
+                },
+            )
+        } else {
+            refs.remove(profile)
+        }
+        writeMap(LAYOUT_REF_KEY, refs)
+    }
+
+    /** The screen size (dp) the saved layout of [profile] was made on, or null when unknown. */
+    fun layoutSurface(profile: String): Pair<Double, Double>? {
+        val o = entry(LAYOUT_REF_KEY, profile)?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val w = o.double("w") ?: return null
+        val h = o.double("h") ?: return null
+        return if (w > 0 && h > 0) w to h else null
     }
 
     private fun copyLayout(from: String, to: String) {
         val all = readLayouts()
         val layout = all.get(from)
+        val refs = readMap(LAYOUT_REF_KEY)
         if (layout != null && layout.isJsonArray) {
             all.add(to, layout.deepCopy())
             safePut(LAYOUT_KEY, all.toString())
+            val ref = refs.get(from)
+            if (ref != null) refs.add(to, ref.deepCopy()) else refs.remove(to)
+            writeMap(LAYOUT_REF_KEY, refs)
         } else if (all.has(to)) {
             all.remove(to)
             safePut(LAYOUT_KEY, all.toString())
+            refs.remove(to)
+            writeMap(LAYOUT_REF_KEY, refs)
         }
     }
 
@@ -269,6 +301,8 @@ class GamepadProfileStore(private val store: KeyValueStore) {
         const val DEFAULT_PROFILE = "__default__"
 
         const val LAYOUT_KEY = "user.vgamepad"
+        /** profile name -> {w, h}: the dp screen size its layout was saved on (added by this app). */
+        const val LAYOUT_REF_KEY = "user.vgamepadSurface"
         const val SWIPE_KEY = "user.profileSwipe"
         const val JOYSTICK_KEY = "user.profileJoystick"
         const val SENSOR_KEY = "user.profileSensor"

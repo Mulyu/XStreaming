@@ -70,11 +70,14 @@ data class GamepadEditorResult(
     val swipe: SwipeConfig,
     /** 0 = fixed, 1 = free (RN joystickMode). */
     val joystickMode: Int,
+    /** The dp size of the surface the layout was edited on (0 when unknown). */
+    val surfaceW: Double = 0.0,
+    val surfaceH: Double = 0.0,
 )
 
 /** Writes everything the editor produced to [profile], as the RN pages do. */
 fun GamepadProfileStore.saveEditorResult(profile: String, result: GamepadEditorResult) {
-    saveLayout(profile, result.buttons)
+    saveLayout(profile, result.buttons, result.surfaceW to result.surfaceH)
     setSwipeConfig(profile, result.swipe)
     setJoystickMode(profile, result.joystickMode)
 }
@@ -148,7 +151,14 @@ private fun EditorSurface(
     var confirmReset by remember { mutableStateOf(false) }
 
     LaunchedEffect(profileName, surfaceW, surfaceH) {
-        buttons = GamepadLayout.resolve(store.layout(profileName), surfaceW, surfaceH)
+        val saved = store.layout(profileName)
+        val ref = store.layoutSurface(profileName)
+        val fitted = if (saved != null && ref != null) {
+            GamepadLayout.fitToSurface(saved, ref.first, ref.second, surfaceW, surfaceH)
+        } else {
+            saved
+        }
+        buttons = GamepadLayout.resolve(fitted, surfaceW, surfaceH)
         swipe = store.swipeConfig(profileName)
         stickMode = if (store.joystickMode(profileName) == 0) 0 else 1
     }
@@ -290,7 +300,7 @@ private fun EditorSurface(
                     buttons = GamepadLayout.buildDefault(surfaceW, surfaceH)
                 }
             },
-            onSave = { onSave(GamepadEditorResult(buttons, swipe, stickMode)) },
+            onSave = { onSave(GamepadEditorResult(buttons, swipe, stickMode, surfaceW, surfaceH)) },
             onCancel = onCancel,
             modifier = Modifier
                 .align(Alignment.TopCenter)

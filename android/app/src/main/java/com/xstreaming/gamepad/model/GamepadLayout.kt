@@ -179,6 +179,66 @@ object GamepadLayout {
         return ensureSwipePad(withMacro, defaultSwipePad(width, height))
     }
 
+    /** The fixed (non-free) stick pad is drawn at this size whatever the layout says. */
+    const val FIXED_STICK_SIZE = 120.0
+
+    /** Buttons never shrink or grow past these factors of their saved size when the surface changes. */
+    const val FIT_MIN = 0.6
+    const val FIT_MAX = 1.6
+
+    /**
+     * Re-fits a layout saved on a [refW] x [refH] surface to a [width] x [height] one
+     * (split screen, rotation, a different display). Each element keeps its centre at
+     * the same fraction of the screen; buttons grow or shrink with the smaller of the
+     * two axis ratios, so a round button stays round; the swipe-aim pad follows each
+     * axis. Returns [buttons] untouched when the sizes already match or are unusable.
+     */
+    fun fitToSurface(
+        buttons: List<ButtonConfig>,
+        refW: Double,
+        refH: Double,
+        width: Double,
+        height: Double,
+    ): List<ButtonConfig> {
+        if (refW <= 0 || refH <= 0 || width <= 0 || height <= 0) return buttons
+        if (refW == width && refH == height) return buttons
+        val sx = width / refW
+        val sy = height / refH
+        val s = minOf(sx, sy).coerceIn(FIT_MIN, FIT_MAX)
+        return buttons.map { b ->
+            when {
+                b.name == SWIPE_AIM_NAME -> {
+                    val w = b.width ?: 300.0
+                    val h = b.height ?: 260.0
+                    val nw = w * sx
+                    val nh = h * sy
+                    b.copy(
+                        x = (b.x + w / 2) * sx - nw / 2,
+                        y = (b.y + h / 2) * sy - nh / 2,
+                        width = nw,
+                        height = nh,
+                    )
+                }
+                b.isStick -> b.copy(
+                    x = (b.x + FIXED_STICK_SIZE / 2) * sx - FIXED_STICK_SIZE / 2,
+                    y = (b.y + FIXED_STICK_SIZE / 2) * sy - FIXED_STICK_SIZE / 2,
+                )
+                else -> {
+                    val scale = b.scale ?: 1.0
+                    val (bw, bh) = if (b.isKey) (b.width ?: 50.0) to (b.height ?: 50.0) else baseSize(b.name)
+                    val w = bw * scale
+                    val h = bh * scale
+                    val nScale = scale * s
+                    b.copy(
+                        x = (b.x + w / 2) * sx - bw * nScale / 2,
+                        y = (b.y + h / 2) * sy - bh * nScale / 2,
+                        scale = nScale,
+                    )
+                }
+            }
+        }
+    }
+
     fun normalizeLoopIntervalMs(value: Number?): Int {
         val d = value?.toDouble() ?: return DEFAULT_MACRO_LOOP_INTERVAL_MS
         if (d.isNaN() || d.isInfinite()) return DEFAULT_MACRO_LOOP_INTERVAL_MS

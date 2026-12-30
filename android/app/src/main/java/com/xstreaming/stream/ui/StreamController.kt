@@ -710,8 +710,17 @@ internal class StreamController(
 
     /** The profile's layout for a play surface of [width] x [height] dp (RN Dimensions 'window'). */
     fun padLayout(width: Double, height: Double): List<ButtonConfig> =
-        runCatching { GamepadLayout.resolve(padStore.layout(padProfile), width, height) }
-            .getOrElse { GamepadLayout.buildDefault(width, height) }
+        runCatching {
+            val saved = padStore.layout(padProfile)
+            val ref = padStore.layoutSurface(padProfile)
+            // A layout made on another screen size (split screen, rotation) is fitted to this one.
+            val fitted = if (saved != null && ref != null) {
+                GamepadLayout.fitToSurface(saved, ref.first, ref.second, width, height)
+            } else {
+                saved
+            }
+            GamepadLayout.resolve(fitted, width, height)
+        }.getOrElse { GamepadLayout.buildDefault(width, height) }
 
     /** The layout on screen now: which buttons turbo, toggle-hold and run macros. */
     fun usePadLayout(layout: List<ButtonConfig>) = pad.setLayout(layout)
