@@ -40,6 +40,13 @@ object Diagnostics {
             } catch (_: Throwable) {
                 // Never let the log hide the crash.
             }
+            // Show the log on a screen of its own (the TV has no way to fetch it), then let the
+            // process die as before. The activity is started in another process.
+            CrashReportActivity.show(app)
+            try {
+                Thread.sleep(500)
+            } catch (_: InterruptedException) {
+            }
             previous?.uncaughtException(thread, error)
         }
         try {
