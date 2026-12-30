@@ -51,7 +51,7 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
         ) {
             return false
         }
-        val device = event.device ?: InputDevice.getDevice(event.deviceId)
+        val device = event.device
         val index = controllerIndex(event)
 
         // MainActivity's Dpad.isDpadDevice() is true for events *not* from
@@ -60,9 +60,9 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
             assembler.onHat(index, hatKeyCodes(event))
         }
 
-        // Some Bluetooth pads (Xbox) tag their stick reports SOURCE_GAMEPAD without
-        // SOURCE_JOYSTICK; the sticks must still be read (the early exit used to drop them).
-        if (event.action != MotionEvent.ACTION_MOVE || device == null) {
+        if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
+            event.action != MotionEvent.ACTION_MOVE || device == null
+        ) {
             return true
         }
 
@@ -132,8 +132,6 @@ class AndroidGamepadReader(private val assembler: GamepadFrameAssembler) {
         private fun range(dev: InputDevice, axis: Int): InputDevice.MotionRange? =
             dev.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK)
                 ?: dev.getMotionRange(axis, InputDevice.SOURCE_GAMEPAD)
-                // Ranges registered under another source class (e.g. a combined one).
-                ?: dev.getMotionRange(axis)
 
         /** Picks the trigger axes the way Moonlight/MainActivity does, per controller family. */
         fun readTriggers(dev: InputDevice, event: MotionEvent): Pair<Float, Float> {
