@@ -58,7 +58,7 @@
     <string name="GfnQueueLoading">Checking the queue…</string>
     <string name="GfnQueueTitle">Server queue</string>
     <string name="GfnQueueUnavailable">Queue status unavailable</string>
-    <string name="GfnQueueValue">About %1$s waiting · est. wait about %2$s min (unofficial)</string>
+    <string name="GfnQueueValue">About %1$s waiting · about %2$s min</string>
     <string name="GfnRegionDesc">Pin a specific GeForce NOW region instead of letting CloudMatch pick the nearest one automatically. If a title fails to start, try switching back to Auto.</string>
     <string name="GfnRegionTitle">Server region</string>
     <string name="GfnResolutionDesc">Set the streaming resolution requested from GeForce NOW.</string>

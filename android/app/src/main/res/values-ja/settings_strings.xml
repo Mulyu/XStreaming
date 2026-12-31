@@ -58,7 +58,7 @@
     <string name="GfnQueueLoading">待機状況を確認中…</string>
     <string name="GfnQueueTitle">サーバーの待機状況</string>
     <string name="GfnQueueUnavailable">待機状況を取得できません</string>
-    <string name="GfnQueueValue">約%1$s人待ち · 想定待機 約%2$s分（非公式）</string>
+    <string name="GfnQueueValue">約%1$s人待ち · 約%2$s分</string>
     <string name="GfnRegionDesc">CloudMatch による自動選択の代わりに、特定のGeForce NOWリージョンを固定します。起動に失敗する場合は自動に戻してみてください。</string>
     <string name="GfnRegionTitle">サーバーリージョン</string>
     <string name="GfnResolutionDesc">GeForce NOW でリクエストするストリーミング解像度を設定します。</string>

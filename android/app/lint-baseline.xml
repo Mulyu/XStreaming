@@ -1393,7 +1393,7 @@
     <issue
         id="MissingTranslation"
         message="&quot;GfnQueueValue&quot; is not translated in &quot;de&quot; (German), &quot;hi&quot; (Hindi), &quot;ko&quot; (Korean), &quot;pt&quot; (Portuguese), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese)"
-        errorLine1="    &lt;string name=&quot;GfnQueueValue&quot;>About %1$s waiting · est. wait about %2$s min (unofficial)&lt;/string>"
+        errorLine1="    &lt;string name=&quot;GfnQueueValue&quot;>About %1$s waiting · about %2$s min&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/settings_strings.xml"
