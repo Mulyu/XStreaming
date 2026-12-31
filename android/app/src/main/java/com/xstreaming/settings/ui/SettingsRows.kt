@@ -2,6 +2,7 @@ package com.xstreaming.settings.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xstreaming.R
@@ -74,40 +76,48 @@ data class SettingOption<T>(val value: T, val label: String, val group: String? 
 @Composable
 private fun ValueRow(title: String, valueText: String, accent: Color, onClick: (() -> Unit)?) {
     Column {
-        Row(
+        BoxWithConstraints(
             modifier = (if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxWidth(),
         ) {
-            // Mirrors rowTitle/rowValue's own flex split: the title wraps up
-            // to 2 lines (numberOfLines={2}) and takes the remaining space
-            // (weight(1f)); the value is capped to a fixed width (rowValue's
-            // own maxWidth: '45%' -- a fixed dp cap here, Compose has no
-            // percent-of-row-width primitive) so a long value ellipsizes
-            // there instead of indefinitely squeezing the title.
-            Text(
-                title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                valueText,
-                color = accent,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 140.dp).padding(start = 8.dp),
-            )
-            if (onClick != null) {
-                Icon(
-                    Icons.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp),
+            // The value may take up to 55% of the row (min 140dp), so a long value such as the GFN
+            // queue estimate isn't cut off on wide screens, while a narrow phone still keeps the title.
+            val valueMax = maxOf(140.dp, maxWidth * 0.55f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Mirrors rowTitle/rowValue's own flex split: the title wraps up
+                // to 2 lines (numberOfLines={2}) and takes the remaining space
+                // (weight(1f)); the value is capped to valueMax (a share of the row
+                // width, like rowValue's own maxWidth) so a long value ellipsizes
+                // there instead of indefinitely squeezing the title.
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    valueText,
+                    color = accent,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(max = valueMax).padding(start = 8.dp),
+                )
+                if (onClick != null) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
             }
         }
         Divider(color = MaterialTheme.colorScheme.outlineVariant)
