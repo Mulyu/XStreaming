@@ -1,6 +1,7 @@
 package com.xstreaming.settings.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,8 +75,15 @@ data class SettingOption<T>(val value: T, val label: String, val group: String? 
 @Composable
 private fun ValueRow(title: String, valueText: String, accent: Color, onClick: (() -> Unit)?) {
     Column {
-        Row(
+        BoxWithConstraints(
             modifier = (if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .fillMaxWidth(),
+        ) {
+        // The value may take up to 55% of the row (min 140dp), so a long value such as the GFN
+        // queue estimate isn't cut off on wide screens, while a narrow phone still keeps the title.
+        val valueMax = maxOf(140.dp, maxWidth * 0.55f)
+        Row(
+            modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -97,9 +105,10 @@ private fun ValueRow(title: String, valueText: String, accent: Color, onClick: (
                 valueText,
                 color = accent,
                 style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 140.dp).padding(start = 8.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.widthIn(max = valueMax).padding(start = 8.dp),
             )
             if (onClick != null) {
                 Icon(
@@ -109,6 +118,7 @@ private fun ValueRow(title: String, valueText: String, accent: Color, onClick: (
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
+        }
         }
         Divider(color = MaterialTheme.colorScheme.outlineVariant)
     }
