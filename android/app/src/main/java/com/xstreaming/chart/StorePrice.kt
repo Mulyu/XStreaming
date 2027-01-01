@@ -180,7 +180,8 @@ object StorePrice {
             }
         }.minOrNull()
 
-    private const val NO_END_MS = 253_370_764_800_000L // 9999-01-01; the catalog's "no end" is 9998-12-30
+    // The catalog's "no end" is the year 9998; anything past 9000 counts as no end.
+    private val NO_END_MS = java.time.Instant.parse("9000-01-01T00:00:00Z").toEpochMilli()
 
     /** Name and cover for a product outside the account's catalog (extractBasics). */
     fun extractBasics(product: Map<*, *>): ProductBasics? {
