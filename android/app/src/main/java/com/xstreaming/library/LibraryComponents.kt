@@ -132,7 +132,7 @@ internal fun LeavingSoonMark(label: String, size: Dp = 18.dp) {
 private const val CLOCK_PATH =
     "M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"
 
-internal val LeavingSoonColor = Color(0xFFF59E0B)
+internal val LeavingSoonColor = Palette.leaving
 
 /** The Game Pass colour: not the Xbox / GeForce NOW greens, the lock's gold or the sale pink. */
 internal val GamePassColor = Palette.info
