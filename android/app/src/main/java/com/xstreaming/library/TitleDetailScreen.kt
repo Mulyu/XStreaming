@@ -239,12 +239,15 @@ internal fun TitleDetailScreen(
         TrailerAutoplay.pick(details?.trailers.orEmpty())
             ?.takeIf { TrailerAutoplay.allowed(s.trailerAutoplay, isActiveNetworkMetered(context)) }
     }
+    val leavingKey = xboxProductId?.uppercase(Locale.ROOT)
     val priceBar = remember(extras, steamPrices, xboxProductId, steamAppId) {
         PriceBar.of(
             xbox = StorePrice.lookup(extras.xboxPrices, xboxProductId),
             steam = steamAppId?.let { steamPrices[it] ?: extras.steamPrices[it] },
             gamePass = xboxProductId?.let { it.uppercase(Locale.ROOT) in extras.gamePass } == true,
             format = ::formatMinor,
+            leavingSoon = leavingKey != null && leavingKey in extras.leavingSoon,
+            leavingEndMs = leavingKey?.let { extras.leavingSoon[it] },
         )
     }
     val chips = remember(xboxRating, details) {

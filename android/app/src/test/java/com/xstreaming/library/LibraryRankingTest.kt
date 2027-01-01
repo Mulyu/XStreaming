@@ -112,6 +112,19 @@ class LibraryRankingTest {
         assertFalse(LibraryRanking.inGamePass(list[0].title, extras, ProviderScope.of(false, true)))
     }
 
+    @Test fun leavingSoonMarksListedXcloudTitlesOnly() {
+        val extras = LibraryExtras(leavingSoon = mapOf("P1" to 1L, "P3" to null))
+        val a = xcloud("a", "p1")
+        val b = xcloud("b", "p2")
+        val c = xcloud("c", "p3")
+        val xboxSide = ProviderScope.of(true, false)
+        assertTrue(LibraryRanking.leavingSoon(a, extras, xboxSide))
+        assertFalse(LibraryRanking.leavingSoon(b, extras, xboxSide))
+        assertTrue(LibraryRanking.leavingSoon(c, extras, xboxSide)) // end time unknown, still marked
+        assertFalse(LibraryRanking.leavingSoon(a, extras, ProviderScope.of(false, true)))
+        assertFalse(LibraryRanking.leavingSoon(a, LibraryExtras(), xboxSide)) // empty list
+    }
+
     @Test fun releaseDateRankSkipsFutureDates() {
         val now = 1_700_000_000_000L
         val rank = LibraryRanking.releaseDateRank(

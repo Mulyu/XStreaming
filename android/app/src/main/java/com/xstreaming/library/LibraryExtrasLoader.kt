@@ -7,6 +7,7 @@ import com.xstreaming.auth.AuthRepository
 import com.xstreaming.catalog.CatalogLocale
 import com.xstreaming.catalog.CatalogStore
 import com.xstreaming.catalog.CatalogTitle
+import com.xstreaming.catalog.DisplayCatalogClient
 import com.xstreaming.catalog.GfnCatalogClient
 import com.xstreaming.catalog.PopularOrderClient
 import com.xstreaming.catalog.SteamPriceClient
@@ -68,6 +69,7 @@ class LibraryExtrasLoader(
     @Volatile private var steamRetrying = false
     @Volatile private var releaseIds: Set<String> = emptySet()
     @Volatile private var popularMarket = ""
+    @Volatile private var leavingSig = ""
     private val gfnRankLoading = HashSet<String>()
 
     // Steam review totals: what the rating filter asked for last, one run at a time, with a
@@ -89,6 +91,7 @@ class LibraryExtrasLoader(
     fun onCatalog(titles: List<CatalogTitle>) {
         val productIds = titles.mapNotNull { it.xcloud?.productId?.takeIf(String::isNotEmpty) }.distinct()
         loadStorePrices(productIds)
+        loadLeavingSoon(productIds)
         loadReleaseDates(productIds)
         // Owned titles first, so their sale badge doesn't wait behind thousands of others.
         val steamIds = (
@@ -170,6 +173,54 @@ class LibraryExtrasLoader(
             // fetches once its cooldown is over, so this costs nothing in between.
             if (fetched?.ok != true && priceSig == sig) priceSig = ""
         }
+    }
+
+    /**
+     * The Game Pass "Leaving soon" list, narrowed to the titles the catalog holds, with each end
+     * time from the Store. An empty list (some days nothing leaves) or a failed request leaves
+     * nothing marked; a failure is asked for again on a later catalog update.
+     */
+    private fun loadLeavingSoon(productIds: List<String>) {
+        if (productIds.isEmpty()) return
+        val (market, language) = region()
+        // The id set, not its size: a refresh that swaps one title for another keeps the count.
+        val sig = "$market:${productIds.map { it.uppercase(Locale.ROOT) }.toSet().hashCode()}"
+        if (leavingSig == sig) return
+        leavingSig = sig
+        scope.launch {
+            val leaving = try {
+                withContext(Dispatchers.IO) { fetchLeavingSoon(productIds, market, language) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (leaving == null) {
+                if (leavingSig == sig) leavingSig = ""
+                return@launch
+            }
+            mutableState.update { it.copy(leavingSoon = leaving) }
+        }
+    }
+
+    /** Null when the list could not be fetched; the end times are best effort (null = unknown). */
+    private fun fetchLeavingSoon(productIds: List<String>, market: String, language: String): Map<String, Long?>? {
+        val listed = PopularOrderClient.fetchLeavingSoon(market, language) ?: return null
+        val inCatalog = productIds.map { it.uppercase(Locale.ROOT) }.toSet()
+        val ids = listed.filter { it in inCatalog }.distinct()
+        val result = LinkedHashMap<String, Long?>()
+        ids.forEach { result[it] = null }
+        if (ids.isEmpty()) return result
+        val at = now()
+        ids.chunked(LEAVING_BATCH).forEach { chunk ->
+            runCatching {
+                DisplayCatalogClient.fetchProducts(chunk.joinToString(","), market, language) { product ->
+                    val id = (product["ProductId"] as? String)?.uppercase(Locale.ROOT) ?: return@fetchProducts
+                    if (id in result) result[id] = StorePrice.extractLeavingEnd(product, at)
+                }
+            }
+        }
+        return result
     }
 
     private fun loadReleaseDates(productIds: List<String>) {
@@ -506,6 +557,7 @@ class LibraryExtrasLoader(
         const val REVIEWS_KEY = "user.steam.reviews"
         private const val REVIEWS_TTL_MS = 12L * 60 * 60 * 1000
         private const val REVIEW_BUDGET = 6000
+        private const val LEAVING_BATCH = 20
         private const val REVIEW_PASS_MAX = 1000
         private const val REVIEW_CHUNK = 100
         private const val REVIEW_RETRY_COOLDOWN_MS = 2L * 60 * 1000

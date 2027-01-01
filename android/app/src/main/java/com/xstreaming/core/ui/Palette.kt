@@ -42,6 +42,8 @@ object Palette {
     val success = Color(0xFF9ECE6A)
     val warning = Color(0xFFE0AF68)
     val info = Color(0xFF7DCFFF)
+    /** Leaving Game Pass soon: orange, apart from the gold lock (warning) and the sale pink. */
+    val leaving = Color(0xFFF59E0B)
 
     // Overlays over video / images and plain extremes.
     val scrim = Color(0xFF0B0B10)

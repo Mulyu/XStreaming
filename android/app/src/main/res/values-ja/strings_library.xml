@@ -29,6 +29,8 @@
     <string name="library_play_on">プレイ先</string>
     <string name="library_remembered_choice">記憶済み・タップして変更</string>
     <string name="library_included_game_pass">Game Passに含まれています</string>
+    <string name="library_leaving_soon">まもなく終了</string>
+    <string name="library_leaving_until">%1$s まで</string>
     <string name="library_view_details">詳細を見る</string>
     <string name="library_store_count">%1$d件のストアが連携済み・選択してください</string>
     <string name="library_gfn_owned">所有</string>

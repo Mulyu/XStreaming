@@ -22,6 +22,11 @@ data class LibraryExtras(
     val xboxPrices: Map<String, PriceInfo> = emptyMap(),
     /** Uppercased store ids included with Game Pass. */
     val gamePass: Set<String> = emptySet(),
+    /**
+     * Game Pass titles leaving soon, by uppercased store id: the end time (epoch ms), or null when
+     * the Store gave none.
+     */
+    val leavingSoon: Map<String, Long?> = emptyMap(),
     /** Steam prices by app id, for GFN's Steam-linked variants. */
     val steamPrices: Map<String, SteamPriceInfo> = emptyMap(),
     /** xCloud "Most popular on cloud" position by uppercased product id. */
@@ -167,6 +172,13 @@ object LibraryRanking {
         if (!scope.xcloud) return false
         val id = title.xcloud?.productId?.takeIf { it.isNotEmpty() } ?: return false
         return id.uppercase(Locale.ROOT) in extras.gamePass
+    }
+
+    /** Leaving Game Pass soon, for a looked-at Xbox side. */
+    fun leavingSoon(title: CatalogTitle, extras: LibraryExtras, scope: ProviderScope): Boolean {
+        if (!scope.xcloud) return false
+        val id = title.xcloud?.productId?.takeIf { it.isNotEmpty() } ?: return false
+        return id.uppercase(Locale.ROOT) in extras.leavingSoon
     }
 
     /**

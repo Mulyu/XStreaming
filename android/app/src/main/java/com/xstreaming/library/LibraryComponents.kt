@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
@@ -102,6 +103,36 @@ internal fun GamePassMark(label: String, size: Dp = 18.dp) {
         }
     }
 }
+
+/**
+ * The clock after the Game Pass mark for a title leaving Game Pass soon (まもなく終了): an orange
+ * square like the lock's, so it reads as a warning next to the cyan book.
+ */
+@Composable
+internal fun LeavingSoonMark(label: String, size: Dp = 18.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(4.dp))
+            .background(LeavingSoonColor)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        val clock = remember {
+            PathParser().parsePathString(CLOCK_PATH).toPath().apply { fillType = PathFillType.EvenOdd }
+        }
+        Canvas(Modifier.size(size * 0.78f)) {
+            val unit = this.size.minDimension / 24f
+            scale(unit, unit, pivot = Offset.Zero) { drawPath(clock, Palette.onAccent) }
+        }
+    }
+}
+
+/** A ring with hands (Material "schedule"; material-icons-core has no clock). */
+private const val CLOCK_PATH =
+    "M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"
+
+internal val LeavingSoonColor = Palette.leaving
 
 /** The Game Pass colour: not the Xbox / GeForce NOW greens, the lock's gold or the sale pink. */
 internal val GamePassColor = Palette.info

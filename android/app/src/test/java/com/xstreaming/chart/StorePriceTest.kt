@@ -72,6 +72,34 @@ class StorePriceTest {
         assertFalse(StorePrice.extractInGamePass(mapOf("DisplaySkuAvailabilities" to emptyList<Any>())))
     }
 
+    private fun availability(end: String, vararg actions: String) = mapOf(
+        "Conditions" to mapOf("EndDate" to end),
+        "Actions" to actions.toList(),
+    )
+
+    private fun productWith(vararg availabilities: Map<String, Any>) = mapOf(
+        "DisplaySkuAvailabilities" to listOf(mapOf("Availabilities" to availabilities.toList())),
+    )
+
+    @Test fun leavingEndIsTheEarliestFutureNonPurchaseEnd() {
+        val now = java.time.Instant.parse("2027-01-01T06:00:00Z").toEpochMilli()
+        val product = productWith(
+            availability("2027-01-01T09:59:59.0000000Z", "Details", "Fulfill"),
+            availability("2027-01-03T10:00:00.0000000Z", "License"),
+            availability("2027-01-01T08:00:00.0000000Z", "Purchase"), // a sale's window, ignored
+            availability("9998-12-30T00:00:00.0000000Z", "License"), // no end
+            availability("2026-12-01T00:00:00.0000000Z", "License"), // already past
+        )
+        assertEquals(java.time.Instant.parse("2027-01-01T09:59:59Z").toEpochMilli(), StorePrice.extractLeavingEnd(product, now))
+    }
+
+    @Test fun leavingEndIsNullWhenNothingEnds() {
+        val now = java.time.Instant.parse("2027-01-01T06:00:00Z").toEpochMilli()
+        assertNull(StorePrice.extractLeavingEnd(productWith(availability("9998-12-30T00:00:00.0000000Z", "License")), now))
+        assertNull(StorePrice.extractLeavingEnd(mapOf("DisplaySkuAvailabilities" to emptyList<Any>()), now))
+        assertNull(StorePrice.extractLeavingEnd(productWith(availability("not a date", "License")), now))
+    }
+
     @Test fun readsBasicsWithAnAbsoluteCover() {
         val basics = StorePrice.extractBasics(
             mapOf(

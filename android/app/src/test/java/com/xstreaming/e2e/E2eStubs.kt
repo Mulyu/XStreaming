@@ -14,6 +14,8 @@ const val XCLOUD_STUB_HOST = "xcloud.stub.test"
 fun StubNetwork.stubXcloudCatalog(host: String = XCLOUD_STUB_HOST) {
     stubFixture(host, "/v2/titles", "xcloud_titles.json", method = "GET")
     stubFixture("catalog.gamepass.com", "/v3/products", "gamepass_products.json", method = "POST")
+    // The "Leaving soon" collection: some days it is empty, and the app must cope.
+    stub("catalog.gamepass.com", "/sigls/v2", "[]", method = "GET")
     stubFixture("cdn.jsdelivr.net", "/gh/Geocld/XStreaming@main/titles.json", "official_titles.json", method = "GET")
     stubFixture("displaycatalog.mp.microsoft.com", "/v7.0/products", "display_catalog_products.json", method = "GET")
 }
