@@ -1,6 +1,7 @@
 package com.xstreaming.library.detail
 
 import com.xstreaming.library.GamePassColor
+import com.xstreaming.library.LeavingSoonColor
 import com.xstreaming.library.gfnPlanNameRes
 import com.xstreaming.catalog.GfnTier
 import com.xstreaming.catalog.GfnPlayType
@@ -108,6 +109,14 @@ internal fun PriceBarRow(bar: PriceBar, modifier: Modifier = Modifier) {
                 stringResource(R.string.library_included_game_pass),
                 color = GamePassColor,
                 background = GamePassColor.copy(alpha = 0.16f),
+            )
+        }
+        if (bar.leavingSoon) {
+            DetailChip(
+                bar.leavingEndMs?.let { stringResource(R.string.library_leaving_until, PriceBar.formatEnd(it)) }
+                    ?: stringResource(R.string.library_leaving_soon),
+                color = LeavingSoonColor,
+                background = LeavingSoonColor.copy(alpha = 0.16f),
             )
         }
     }

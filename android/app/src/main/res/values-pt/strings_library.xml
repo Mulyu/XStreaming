@@ -28,6 +28,8 @@
     <string name="library_play_on">Play on</string>
     <string name="library_remembered_choice">Remembered — tap to change</string>
     <string name="library_included_game_pass">Included with Game Pass</string>
+    <string name="library_leaving_soon">Leaving soon</string>
+    <string name="library_leaving_until">Until %1$s JST</string>
     <string name="library_view_details">View details</string>
     <string name="library_store_count">%1$d linked stores — choose one</string>
     <string name="library_gfn_owned">Owned</string>

@@ -17,15 +17,16 @@ object PopularOrderClient {
     // that backs https://play.xbox.com/gallery/popular. sigls returns an
     // ordered list of product ids (by usage/popularity); no auth required.
     private const val POPULAR_SIGL_ID = "6a589fa0-d493-472b-8e20-3813699d7056"
+    private const val LEAVING_SOON_SIGL_ID = "393f05bf-e596-4ef6-9487-6d4fa0eab987"
     private const val SIGLS_URL = "https://catalog.gamepass.com/sigls/v2"
 
     // Returns the ordered ids, or null on a transient failure (so the
     // caller can tell "this market has no list" from "the request failed"
     // and only retry the latter).
-    private fun fetchOnce(market: String, language: String): List<String>? {
+    private fun fetchOnce(market: String, language: String, siglId: String = POPULAR_SIGL_ID): List<String>? {
         return try {
             val url = SIGLS_URL.toHttpUrl().newBuilder()
-                .addQueryParameter("id", POPULAR_SIGL_ID)
+                .addQueryParameter("id", siglId)
                 .addQueryParameter("market", market)
                 .addQueryParameter("language", language)
                 .addQueryParameter("deviceFamily", "Windows.Xbox")
@@ -41,28 +42,36 @@ object PopularOrderClient {
                     // body happens to parse as JSON.
                     return null
                 }
-                val body = response.body?.string() ?: return null
-                val element = JsonParser.parseString(body)
-                if (!element.isJsonArray) {
-                    // Unexpected shape (e.g. a 200 error body) -- treat as
-                    // a failure to retry, not a legitimately empty list.
-                    return null
-                }
-                // The leading collection-metadata element ({siglId,
-                // title,...}) has no `id`, so filtering on a string id
-                // drops it without assuming its position.
-                element.asJsonArray
-                    .mapNotNull { entry ->
-                        entry.takeIf { it.isJsonObject }?.asJsonObject
-                            ?.get("id")?.takeIf { it.isJsonPrimitive }?.asString
-                    }
-                    .filter { it.isNotEmpty() }
-                    .map { it.uppercase() }
+                parseIds(response.body?.string() ?: return null)
             }
         } catch (e: Exception) {
             null
         }
     }
+
+    /**
+     * The uppercased product ids of a sigls response, or null when the body is not the expected
+     * array. The leading collection-metadata element ({siglId, title,...}) has no `id`, so
+     * filtering on a string id drops it without assuming its position; an empty list is a
+     * legitimate answer (some days no title is leaving).
+     */
+    internal fun parseIds(body: String): List<String>? {
+        val element = try { JsonParser.parseString(body) } catch (e: Exception) { return null }
+        // Unexpected shape (e.g. a 200 error body) -- a failure, not a legitimately empty list.
+        if (!element.isJsonArray) return null
+        return element.asJsonArray
+            .mapNotNull { entry ->
+                entry.takeIf { it.isJsonObject }?.asJsonObject
+                    ?.get("id")?.takeIf { it.isJsonPrimitive }?.asString
+            }
+            .filter { it.isNotEmpty() }
+            .map { it.uppercase() }
+    }
+
+    // The Game Pass "Leaving soon" (まもなく終了) collection; one attempt, null on failure. The
+    // badge is a nicety, so it is not worth the popularity sort's multi-minute retry backoff.
+    fun fetchLeavingSoon(market: String, language: String): List<String>? =
+        fetchOnce(market, language, LEAVING_SOON_SIGL_ID)
 
     // Fetch the popularity-ordered Store ids (uppercased), retrying with
     // backoff so a single transient failure doesn't disable the sort.

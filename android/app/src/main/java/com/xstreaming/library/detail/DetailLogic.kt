@@ -127,8 +127,12 @@ internal data class PriceBar(
     val original: String?,
     val discountPercent: Int?,
     val gamePass: Boolean,
+    /** Leaving Game Pass soon. */
+    val leavingSoon: Boolean = false,
+    /** When it leaves (epoch ms), if the Store said. */
+    val leavingEndMs: Long? = null,
 ) {
-    val isEmpty: Boolean get() = !free && current == null && !gamePass
+    val isEmpty: Boolean get() = !free && current == null && !gamePass && !leavingSoon
 
     companion object {
         /**
@@ -138,6 +142,20 @@ internal data class PriceBar(
          * sale here, as it does on the list card. Game Pass adds its chip whatever the price is.
          */
         fun of(
+            xbox: PriceInfo?,
+            steam: SteamPriceInfo?,
+            gamePass: Boolean,
+            format: (amountMinor: Long, currency: String) -> String,
+            leavingSoon: Boolean = false,
+            leavingEndMs: Long? = null,
+        ): PriceBar = price(xbox, steam, gamePass, format).copy(leavingSoon = leavingSoon, leavingEndMs = leavingEndMs)
+
+        /** When a title leaves, in Japan time as "1/1 18:59" (the Store's end times are JST-minded). */
+        fun formatEnd(ms: Long): String =
+            java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), java.time.ZoneId.of("Asia/Tokyo"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("M/d HH:mm", java.util.Locale.ROOT))
+
+        private fun price(
             xbox: PriceInfo?,
             steam: SteamPriceInfo?,
             gamePass: Boolean,

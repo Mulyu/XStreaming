@@ -134,6 +134,19 @@ class DetailLogicTest {
         assertNull(bar.discountPercent)
     }
 
+    @Test fun priceBarCarriesTheLeavingSoonState() {
+        val bar = PriceBar.of(null, null, gamePass = true, format = ::format, leavingSoon = true, leavingEndMs = 1L)
+        assertEquals(true, bar.leavingSoon)
+        assertEquals(1L, bar.leavingEndMs)
+        assertEquals(false, bar.isEmpty)
+        assertEquals(true, PriceBar.of(null, null, gamePass = false, format = ::format).isEmpty)
+    }
+
+    @Test fun leavingEndIsShownInJapanTime() {
+        // 2027-01-01T09:59:59Z is 18:59 in Japan.
+        assertEquals("1/1 18:59", PriceBar.formatEnd(java.time.Instant.parse("2027-01-01T09:59:59Z").toEpochMilli()))
+    }
+
     @Test fun priceBarFallsBackToSteamAndFormatsMinorUnits() {
         val bar = PriceBar.of(null, SteamPriceInfo("USD", initial = 2000, final = 1000, discountPercent = 50), false, ::format)
         assertEquals("USD 10", bar.current)

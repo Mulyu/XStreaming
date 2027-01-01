@@ -163,6 +163,25 @@ object StorePrice {
             }
         }
 
+    /**
+     * When a Game Pass title's listing ends (epoch ms): the earliest future EndDate among the
+     * product's non-purchase availabilities (a purchase availability's window is a sale's, not
+     * the catalog's). The far-future 9998 placeholder means "no end" and is ignored; null when
+     * nothing ends.
+     */
+    fun extractLeavingEnd(product: Map<*, *>, nowMs: Long): Long? =
+        product["DisplaySkuAvailabilities"].asList().orEmpty().flatMap { sku ->
+            sku.asMap()?.get("Availabilities").asList().orEmpty().mapNotNull { availability ->
+                val a = availability.asMap() ?: return@mapNotNull null
+                if (a["Actions"].asList().orEmpty().contains("Purchase")) return@mapNotNull null
+                val end = (a["Conditions"].asMap()?.get("EndDate") as? String) ?: return@mapNotNull null
+                val ms = runCatching { java.time.Instant.parse(end).toEpochMilli() }.getOrNull() ?: return@mapNotNull null
+                ms.takeIf { it > nowMs && it < NO_END_MS }
+            }
+        }.minOrNull()
+
+    private const val NO_END_MS = 253_370_764_800_000L // 9999-01-01; the catalog's "no end" is 9998-12-30
+
     /** Name and cover for a product outside the account's catalog (extractBasics). */
     fun extractBasics(product: Map<*, *>): ProductBasics? {
         val lp = product["LocalizedProperties"].asList()?.firstOrNull().asMap() ?: return null

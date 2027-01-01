@@ -659,6 +659,7 @@ private fun TitleGrid(
                         Sale(0, null)
                     },
                     inGamePass = LibraryRanking.inGamePass(item.title, extras, providerScope),
+                    leavingSoon = LibraryRanking.leavingSoon(item.title, extras, providerScope),
                     premiumOnly = GfnAccessRules.premiumOnly(item.title, providerScope),
                     saved = if (owned) item.key in favoriteKeys else item.key in wishlistKeys,
                     onOpen = { onOpen(item) },
@@ -679,6 +680,7 @@ private fun TitleCard(
     scopeGfn: Boolean,
     sale: Sale,
     inGamePass: Boolean,
+    leavingSoon: Boolean,
     premiumOnly: Boolean,
     saved: Boolean,
     onOpen: () -> Unit,
@@ -767,6 +769,9 @@ private fun TitleCard(
                 }
                 if (inGamePass) {
                     GamePassMark(stringResource(R.string.library_included_game_pass), badge)
+                }
+                if (leavingSoon) {
+                    LeavingSoonMark(stringResource(R.string.library_leaving_soon), badge)
                 }
                 if (title.gfn != null && scopeGfn) {
                     ProviderBadge("N", Palette.Provider.gfn, title.gfn.variants.any { it.owned }, badge)
