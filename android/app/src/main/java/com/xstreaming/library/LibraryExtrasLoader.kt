@@ -183,7 +183,8 @@ class LibraryExtrasLoader(
     private fun loadLeavingSoon(productIds: List<String>) {
         if (productIds.isEmpty()) return
         val (market, language) = region()
-        val sig = "$market:${productIds.size}"
+        // The id set, not its size: a refresh that swaps one title for another keeps the count.
+        val sig = "$market:${productIds.map { it.uppercase(Locale.ROOT) }.toSet().hashCode()}"
         if (leavingSig == sig) return
         leavingSig = sig
         scope.launch {
